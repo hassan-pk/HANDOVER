@@ -5,15 +5,15 @@ import androidx.room.Dao
 import androidx.room.Entity
 import androidx.room.Query
 import androidx.room.Upsert
-import androidx.room.PrimaryKey
 
 /**
- * The incremental pull position for one remote table: the largest `updated_at` already stored
- * locally. Kept as the server's ISO-8601 string so no precision is lost in conversion.
+ * The incremental pull position for one remote table of one organization: the largest
+ * `updated_at` (or `occurred_at`) already stored locally, and the id of that row as a tie-breaker.
+ * Kept as the server's ISO-8601 string so no precision is lost in conversion; the format of
+ * [cursor] is owned by the pull sync (core:data).
  */
-@Entity(tableName = "sync_cursors")
+@Entity(tableName = "sync_cursors", primaryKeys = ["remote_table", "organization_id"])
 data class SyncCursorEntity(
-    @PrimaryKey
     @ColumnInfo(name = "remote_table") val remoteTable: String,
     @ColumnInfo(name = "organization_id") val organizationId: String,
     @ColumnInfo(name = "cursor") val cursor: String,

@@ -3,6 +3,8 @@ package com.handover.core.database.di
 import android.content.Context
 import androidx.room.Room
 import com.handover.core.database.HandoverDatabase
+import com.handover.core.database.asset.AssetDao
+import com.handover.core.database.asset.LocationDao
 import com.handover.core.database.organization.OrganizationDao
 import com.handover.core.database.outbox.OutboxDao
 import com.handover.core.database.sync.SyncCursorDao
@@ -30,4 +32,10 @@ internal object DatabaseModule {
 
     @Provides
     fun provideOrganizationDao(db: HandoverDatabase): OrganizationDao = db.organizationDao()
+
+    @Provides
+    fun provideAssetDao(db: HandoverDatabase): AssetDao = db.assetDao()
+
+    @Provides
+    fun provideLocationDao(db: HandoverDatabase): LocationDao = db.locationDao()
 }

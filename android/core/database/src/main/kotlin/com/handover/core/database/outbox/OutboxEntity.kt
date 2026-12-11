@@ -14,7 +14,7 @@ import androidx.room.PrimaryKey
  */
 @Entity(
     tableName = "outbox",
-    indices = [Index("state", "created_at"), Index("depends_on")],
+    indices = [Index("state", "created_at"), Index("depends_on"), Index("entity_key")],
 )
 data class OutboxEntity(
     @PrimaryKey
@@ -25,6 +25,11 @@ data class OutboxEntity(
     /** Another entry that must be confirmed first, e.g. a photo upload before its handover. */
     @ColumnInfo(name = "depends_on") val dependsOn: String? = null,
     @ColumnInfo(name = "state") val state: OutboxState = OutboxState.Pending,
+    /**
+     * The local record the entry changes (e.g. an asset's client id). Entries for the same record
+     * are chained through [dependsOn] so that they reach the server in order.
+     */
+    @ColumnInfo(name = "entity_key") val entityKey: String? = null,
     @ColumnInfo(name = "attempts") val attempts: Int = 0,
     /** Server rule code (e.g. ASSET_HAS_PENDING_HANDOVER) when [state] is [OutboxState.Failed]. */
     @ColumnInfo(name = "error_code") val errorCode: String? = null,
@@ -37,6 +42,9 @@ enum class OutboxType {
     UploadFile,
     CreateAsset,
     UpdateAsset,
+    AddAssetPhoto,
+    DeleteAssetPhoto,
+    SetPrimaryAssetPhoto,
     SubmitHandover,
     RespondToHandover,
     CancelHandover,

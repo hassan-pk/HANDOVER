@@ -54,4 +54,25 @@ interface OutboxDao {
 
     @Query("SELECT * FROM outbox WHERE client_id = :clientId")
     suspend fun get(clientId: String): OutboxEntity?
+
+    /** The most recent entry still queued for [entityKey], which a new entry for it must wait for. */
+    @Query("SELECT * FROM outbox WHERE entity_key = :entityKey ORDER BY created_at DESC, rowid DESC LIMIT 1")
+    suspend fun latestForEntity(entityKey: String): OutboxEntity?
+
+    @Query("SELECT * FROM outbox WHERE entity_key = :entityKey ORDER BY created_at ASC")
+    suspend fun entriesForEntity(entityKey: String): List<OutboxEntity>
+
+    @Query("SELECT COUNT(*) FROM outbox WHERE entity_key = :entityKey")
+    suspend fun countForEntity(entityKey: String): Int
+
+    /** Sends an entry that failed permanently again, e.g. after the user fixed the cause. */
+    @Query("UPDATE outbox SET state = 'Pending', error_code = NULL, error_message = NULL, attempts = 0, updated_at = :now WHERE entity_key = :entityKey AND state = 'Failed'")
+    suspend fun retryFailedForEntity(entityKey: String, now: Long): Int
+
+    /** Drops every queued change of [entityKey] that is not being sent right now. */
+    @Query("DELETE FROM outbox WHERE entity_key = :entityKey AND state != 'InFlight'")
+    suspend fun discardForEntity(entityKey: String): Int
+
+    @Query("SELECT COUNT(*) FROM outbox WHERE state = 'Pending'")
+    suspend fun pendingCount(): Int
 }

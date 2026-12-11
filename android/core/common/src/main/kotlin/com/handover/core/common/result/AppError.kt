@@ -27,6 +27,9 @@ enum class RuleCode(val wireValue: String) {
     ValidationFailed("VALIDATION_FAILED"),
     AlreadyMember("ALREADY_MEMBER"),
     AssetNotFound("ASSET_NOT_FOUND"),
+    AssetTagTaken("ASSET_TAG_TAKEN"),
+    AssetStatusManaged("ASSET_STATUS_MANAGED"),
+    AssetAssigned("ASSET_ASSIGNED"),
     AssetHasPendingHandover("ASSET_HAS_PENDING_HANDOVER"),
     AssetNotAvailable("ASSET_NOT_AVAILABLE"),
     SenderNotHolder("SENDER_NOT_HOLDER"),
@@ -41,6 +44,8 @@ enum class RuleCode(val wireValue: String) {
     InvitationEmailMismatch("INVITATION_EMAIL_MISMATCH"),
     MemberHoldsAssets("MEMBER_HOLDS_ASSETS"),
     LastOwner("LAST_OWNER"),
+    OwnerMustTransfer("OWNER_MUST_TRANSFER"),
+    AccountDeleted("ACCOUNT_DELETED"),
     Unknown("UNKNOWN");
 
     companion object {
