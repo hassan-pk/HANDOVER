@@ -2,7 +2,8 @@ import { Suspense, useEffect, useRef, useState } from 'react';
 import { NavLink, Outlet, useLocation } from 'react-router';
 import { useAuth } from '../auth/AuthContext';
 import { useOrg } from '../org/OrgContext';
-import { can } from '../lib/roles';
+import { can, hasRoleAtLeast } from '../lib/roles';
+import type { MemberRole } from '../lib/database.types';
 import { Icon, type IconName } from '../components/Icon';
 import { Logo } from '../components/Logo';
 import { RoleBadge } from '../components/Badge';
@@ -10,17 +11,24 @@ import { Spinner } from '../components/Spinner';
 import { Alert } from '../components/Alert';
 import { UserMenu } from './UserMenu';
 
-const NAV: { to: string; label: string; icon: IconName; end?: boolean }[] = [
+const NAV: { to: string; label: string; icon: IconName; end?: boolean; min?: MemberRole }[] = [
   { to: '/', label: 'Overview', icon: 'overview', end: true },
   { to: '/assets', label: 'Assets', icon: 'assets' },
+  { to: '/handovers', label: 'Handovers', icon: 'handover' },
+  { to: '/discrepancies', label: 'Discrepancies', icon: 'alert', min: 'manager' },
+  { to: '/reports', label: 'Reports', icon: 'report', min: 'manager' },
+  { to: '/analytics', label: 'Analytics', icon: 'chart', min: 'manager' },
   { to: '/team', label: 'Team', icon: 'team' },
   { to: '/settings', label: 'Settings', icon: 'settings' },
 ];
 
 function SidebarNav({ onNavigate }: { onNavigate?: () => void }) {
+  const { current } = useOrg();
+  // Manager-only pages are hidden from members; the routes are guarded as well.
+  const items = NAV.filter((item) => !item.min || hasRoleAtLeast(current.role, item.min));
   return (
     <nav aria-label="Main" className="flex flex-col gap-1 px-3">
-      {NAV.map((item) => (
+      {items.map((item) => (
         <NavLink
           key={item.to}
           to={item.to}
@@ -169,8 +177,8 @@ export function AppShell() {
             <div className="mb-6 print:hidden">
               <Alert tone="info" title="You have read-only access">
                 The web dashboard is built for owners, admins and managers. As a member you can
-                browse assets and your team; use the Handover app to accept, return and hand over
-                items.
+                browse assets, your team and your own handovers and receipts; use the Handover app
+                to accept, return and hand over items.
               </Alert>
             </div>
           )}

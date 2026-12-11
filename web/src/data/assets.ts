@@ -1,6 +1,7 @@
 import { keepPreviousData, useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { ASSET_PHOTOS_BUCKET, getSupabase, SIGNED_URL_TTL_SECONDS } from '../lib/supabase';
 import { AppError, unwrap, unwrapMaybe } from '../lib/errors';
+import { assetPhotoPath, compressPhoto } from '../lib/uploads';
 import { applyAssetListQuery, ASSET_STATUSES, type AssetListFilters } from '../lib/assetQuery';
 import type {
   AssetHistoryRow,
@@ -86,6 +87,7 @@ export function useAssetsByIds(orgId: string, ids: readonly string[]) {
 
 export type PhotoWithUrl = {
   id: string;
+  storagePath: string;
   isPrimary: boolean;
   url: string | null;
   createdAt: string;
@@ -116,6 +118,7 @@ export function useAssetPhotos(orgId: string, assetId: string) {
       const urls = new Map(data.map((d) => [d.path, d.error ? null : d.signedUrl]));
       return photos.map((p) => ({
         id: p.id,
+        storagePath: p.storage_path,
         isPrimary: p.is_primary,
         url: urls.get(p.storage_path) ?? null,
         createdAt: p.created_at,
@@ -267,5 +270,74 @@ export function useRotateQrToken(orgId: string) {
       void queryClient.invalidateQueries({ queryKey: assetKeys.history(orgId, assetId) });
       void queryClient.invalidateQueries({ queryKey: ['assets', orgId, 'byIds'] });
     },
+  });
+}
+
+function useInvalidatePhotos(orgId: string) {
+  const queryClient = useQueryClient();
+  return (assetId: string) => {
+    void queryClient.invalidateQueries({ queryKey: assetKeys.photos(orgId, assetId) });
+    void queryClient.invalidateQueries({ queryKey: assetKeys.history(orgId, assetId) });
+    void queryClient.invalidateQueries({ queryKey: assetKeys.detail(orgId, assetId) });
+  };
+}
+
+/** Upload to asset-photos, then record the row; removes the file again if the row is refused. */
+export function useUploadAssetPhoto(orgId: string) {
+  const invalidate = useInvalidatePhotos(orgId);
+  return useMutation({
+    mutationFn: async (input: { assetId: string; file: File; makePrimary: boolean }) => {
+      const supabase = getSupabase();
+      const blob = await compressPhoto(input.file);
+      const path = assetPhotoPath(orgId, input.assetId, crypto.randomUUID());
+      const upload = await supabase.storage
+        .from(ASSET_PHOTOS_BUCKET)
+        .upload(path, blob, { contentType: 'image/jpeg', upsert: false });
+      if (upload.error) throw new AppError(upload.error);
+      const { error } = await supabase.from('asset_photos').insert({
+        organization_id: orgId,
+        asset_id: input.assetId,
+        storage_path: path,
+        is_primary: input.makePrimary,
+      });
+      if (error) {
+        await supabase.storage.from(ASSET_PHOTOS_BUCKET).remove([path]);
+        throw new AppError(error);
+      }
+    },
+    onSettled: (_r, _e, input) => invalidate(input.assetId),
+  });
+}
+
+export function useRemoveAssetPhoto(orgId: string) {
+  const invalidate = useInvalidatePhotos(orgId);
+  return useMutation({
+    mutationFn: async (input: { assetId: string; photo: PhotoWithUrl }) => {
+      const supabase = getSupabase();
+      const rows = unwrap(
+        await supabase.from('asset_photos').delete().eq('id', input.photo.id).select('id'),
+      );
+      if (rows.length === 0) throw new AppError({ code: 'P0001', message: 'NOT_AUTHORIZED' });
+      // The row is the record; a leftover file is invisible and harmless.
+      await supabase.storage.from(ASSET_PHOTOS_BUCKET).remove([input.photo.storagePath]);
+    },
+    onSettled: (_r, _e, input) => invalidate(input.assetId),
+  });
+}
+
+export function useSetPrimaryPhoto(orgId: string) {
+  const invalidate = useInvalidatePhotos(orgId);
+  return useMutation({
+    mutationFn: async (input: { assetId: string; photoId: string }) => {
+      const rows = unwrap(
+        await getSupabase()
+          .from('asset_photos')
+          .update({ is_primary: true })
+          .eq('id', input.photoId)
+          .select('id'),
+      );
+      if (rows.length === 0) throw new AppError({ code: 'P0001', message: 'NOT_AUTHORIZED' });
+    },
+    onSettled: (_r, _e, input) => invalidate(input.assetId),
   });
 }
