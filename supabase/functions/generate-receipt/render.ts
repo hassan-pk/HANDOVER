@@ -539,8 +539,7 @@ class Renderer {
     let fg = WARNING;
     let bg = WARNING_TINT;
     if (handover.status === "rejected") {
-      message =
-        "The receiver rejected this handover. Custody did not change: the asset remains with the sender.";
+      message = rejectionMessage(this.d);
       fg = ERROR;
       bg = ERROR_TINT;
     } else if (discrepancies.length > 0) {
@@ -932,4 +931,15 @@ function conditionColors(c: string): [Color, Color] {
     default:
       return [ERROR, ERROR_TINT];
   }
+}
+
+/**
+ * Banner text of a rejected handover. A rejection without a receiver acknowledgement was made by
+ * the system because the receiver deleted their account (see docs/api/account-deletion.md).
+ */
+export function rejectionMessage(data: Pick<ReceiptData, "acknowledgements">): string {
+  const byReceiver = data.acknowledgements.some((a) => a.party === "receiver");
+  return byReceiver
+    ? "The receiver rejected this handover. Custody did not change: the asset remains with the sender."
+    : "This handover was rejected automatically because the receiver's account was deleted. Custody did not change: the asset remains with the sender.";
 }
