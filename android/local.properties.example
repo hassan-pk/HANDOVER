@@ -1,0 +1,10 @@
+# Copy to local.properties (git-ignored) and fill in.
+sdk.dir=/path/to/Android/sdk
+
+# Supabase project settings (Project Settings → API).
+# The anon key is safe to ship in the app; NEVER put the service-role key here.
+supabase.url=https://YOUR-PROJECT-REF.supabase.co
+supabase.anonKey=YOUR-ANON-KEY
+
+# OAuth 2.0 *Web* client ID used for Google sign-in (Credential Manager → Supabase signInWithIdToken).
+google.webClientId=YOUR-WEB-CLIENT-ID.apps.googleusercontent.com

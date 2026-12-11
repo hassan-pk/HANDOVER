@@ -1,0 +1,50 @@
+package com.handover.core.network.error
+
+import com.handover.core.common.result.AppError
+import com.handover.core.common.result.Outcome
+import com.handover.core.common.result.RuleCode
+import io.github.jan.supabase.exceptions.HttpRequestException
+import io.github.jan.supabase.exceptions.RestException
+import io.github.jan.supabase.exceptions.UnauthorizedRestException
+import io.github.jan.supabase.postgrest.exception.PostgrestRestException
+import io.ktor.client.plugins.HttpRequestTimeoutException
+import java.io.IOException
+import kotlin.coroutines.cancellation.CancellationException
+
+/**
+ * Converts exceptions from the Supabase client into [AppError].
+ *
+ * Business-rule violations are raised by our SQL functions as
+ * `raise exception 'RULE_CODE' using errcode = 'P0001', detail = '...'`, which PostgREST returns
+ * with `code = "P0001"` and `message = "RULE_CODE"`.
+ */
+object ErrorMapper {
+
+    const val RAISE_EXCEPTION_SQLSTATE = "P0001"
+
+    fun map(throwable: Throwable): AppError = when (throwable) {
+        is PostgrestRestException -> mapPostgrest(throwable.code, throwable.error, throwable.details?.toString())
+        is UnauthorizedRestException -> AppError.Unauthenticated
+        is RestException -> AppError.Unexpected(throwable)
+        is HttpRequestException, is HttpRequestTimeoutException, is IOException -> AppError.Network
+        else -> AppError.Unexpected(throwable)
+    }
+
+    internal fun mapPostgrest(sqlState: String?, message: String?, detail: String?): AppError = when (sqlState) {
+        RAISE_EXCEPTION_SQLSTATE -> AppError.Rule(RuleCode.fromWire(message?.trim()), detail?.trim('"'))
+        // insufficient_privilege: RLS or a revoked grant blocked the request.
+        "42501" -> AppError.Rule(RuleCode.NotAuthorized, detail)
+        "PGRST301", "PGRST303" -> AppError.Unauthenticated // JWT invalid / expired
+        else -> AppError.Unexpected(IllegalStateException("Postgrest error $sqlState: $message"))
+    }
+}
+
+/** Runs [block] and converts any failure into an [Outcome.Failure]. Cancellation is never swallowed. */
+suspend inline fun <T> safeCall(crossinline block: suspend () -> T): Outcome<T> =
+    try {
+        Outcome.Success(block())
+    } catch (e: CancellationException) {
+        throw e
+    } catch (e: Throwable) {
+        Outcome.Failure(ErrorMapper.map(e))
+    }

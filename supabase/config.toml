@@ -1,0 +1,26 @@
+# Local development settings for the Supabase CLI (`supabase start`).
+# Production settings are configured in the Supabase dashboard.
+project_id = "handover"
+
+[api]
+schemas = ["public"]
+extra_search_path = ["public", "extensions"]
+max_rows = 1000
+
+[auth]
+site_url = "http://127.0.0.1:3000"
+# The Android app receives email-confirmation and password-reset links on this scheme.
+additional_redirect_urls = ["handover://auth-callback"]
+enable_signup = true
+minimum_password_length = 8
+
+[auth.email]
+enable_signup = true
+enable_confirmations = true
+
+[auth.external.google]
+# Google sign-in uses an ID token from Android Credential Manager (signInWithIdToken).
+enabled = false
+client_id = "env(SUPABASE_AUTH_GOOGLE_CLIENT_ID)"
+secret = "env(SUPABASE_AUTH_GOOGLE_SECRET)"
+skip_nonce_check = false
