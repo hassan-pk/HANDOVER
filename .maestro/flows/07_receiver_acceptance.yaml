@@ -1,11 +1,12 @@
 # ─────────────────────────────────────────────────────────────────────────────────────────────
-# REQUIRES M4 (handover screens). Not merged to main: the CI run excludes the `requires-m4` tag
-# and the job summary reports this flow as NOT RUN ("feature not merged").
-# Written against the M4 contract (docs/api/handovers.md, docs/HANDOVER_PROPOSAL.md §5). Button and
-# screen texts below follow the proposal and are PROVISIONAL: when claude/m4-android lands, check
-# them against its strings.xml and remove the tag. The API helpers already work against M3.
+# REQUIRES M4 (handover screens, branch claude/m4-android; not on main yet). The default CI run
+# excludes the `requires-m4` tag and reports this flow NOT RUN ("feature not merged"); the
+# `m4-preview` job runs it against an APK built from claude/m4-android. Texts are from that
+# branch: android/feature/handover/src/main/res/values/strings.xml and feature/assets strings.
+# Remove the tag (and the excludeTags entry in .maestro/config.yaml) once M4 is on main.
 # ─────────────────────────────────────────────────────────────────────────────────────────────
-# Receiver accepts a pending issue from Handovers › Needs my action → completed; custody moves.
+# The receiver opens a pending issue from the Handovers tab, inspects (condition prefilled) and
+# accepts → "Answer sent"; the server shows it completed.
 appId: com.handover.app.debug
 tags: [requires-m4, handovers]
 ---
@@ -22,14 +23,28 @@ tags: [requires-m4, handovers]
 - tapOn: "Handovers"
 - extendedWaitUntil:
     visible: "Accept Me ${RUN_ID}"
-    timeout: 60000
+    timeout: 90000
+- takeScreenshot: 07_needs_my_action
 - tapOn: "Accept Me ${RUN_ID}"
-- tapOn: "Accept"
-- tapOn: "Good"
-- tapOn: "Confirm"
 - extendedWaitUntil:
-    visible: "Completed"
+    visible: "Inspect and respond"
+    timeout: 30000
+- tapOn: "Inspect and respond"
+- extendedWaitUntil:
+    visible: "What did you receive?"
+    timeout: 30000
+- tapOn: "Continue"
+- extendedWaitUntil:
+    visible: "Your answer"
+    timeout: 15000
+- takeScreenshot: 07_decide
+- tapOn: "Accept"
+- extendedWaitUntil:
+    visible: "Answer sent"
     timeout: 60000
+- extendedWaitUntil:
+    visible: "Your answer is part of the record."
+    timeout: 90000
 - takeScreenshot: 07_accepted
 - runScript:
     file: ../scripts/m4_assert_handover.js

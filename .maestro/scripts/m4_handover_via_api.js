@@ -35,8 +35,7 @@ if (typeof RESPOND !== "undefined" && RESPOND !== "none") {
   var h = must(call("POST", "/rest/v1/rpc/submit_handover", { p: {
     client_id: uuid(), organization_id: ORG_ID, type: "issue", asset_id: asset.id,
     sender_member_id: memberId(owner), receiver_member_id: memberId(receiver),
-    sender_ack: { client_id: uuid(), condition: "good" },
-    accessories: [{ name: "Charger", quantity: 1, present_at_send: true }] } }, owner), "submit_handover");
+    sender_ack: { client_id: uuid(), condition: "good" } } }, owner), "submit_handover");
   output.handoverId = h.id;
   if (RESPOND === "confirmed" || RESPOND === "rejected") {
     must(call("POST", "/rest/v1/rpc/respond_to_handover", { p: { handover_id: h.id, client_id: uuid(), decision: RESPOND,

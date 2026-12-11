@@ -14,10 +14,8 @@ tags: [organization]
 - tapOn: "Organization name"
 - inputText: ${NEW_ORG_NAME}
 - hideKeyboard
-- tapOn: "Time zone"
-- eraseText: 60
-- inputText: "Europe/London"
-- hideKeyboard
+# Time zone: keep the device's zone, which the form pre-fills (the common case). Editing it with
+# Maestro is unreliable: a tap puts the cursor at the start, so eraseText removes nothing.
 - tapOn: "Department"
 - inputText: "IT"
 - hideKeyboard
@@ -28,6 +26,7 @@ tags: [organization]
 - tapOn: "Add department"
 - assertVisible: "Remove IT"
 - assertVisible: "Remove Finance"
+- assertNotVisible: "Choose a time zone from the list."
 - takeScreenshot: 02_org_form
 - scrollUntilVisible:
     element: "Create organization"
@@ -47,7 +46,7 @@ tags: [organization]
     centerElement: true
 - tapOn: "Done"
 - extendedWaitUntil:
-    visible: "Your dashboard"
+    visible: "Profile"
     timeout: 60000
 - assertVisible: "Home"
 - assertVisible: "Assets"

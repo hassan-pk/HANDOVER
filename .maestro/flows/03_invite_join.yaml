@@ -53,7 +53,7 @@ tags: [organization]
 - takeScreenshot: 03_join_preview
 - tapOn: "Accept invitation"
 - extendedWaitUntil:
-    visible: "Your dashboard"
+    visible: "Profile"
     timeout: 60000
 - takeScreenshot: 03_join_main_shell
 - runScript:

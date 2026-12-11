@@ -1,11 +1,12 @@
 # ─────────────────────────────────────────────────────────────────────────────────────────────
-# REQUIRES M4 (handover screens). Not merged to main: the CI run excludes the `requires-m4` tag
-# and the job summary reports this flow as NOT RUN ("feature not merged").
-# Written against the M4 contract (docs/api/handovers.md, docs/HANDOVER_PROPOSAL.md §5). Button and
-# screen texts below follow the proposal and are PROVISIONAL: when claude/m4-android lands, check
-# them against its strings.xml and remove the tag. The API helpers already work against M3.
+# REQUIRES M4 (handover screens, branch claude/m4-android; not on main yet). The default CI run
+# excludes the `requires-m4` tag and reports this flow NOT RUN ("feature not merged"); the
+# `m4-preview` job runs it against an APK built from claude/m4-android. Texts are from that
+# branch: android/feature/handover/src/main/res/values/strings.xml and feature/assets strings.
+# Remove the tag (and the excludeTags entry in .maestro/config.yaml) once M4 is on main.
 # ─────────────────────────────────────────────────────────────────────────────────────────────
-# Receiver rejects with a reason → rejected; the sender keeps the asset.
+# The receiver rejects with a note (required without a discrepancy) → the server shows it
+# rejected and the sender keeps the asset.
 appId: com.handover.app.debug
 tags: [requires-m4, handovers]
 ---
@@ -22,15 +23,29 @@ tags: [requires-m4, handovers]
 - tapOn: "Handovers"
 - extendedWaitUntil:
     visible: "Reject Me ${RUN_ID}"
-    timeout: 60000
+    timeout: 90000
 - tapOn: "Reject Me ${RUN_ID}"
-- tapOn: "Reject"
-- tapOn: "Reason"
+- extendedWaitUntil:
+    visible: "Inspect and respond"
+    timeout: 30000
+- tapOn: "Inspect and respond"
+- extendedWaitUntil:
+    visible: "What did you receive?"
+    timeout: 30000
+- scrollUntilVisible:
+    element: "Notes"
+    centerElement: true
+- tapOn: "Notes"
 - inputText: "Screen is cracked"
 - hideKeyboard
-- tapOn: "Reject handover"
+- tapOn: "Continue"
 - extendedWaitUntil:
-    visible: "Rejected"
+    visible: "Your answer"
+    timeout: 15000
+- takeScreenshot: 08_decide
+- tapOn: "Reject"
+- extendedWaitUntil:
+    visible: "Answer sent"
     timeout: 60000
 - takeScreenshot: 08_rejected
 - runScript:

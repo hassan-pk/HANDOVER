@@ -11,7 +11,7 @@ tags: [assets, robustness]
 - extendedWaitUntil:
     visible: ${QR_ASSET_NAME}
     timeout: 60000
-- tapOn: "Add asset"
+- runFlow: ../subflows/open_add_asset.yaml
 - runFlow:
     file: ../subflows/fill_asset_form.yaml
     env:

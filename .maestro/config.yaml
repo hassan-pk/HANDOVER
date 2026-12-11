@@ -17,3 +17,4 @@ executionOrder:
     - 11_offline_asset
     - 12_duplicate_submission
     - 13_member_permissions
+    - 15_accessibility_labels

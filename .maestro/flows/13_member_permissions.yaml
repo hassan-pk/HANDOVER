@@ -12,6 +12,8 @@ tags: [permissions, robustness]
     visible: ${QR_ASSET_NAME}
     timeout: 60000
 - assertVisible: "Scan QR code"
+# NOTE: the manager's "Add asset" FAB exposes no accessibility label (see 15_accessibility_labels),
+# so this assertion alone cannot tell it apart; the screenshot and the API checks below can.
 - assertNotVisible: "Add asset"
 - takeScreenshot: 13_member_assets
 - tapOn: ${QR_ASSET_NAME}

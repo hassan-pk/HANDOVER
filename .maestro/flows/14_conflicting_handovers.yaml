@@ -1,12 +1,12 @@
 # ─────────────────────────────────────────────────────────────────────────────────────────────
-# REQUIRES M4 (handover screens). Not merged to main: the CI run excludes the `requires-m4` tag
-# and the job summary reports this flow as NOT RUN ("feature not merged").
-# Written against the M4 contract (docs/api/handovers.md, docs/HANDOVER_PROPOSAL.md §5). Button and
-# screen texts below follow the proposal and are PROVISIONAL: when claude/m4-android lands, check
-# them against its strings.xml and remove the tag. The API helpers already work against M3.
+# REQUIRES M4 (handover screens, branch claude/m4-android; not on main yet). The default CI run
+# excludes the `requires-m4` tag and reports this flow NOT RUN ("feature not merged"); the
+# `m4-preview` job runs it against an APK built from claude/m4-android. Texts are from that
+# branch: android/feature/handover/src/main/res/values/strings.xml and feature/assets strings.
+# Remove the tag (and the excludeTags entry in .maestro/config.yaml) once M4 is on main.
 # ─────────────────────────────────────────────────────────────────────────────────────────────
-# Conflict: an asset already has a pending handover (created through the API). Starting a second
-# one in the app must be refused with the "pending handover" rule, and only one stays pending.
+# Conflict: the asset already has a pending handover (submitted through the API). Its details
+# must say so instead of offering a second handover, and the server keeps exactly that one.
 appId: com.handover.app.debug
 tags: [requires-m4, handovers, robustness]
 ---
@@ -22,9 +22,11 @@ tags: [requires-m4, handovers, robustness]
       EMAIL: ${OWNER_EMAIL}
 - openLink: "handover://a/${output.assetQrToken}"
 - extendedWaitUntil:
-    visible: ".*waiting for a response.*"
+    visible: "Conflict ${RUN_ID}"
     timeout: 60000
-- assertNotVisible: "Hand over"
+- scrollUntilVisible:
+    element: "A handover of this asset is waiting for a response."
+    timeout: 90000
 - takeScreenshot: 14_conflict_blocked
 - runScript:
     file: ../scripts/m4_assert_handover.js

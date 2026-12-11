@@ -17,6 +17,10 @@ import xml.etree.ElementTree as ET
 ROOT = os.path.abspath(os.path.join(os.path.dirname(__file__), "..", ".."))
 OUT = os.path.join(ROOT, "build", "e2e")
 M4_REASON = "feature not merged: M4 handover screens are not on main (tag requires-m4 excluded)"
+# Set by the workflow: which app was tested, and whether the requires-m4 flows were selected.
+VARIANT = os.environ.get("E2E_VARIANT", "main")
+APP_REF = os.environ.get("E2E_APP_REF", "this commit")
+INCLUDE_M4 = os.environ.get("E2E_INCLUDE_M4") == "1"
 
 
 def rc(stage):
@@ -83,13 +87,13 @@ def main():
     maestro_rc = rc("maestro")
     for flow in sorted(glob.glob(os.path.join(ROOT, ".maestro", "flows", "*.yaml"))):
         name = os.path.splitext(os.path.basename(flow))[0]
-        if "requires-m4" in flow_tags(flow):
+        if "requires-m4" in flow_tags(flow) and not INCLUDE_M4:
             rows.append(("Maestro", name, "NOT RUN", M4_REASON))
         elif name in results:
             status, msg = results[name]
             detail = short(msg)
             if status == "FAILED":
-                detail += f" (screenshots: artifact e2e-maestro, {name})"
+                detail += f" (screenshots: artifact e2e-{VARIANT}-maestro, {name})"
             rows.append(("Maestro", name, status, detail))
         else:
             if maestro_rc is None:
@@ -115,7 +119,10 @@ def main():
     counts = {s: sum(1 for r in rows if r[2] == s) for s in ("PASSED", "FAILED", "NOT RUN")}
     icon = {"PASSED": "PASSED", "FAILED": "**FAILED**", "NOT RUN": "NOT RUN"}
     lines = [
-        "## Android E2E results",
+        f"## Android E2E results: {VARIANT}",
+        "",
+        f"App under test: `{APP_REF}` (Maestro flows tagged requires-m4: "
+        f"{'included' if INCLUDE_M4 else 'excluded'}).",
         "",
         f"**{counts['PASSED']} passed · {counts['FAILED']} failed · {counts['NOT RUN']} not run.** "
         "A test is PASSED only if a JUnit report lists it as passing; compiling is never counted.",
@@ -124,8 +131,8 @@ def main():
         "|---|---|---|---|",
     ]
     lines += [f"| {s} | `{t}` | {icon[st]} | {d} |" for s, t, st, d in rows]
-    lines += ["", "Artifacts: `e2e-instrumented-reports`, `e2e-maestro` (JUnit, screenshots, debug output), "
-              "`e2e-logs` (logcat, Supabase and Edge Function logs, stage logs).", ""]
+    lines += ["", f"Artifacts: `e2e-{VARIANT}-instrumented-reports`, `e2e-{VARIANT}-maestro` (JUnit, screenshots, "
+              f"debug output), `e2e-{VARIANT}-logs` (logcat, Supabase and Edge Function logs, stage logs).", ""]
     md = "\n".join(lines)
     os.makedirs(OUT, exist_ok=True)
     open(os.path.join(OUT, "summary.md"), "w", encoding="utf-8").write(md)

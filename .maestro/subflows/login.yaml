@@ -1,4 +1,5 @@
-# Fresh app state, skip onboarding, sign in as EMAIL and wait for the main shell ("Your dashboard").
+# Fresh app state, skip onboarding, sign in as EMAIL and wait for the main shell (the bottom
+# navigation's "Profile" tab: present before and after M4 replaced the Home screen).
 # For accounts that already belong to an organization.
 appId: com.handover.app.debug
 ---
@@ -10,5 +11,5 @@ appId: com.handover.app.debug
     env:
       EMAIL: ${EMAIL}
 - extendedWaitUntil:
-    visible: "Your dashboard"
+    visible: "Profile"
     timeout: 60000

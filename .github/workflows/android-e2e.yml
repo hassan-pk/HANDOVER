@@ -27,9 +27,20 @@ concurrency:
 
 jobs:
   e2e:
+    name: e2e (${{ matrix.variant }})
     runs-on: ubuntu-latest
-    timeout-minutes: 90
+    timeout-minutes: 100
+    strategy:
+      fail-fast: false
+      matrix:
+        # main: the app of this commit; requires-m4 flows excluded (NOT RUN, feature not merged).
+        # m4-preview (only on the claude/e2e-ci branch): the same harness, but android/ taken from
+        # claude/m4-android and every flow selected, to show where M4 stands before it merges.
+        variant: ${{ fromJSON(github.ref_name == 'claude/e2e-ci' && '["main","m4-preview"]' || '["main"]') }}
     env:
+      E2E_VARIANT: ${{ matrix.variant }}
+      E2E_INCLUDE_M4: ${{ matrix.variant == 'm4-preview' && '1' || '0' }}
+      E2E_APP_REF: ${{ matrix.variant == 'm4-preview' && 'claude/m4-android' || github.sha }}
       MAESTRO_VERSION: 2.13.0
       # The app runs on the emulator, where the host's loopback is 10.0.2.2. The debug build allows
       # cleartext HTTP to 10.0.2.2 and localhost only (android/app/src/debug).
@@ -47,6 +58,15 @@ jobs:
           git fetch -q --depth=1 origin "${{ github.sha }}"
           git checkout -q --detach FETCH_HEAD
           git log -1 --oneline
+
+      - name: Use the app from claude/m4-android (m4-preview only)
+        if: matrix.variant == 'm4-preview'
+        run: |
+          git fetch -q --depth=1 origin claude/m4-android
+          echo "E2E_APP_REF=claude/m4-android@$(git rev-parse --short FETCH_HEAD)" >> "$GITHUB_ENV"
+          # Only android/ changes; the harness (scripts, flows, debug network config) stays.
+          git checkout FETCH_HEAD -- android
+          git status --short | head -20
 
       - name: Free disk space (Docker images + emulator + Gradle)
         run: |
@@ -105,7 +125,7 @@ jobs:
           path: |
             ~/.android/avd/*
             ~/.android/adb*
-          key: avd-34-google_apis-x86_64-pixel_6-v1
+          key: avd-34-google_apis-x86_64-pixel_6-v1-${{ matrix.variant }}
 
       - name: Instrumented tests and Maestro flows on the emulator
         id: emulator
@@ -121,7 +141,7 @@ jobs:
           disable-animations: true
           emulator-boot-timeout: 900
           emulator-options: -no-window -gpu swiftshader_indirect -no-snapshot -noaudio -no-boot-anim
-          script: bash scripts/e2e/run-on-emulator.sh
+          script: MAESTRO_CONFIG=${{ matrix.variant == 'm4-preview' && '.maestro/config-full.yaml' || '' }} bash scripts/e2e/run-on-emulator.sh
 
       # ── Evidence ───────────────────────────────────────────────────────────
       - name: Collect Supabase and Edge Function logs
@@ -142,7 +162,7 @@ jobs:
         if: always()
         uses: actions/upload-artifact@v4
         with:
-          name: e2e-instrumented-reports
+          name: e2e-${{ matrix.variant }}-instrumented-reports
           path: |
             android/**/build/reports/androidTests/
             android/**/build/outputs/androidTest-results/
@@ -152,7 +172,7 @@ jobs:
         if: always()
         uses: actions/upload-artifact@v4
         with:
-          name: e2e-maestro
+          name: e2e-${{ matrix.variant }}-maestro
           path: build/maestro/
           if-no-files-found: warn
 
@@ -160,7 +180,7 @@ jobs:
         if: always()
         uses: actions/upload-artifact@v4
         with:
-          name: e2e-logs
+          name: e2e-${{ matrix.variant }}-logs
           path: |
             build/e2e/
             !build/e2e/*.env

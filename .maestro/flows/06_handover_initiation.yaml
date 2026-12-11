@@ -1,11 +1,12 @@
 # ─────────────────────────────────────────────────────────────────────────────────────────────
-# REQUIRES M4 (handover screens). Not merged to main: the CI run excludes the `requires-m4` tag
-# and the job summary reports this flow as NOT RUN ("feature not merged").
-# Written against the M4 contract (docs/api/handovers.md, docs/HANDOVER_PROPOSAL.md §5). Button and
-# screen texts below follow the proposal and are PROVISIONAL: when claude/m4-android lands, check
-# them against its strings.xml and remove the tag. The API helpers already work against M3.
+# REQUIRES M4 (handover screens, branch claude/m4-android; not on main yet). The default CI run
+# excludes the `requires-m4` tag and reports this flow NOT RUN ("feature not merged"); the
+# `m4-preview` job runs it against an APK built from claude/m4-android. Texts are from that
+# branch: android/feature/handover/src/main/res/values/strings.xml and feature/assets strings.
+# Remove the tag (and the excludeTags entry in .maestro/config.yaml) once M4 is on main.
 # ─────────────────────────────────────────────────────────────────────────────────────────────
-# Manager issues an asset: Asset details › Hand over › receiver › inspection › confirm → pending.
+# A manager issues an asset: Asset details › Hand over › receiver › inspection (prefilled) ›
+# review › Confirm handover → "Handover sent"; the server holds one pending issue.
 appId: com.handover.app.debug
 tags: [requires-m4, handovers]
 ---
@@ -21,22 +22,35 @@ tags: [requires-m4, handovers]
       EMAIL: ${OWNER_EMAIL}
 - openLink: "handover://a/${output.assetQrToken}"
 - extendedWaitUntil:
-    visible: "Hand over"
+    visible: "Issue Me ${RUN_ID}"
     timeout: 60000
+- scrollUntilVisible:
+    element: "Hand over"
+    timeout: 30000
 - tapOn: "Hand over"
 - extendedWaitUntil:
-    visible: "Mia Member"
+    visible: "Who receives it?"
     timeout: 30000
+- assertVisible: "This will be recorded as: Issue"
 - tapOn: "Mia Member"
-- tapOn: "Next"
-- tapOn: "Good"
-- tapOn: "Next"
-- takeScreenshot: 06_handover_review
-- tapOn: "Confirm"
+- tapOn: "Continue"
 - extendedWaitUntil:
-    visible: "Waiting for .*"
+    visible: "Inspect the asset"
+    timeout: 15000
+- takeScreenshot: 06_wizard_inspection
+- tapOn: "Continue"
+- extendedWaitUntil:
+    visible: "Review and confirm"
+    timeout: 15000
+- takeScreenshot: 06_wizard_review
+- tapOn: "Confirm handover"
+- extendedWaitUntil:
+    visible: "Handover sent"
     timeout: 60000
-- takeScreenshot: 06_handover_pending
+- extendedWaitUntil:
+    visible: "The receiver has been asked to confirm."
+    timeout: 90000
+- takeScreenshot: 06_handover_sent
 - runScript:
     file: ../scripts/m4_assert_handover.js
     env:
