@@ -1,7 +1,8 @@
 #!/usr/bin/env bash
 # Runs on the booted emulator (the script of reactivecircus/android-emulator-runner in
 # .github/workflows/android-e2e.yml; also usable locally with any device attached):
-#   1. instrumented tests: ./gradlew connectedDebugAndroidTest (Room migration + DAO tests)
+#   1. instrumented tests: connectedDebugAndroidTest of every module with src/androidTest
+#      (today :core:database: Room migration + DAO tests)
 #   2. installs the debug APK (built against the local Supabase stack)
 #   3. Maestro flows (scripts/e2e/run-maestro.sh)
 #   4. logcat: streamed for the whole run, plus a final `adb logcat -d`
@@ -21,7 +22,7 @@ adb logcat -v threadtime > "$OUT/logcat-stream.txt" 2>&1 &
 LOGCAT_PID=$!
 
 echo "::group::Instrumented tests (connectedDebugAndroidTest)"
-(cd android && ./gradlew connectedDebugAndroidTest --continue) 2>&1 | tee "$OUT/instrumented.log"
+(cd android && ./gradlew $(../scripts/e2e/android-test-tasks.sh connectedDebugAndroidTest) --continue) 2>&1 | tee "$OUT/instrumented.log"
 echo "${PIPESTATUS[0]}" > "$OUT/instrumented.rc"
 echo "::endgroup::"
 

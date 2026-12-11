@@ -13,7 +13,7 @@
 
 source "$(dirname "${BASH_SOURCE[0]}")/lib.sh"
 load_supabase_env
-set -a; source "$E2E_OUT/seed.env"; set +a
+load_seed
 
 JUNIT="$E2E_OUT/backend-junit.xml"
 CASES=()

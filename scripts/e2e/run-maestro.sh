@@ -2,6 +2,7 @@
 # Runs the Maestro flows against the connected device/emulator with the seeded values.
 #
 #   scripts/e2e/run-maestro.sh [extra maestro args...]
+#   MAESTRO_TARGET=.maestro/flows/04_asset_creation.yaml scripts/e2e/run-maestro.sh   # one flow
 #
 # Reads build/e2e/seed.env (scripts/e2e/seed.sh). Results:
 #   build/maestro/report.xml     JUnit report (one <testcase> per flow)
@@ -26,7 +27,7 @@ export MAESTRO_CLI_NO_ANALYTICS=1 MAESTRO_CLI_ANALYSIS_NOTIFICATION_DISABLED=tru
 export MAESTRO_DRIVER_STARTUP_TIMEOUT="${MAESTRO_DRIVER_STARTUP_TIMEOUT:-180000}"
 
 cd "$ROOT"
-maestro test .maestro \
+maestro test "${MAESTRO_TARGET:-.maestro}" \
   --exclude-tags requires-m4 \
   --format junit --output "$OUT/report.xml" \
   --test-output-dir "$OUT/artifacts" \

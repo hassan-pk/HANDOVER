@@ -70,3 +70,13 @@ rest_as() { http "$2" "$3" "${4:-}" "$1" "$ANON_KEY"; }
 admin_get() { http GET "$1"; }
 
 uuid() { cat /proc/sys/kernel/random/uuid; }
+
+# Exports the KEY=VALUE lines of build/e2e/seed.env (values may contain spaces; not shell-quoted).
+load_seed() {
+  local line
+  [[ -f "$E2E_OUT/seed.env" ]] || die "$E2E_OUT/seed.env not found: run scripts/e2e/seed.sh first"
+  while IFS= read -r line; do
+    [[ -z "$line" || "$line" == \#* ]] && continue
+    export "${line%%=*}=${line#*=}"
+  done < "$E2E_OUT/seed.env"
+}

@@ -89,8 +89,9 @@ jobs:
 
       # ── App ────────────────────────────────────────────────────────────────
       - name: Build debug APK, test APKs and lint
-        working-directory: android
-        run: ./gradlew assembleDebug assembleDebugAndroidTest :app:lintDebug
+        run: |
+          cd android
+          ./gradlew assembleDebug $(../scripts/e2e/android-test-tasks.sh assembleDebugAndroidTest) :app:lintDebug
 
       - name: Install Maestro ${{ env.MAESTRO_VERSION }}
         run: |

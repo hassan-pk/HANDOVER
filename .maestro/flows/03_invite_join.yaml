@@ -20,9 +20,10 @@ tags: [organization]
 - inputText: ${UI_INVITEE_EMAIL}
 - hideKeyboard
 - tapOn: "Create invitation"
-# The app opens the Android share sheet with the invitation link; close it.
+# The app opens the Android share sheet with the invitation message; close it. (The chooser title
+# is not shown for ACTION_SEND since Android 10, so wait for the message preview instead.)
 - extendedWaitUntil:
-    visible: "Share invitation for .*"
+    visible: "(?s).*invited to join.*"
     timeout: 30000
 - takeScreenshot: 03_invite_share_sheet
 - back
