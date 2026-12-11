@@ -38,6 +38,10 @@ gradlePlugin {
             id = libs.plugins.handover.android.room.get().pluginId
             implementationClass = "AndroidRoomConventionPlugin"
         }
+        register("androidRobolectric") {
+            id = libs.plugins.handover.android.robolectric.get().pluginId
+            implementationClass = "AndroidRobolectricConventionPlugin"
+        }
         register("jvmLibrary") {
             id = libs.plugins.handover.jvm.library.get().pluginId
             implementationClass = "JvmLibraryConventionPlugin"
