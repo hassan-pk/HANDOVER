@@ -3,6 +3,7 @@ package com.handover.core.database.di
 import android.content.Context
 import androidx.room.Room
 import com.handover.core.database.HandoverDatabase
+import com.handover.core.database.organization.OrganizationDao
 import com.handover.core.database.outbox.OutboxDao
 import com.handover.core.database.sync.SyncCursorDao
 import dagger.Module
@@ -26,4 +27,7 @@ internal object DatabaseModule {
 
     @Provides
     fun provideSyncCursorDao(db: HandoverDatabase): SyncCursorDao = db.syncCursorDao()
+
+    @Provides
+    fun provideOrganizationDao(db: HandoverDatabase): OrganizationDao = db.organizationDao()
 }

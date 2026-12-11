@@ -1,8 +1,10 @@
 package com.handover.core.network.error
 
 import com.handover.core.common.result.AppError
+import com.handover.core.common.result.AuthFailure
 import com.handover.core.common.result.Outcome
 import com.handover.core.common.result.RuleCode
+import io.github.jan.supabase.auth.exception.AuthRestException
 import io.github.jan.supabase.exceptions.HttpRequestException
 import io.github.jan.supabase.exceptions.RestException
 import io.github.jan.supabase.exceptions.UnauthorizedRestException
@@ -24,6 +26,8 @@ object ErrorMapper {
 
     fun map(throwable: Throwable): AppError = when (throwable) {
         is PostgrestRestException -> mapPostgrest(throwable.code, throwable.error, throwable.details?.toString())
+        // AuthRestException.error carries Supabase Auth's machine-readable `error_code`.
+        is AuthRestException -> mapAuth(throwable.error)
         is UnauthorizedRestException -> AppError.Unauthenticated
         is RestException -> AppError.Unexpected(throwable)
         is HttpRequestException, is HttpRequestTimeoutException, is IOException -> AppError.Network
@@ -36,6 +40,23 @@ object ErrorMapper {
         "42501" -> AppError.Rule(RuleCode.NotAuthorized, detail)
         "PGRST301", "PGRST303" -> AppError.Unauthenticated // JWT invalid / expired
         else -> AppError.Unexpected(IllegalStateException("Postgrest error $sqlState: $message"))
+    }
+
+    /** Maps a Supabase Auth `error_code` (https://supabase.com/docs/guides/auth/debugging/error-codes). */
+    internal fun mapAuth(errorCode: String?): AppError = when (errorCode) {
+        "invalid_credentials" -> AppError.Auth(AuthFailure.InvalidCredentials)
+        "email_not_confirmed" -> AppError.Auth(AuthFailure.EmailNotConfirmed)
+        "user_already_exists", "email_exists", "identity_already_exists" -> AppError.Auth(AuthFailure.UserAlreadyExists)
+        "weak_password" -> AppError.Auth(AuthFailure.WeakPassword)
+        "same_password" -> AppError.Auth(AuthFailure.SamePassword)
+        "email_address_invalid", "email_address_not_authorized" -> AppError.Auth(AuthFailure.InvalidEmail)
+        "over_email_send_rate_limit", "over_request_rate_limit", "over_sms_send_rate_limit" ->
+            AppError.Auth(AuthFailure.RateLimited)
+        "otp_expired", "flow_state_expired", "flow_state_not_found", "bad_code_verifier" -> AppError.Auth(AuthFailure.LinkExpired)
+        "signup_disabled", "email_provider_disabled", "provider_disabled" -> AppError.Auth(AuthFailure.ProviderDisabled)
+        "bad_jwt", "session_not_found", "session_expired", "refresh_token_not_found", "refresh_token_already_used",
+        "user_not_found" -> AppError.Unauthenticated
+        else -> AppError.Auth(AuthFailure.Unknown)
     }
 }
 
