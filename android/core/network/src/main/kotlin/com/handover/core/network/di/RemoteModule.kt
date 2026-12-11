@@ -3,6 +3,8 @@ package com.handover.core.network.di
 import com.handover.core.network.remote.AccountRemoteDataSource
 import com.handover.core.network.remote.AssetRemoteDataSource
 import com.handover.core.network.remote.AuthRemoteDataSource
+import com.handover.core.network.remote.HandoverRemoteDataSource
+import com.handover.core.network.remote.SupabaseHandoverRemoteDataSource
 import com.handover.core.network.remote.SupabaseAccountRemoteDataSource
 import com.handover.core.network.remote.SupabaseAssetRemoteDataSource
 import com.handover.core.network.remote.OrganizationRemoteDataSource
@@ -27,4 +29,7 @@ internal abstract class RemoteModule {
 
     @Binds
     abstract fun bindAccountRemote(impl: SupabaseAccountRemoteDataSource): AccountRemoteDataSource
+
+    @Binds
+    abstract fun bindHandoverRemote(impl: SupabaseHandoverRemoteDataSource): HandoverRemoteDataSource
 }
