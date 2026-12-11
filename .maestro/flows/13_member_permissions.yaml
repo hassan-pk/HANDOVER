@@ -7,7 +7,9 @@ tags: [permissions, robustness]
     file: ../subflows/login.yaml
     env:
       EMAIL: ${MEMBER_EMAIL}
-- tapOn: "Assets"
+- tapOn:
+    text: "Assets"
+    rightOf: "Home"   # the bottom-navigation tab, not M4's "Assets" section on Home
 - extendedWaitUntil:
     visible: ${QR_ASSET_NAME}
     timeout: 60000

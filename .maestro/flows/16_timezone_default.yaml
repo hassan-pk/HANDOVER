@@ -1,0 +1,27 @@
+# The organization form pre-fills the device's time zone. It must be one the form accepts:
+# a user who leaves it unchanged must be able to create the organization.
+# Known failure (CI, API 34 emulator with zone Etc/UTC): the form pre-fills "Etc/UTC", then
+# rejects it with "Choose a time zone from the list." (TimeZones.all excludes Etc/* ids).
+appId: com.handover.app.debug
+tags: [organization]
+---
+- runFlow:
+    file: ../subflows/login_no_org.yaml
+    env:
+      EMAIL: ${TZ_USER_EMAIL}
+- tapOn: "Create an organization"
+- extendedWaitUntil:
+    visible: "Create your organization"
+    timeout: 15000
+- tapOn: "Organization name"
+- inputText: "TZ Org ${RUN_ID}"
+- hideKeyboard
+- takeScreenshot: 16_prefilled_time_zone
+- scrollUntilVisible:
+    element: "Create organization"
+    centerElement: true
+- tapOn: "Create organization"
+- extendedWaitUntil:
+    visible: "TZ Org ${RUN_ID} is ready"
+    timeout: 30000
+- takeScreenshot: 16_created_with_default_zone

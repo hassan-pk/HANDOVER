@@ -1,0 +1,23 @@
+# Fresh install state: clear the app's data, launch it and skip onboarding to "Welcome back".
+# Retried because on a busy CI emulator Android sometimes kills the new process right after a data
+# clear ("start not valid") and leaves the splash screen up; that is not the app's doing.
+appId: com.handover.app.debug
+---
+- retry:
+    maxRetries: 2
+    commands:
+      - launchApp:
+          clearState: true
+      # A system "<app> isn't responding" dialog on a slow CI emulator: wait it out.
+      - runFlow:
+          when:
+            visible: ".*isn.t responding"
+          commands:
+            - tapOn: "Wait"
+      - extendedWaitUntil:
+          visible: "Skip"
+          timeout: 45000
+- tapOn: "Skip"
+- extendedWaitUntil:
+    visible: "Welcome back"
+    timeout: 30000

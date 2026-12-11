@@ -14,8 +14,14 @@ tags: [organization]
 - tapOn: "Organization name"
 - inputText: ${NEW_ORG_NAME}
 - hideKeyboard
-# Time zone: keep the device's zone, which the form pre-fills (the common case). Editing it with
-# Maestro is unreliable: a tap puts the cursor at the start, so eraseText removes nothing.
+# Time zone: replace the pre-filled device zone. The field is tapped at its right end so the
+# cursor lands after the text (a tap on the label puts it at the start, and eraseText then
+# removes nothing). The pre-filled value itself is checked by 16_timezone_default.
+- tapOn:
+    point: "90%,35%"
+- eraseText: 60
+- inputText: "Europe/London"
+- hideKeyboard
 - tapOn: "Department"
 - inputText: "IT"
 - hideKeyboard

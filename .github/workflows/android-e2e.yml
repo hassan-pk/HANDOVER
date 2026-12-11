@@ -87,7 +87,23 @@ jobs:
           distribution: temurin
           java-version: 21
       - uses: gradle/actions/setup-gradle@v4
-      - uses: supabase/setup-cli@v1
+      # Resolving "latest" calls the GitHub API, which can be rate limited: retry once.
+      - name: Set up Supabase CLI
+        id: supabase-cli
+        continue-on-error: true
+        uses: supabase/setup-cli@v1
+        env:
+          GITHUB_TOKEN: ${{ github.token }}
+        with:
+          version: latest
+      - name: Wait before retrying
+        if: steps.supabase-cli.outcome == 'failure'
+        run: sleep 90
+      - name: Set up Supabase CLI (retry)
+        if: steps.supabase-cli.outcome == 'failure'
+        uses: supabase/setup-cli@v1
+        env:
+          GITHUB_TOKEN: ${{ github.token }}
         with:
           version: latest
 

@@ -24,6 +24,7 @@ MEMBER_EMAIL="$(email_for member)"
 MEMBER2_EMAIL="$(email_for member2)"
 FOUNDER_EMAIL="$(email_for founder)"
 JOINER_EMAIL="$(email_for joiner)"
+TZ_USER_EMAIL="$(email_for tz)"
 UI_INVITEE_EMAIL="$(email_for invitee)"
 NEW_USER_EMAIL="$(email_for new)"
 ORG_NAME="E2E Org $RUN_ID"
@@ -36,6 +37,7 @@ create_user "$MEMBER_EMAIL" "$PASSWORD" "Mo Member" >/dev/null
 create_user "$MEMBER2_EMAIL" "$PASSWORD" "Mia Member" >/dev/null
 create_user "$FOUNDER_EMAIL" "$PASSWORD" "Fred Founder" >/dev/null
 create_user "$JOINER_EMAIL" "$PASSWORD" "Jo Joiner" >/dev/null
+create_user "$TZ_USER_EMAIL" "$PASSWORD" "Tia Zone" >/dev/null
 # NEW_USER_EMAIL is NOT created: the registration flow signs it up through the app.
 
 OWNER_TOKEN="$(sign_in "$OWNER_EMAIL" "$PASSWORD")"
@@ -75,6 +77,7 @@ MEMBER_EMAIL=$MEMBER_EMAIL
 MEMBER2_EMAIL=$MEMBER2_EMAIL
 FOUNDER_EMAIL=$FOUNDER_EMAIL
 JOINER_EMAIL=$JOINER_EMAIL
+TZ_USER_EMAIL=$TZ_USER_EMAIL
 UI_INVITEE_EMAIL=$UI_INVITEE_EMAIL
 NEW_USER_EMAIL=$NEW_USER_EMAIL
 ORG_NAME=$ORG_NAME

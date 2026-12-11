@@ -3,9 +3,7 @@
 appId: com.handover.app.debug
 tags: [auth]
 ---
-- launchApp:
-    clearState: true
-- runFlow: ../subflows/skip_onboarding.yaml
+- runFlow: ../subflows/fresh_start.yaml
 - tapOn: "Create an account"
 - extendedWaitUntil:
     visible: "Create your account"

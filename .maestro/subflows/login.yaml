@@ -3,9 +3,7 @@
 # For accounts that already belong to an organization.
 appId: com.handover.app.debug
 ---
-- launchApp:
-    clearState: true
-- runFlow: skip_onboarding.yaml
+- runFlow: fresh_start.yaml
 - runFlow:
     file: sign_in.yaml
     env:

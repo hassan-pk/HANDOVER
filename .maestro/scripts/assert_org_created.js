@@ -28,5 +28,5 @@ if (JSON.stringify(depts) !== JSON.stringify(expected)) throw new Error("Departm
 var profile = must(call("GET", "/rest/v1/profiles?email=eq." + q(EMAIL.toLowerCase()) + "&select=id"), "read profile")[0];
 var owners = must(call("GET", "/rest/v1/organization_members?organization_id=eq." + org.id + "&user_id=eq." + profile.id + "&role=eq.owner&status=eq.active&select=id"), "read membership");
 if (owners.length !== 1) throw new Error(EMAIL + " is not the active owner of " + NAME);
-if (!org.timezone) throw new Error("Organization has no time zone");
+if (org.timezone !== "Europe/London") throw new Error("Time zone is " + org.timezone + ", expected Europe/London");
 console.log("Organization " + org.id + " ok: departments " + depts.join(", ") + ", time zone " + org.timezone);
