@@ -1,0 +1,49 @@
+#!/usr/bin/env bash
+# Runs on the booted emulator (the script of reactivecircus/android-emulator-runner in
+# .github/workflows/android-e2e.yml; also usable locally with any device attached):
+#   1. instrumented tests: ./gradlew connectedDebugAndroidTest (Room migration + DAO tests)
+#   2. installs the debug APK (built against the local Supabase stack)
+#   3. Maestro flows (scripts/e2e/run-maestro.sh)
+#   4. logcat: streamed for the whole run, plus a final `adb logcat -d`
+# Every stage runs even if an earlier one failed; each exit code is written to build/e2e/*.rc for
+# the job summary, and the script fails if any stage failed.
+
+set -uo pipefail
+ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/../.." && pwd)"
+OUT="$ROOT/build/e2e"
+mkdir -p "$OUT"
+cd "$ROOT"
+
+adb wait-for-device
+adb shell getprop ro.build.version.release | sed 's/^/[e2e] Android /'
+adb logcat -c || true
+adb logcat -v threadtime > "$OUT/logcat-stream.txt" 2>&1 &
+LOGCAT_PID=$!
+
+echo "::group::Instrumented tests (connectedDebugAndroidTest)"
+(cd android && ./gradlew connectedDebugAndroidTest --continue) 2>&1 | tee "$OUT/instrumented.log"
+echo "${PIPESTATUS[0]}" > "$OUT/instrumented.rc"
+echo "::endgroup::"
+
+echo "::group::Install app"
+APK="$(ls android/app/build/outputs/apk/debug/*.apk | head -1)"
+adb install -r -t "$APK" 2>&1 | tee "$OUT/install.log"
+echo "${PIPESTATUS[0]}" > "$OUT/install.rc"
+echo "::endgroup::"
+
+echo "::group::Maestro flows"
+if [[ "$(cat "$OUT/install.rc")" == 0 ]]; then
+  scripts/e2e/run-maestro.sh 2>&1 | tee "$OUT/maestro.log"
+  echo "${PIPESTATUS[0]}" > "$OUT/maestro.rc"
+else
+  echo "[e2e] APK install failed: Maestro flows not run" | tee "$OUT/maestro.log"
+  echo "not-run: APK install failed" > "$OUT/maestro.rc"
+fi
+echo "::endgroup::"
+
+adb logcat -d -v threadtime > "$OUT/logcat.txt" 2>&1 || true
+kill "$LOGCAT_PID" 2>/dev/null || true
+
+for stage in instrumented install maestro; do
+  [[ "$(cat "$OUT/$stage.rc")" == 0 ]] || { echo "[e2e] stage '$stage' did not pass ($(cat "$OUT/$stage.rc"))"; exit 1; }
+done
