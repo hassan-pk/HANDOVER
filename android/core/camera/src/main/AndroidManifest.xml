@@ -17,6 +17,12 @@
             android:name="com.handover.core.camera.share.HandoverFileProvider"
             android:authorities="${applicationId}.fileprovider"
             android:exported="false"
-            android:grantUriPermissions="true" />
+            android:grantUriPermissions="true">
+            <!-- FileProvider.getUriForFile() is static and reads the paths from this meta-data; the
+                 resource passed to the subclass constructor is only used by the provider instance. -->
+            <meta-data
+                android:name="android.support.FILE_PROVIDER_PATHS"
+                android:resource="@xml/handover_file_paths" />
+        </provider>
     </application>
 </manifest>
