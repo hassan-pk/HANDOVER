@@ -87,6 +87,11 @@ export class ServiceAccountTokenSource implements AccessTokenSource {
     );
   }
 
+  /** Forgets the cached token, e.g. after an API answered 401 to it. */
+  invalidate(): void {
+    this.cached = null;
+  }
+
   getAccessToken(): Promise<string> {
     const now = this.now();
     if (this.cached && this.cached.expiresAt - REFRESH_MARGIN_S * 1000 > now) {

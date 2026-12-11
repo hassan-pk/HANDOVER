@@ -23,8 +23,13 @@ export interface ReceiptOrganization {
   name: string;
   /** IANA zone, e.g. "Asia/Karachi". Invalid values fall back to UTC when formatting. */
   timezone: string;
-  /** Path inside the `org-branding` bucket, or null. */
+  /**
+   * Path inside the `org-branding` bucket, or null. Null whenever custom branding is not enabled
+   * (free or lapsed plan), even if a logo is still stored.
+   */
   logoPath: string | null;
+  /** `#RRGGBB` accent for headings, or null (default Handover colours). Same rule as the logo. */
+  brandColor: string | null;
 }
 
 export interface ReceiptAsset {

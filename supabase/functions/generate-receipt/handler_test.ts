@@ -5,19 +5,29 @@ import { type Deps, extractHandoverId, handle, receiptPath, sha256Hex } from "./
 import type { ReceiptData } from "./model.ts";
 import { render } from "./render.ts";
 import { sampleImages } from "./sample.ts";
-import { fixtureTables, HANDOVER, ORG } from "./testdata.ts";
+import { fixtureRpcs, fixtureTables, FOLDER, HANDOVER, ORG } from "./testdata.ts";
 
 const SERVICE_KEY = "service-role-key-for-tests";
 const SECRET = "webhook-secret-0123456789abcdef";
 const PATH = receiptPath(ORG, HANDOVER);
 
 function setup(status = "completed") {
-  const db = new FakeDb(fixtureTables(status));
+  // notify_receipt_ready behaves like the SQL function: once per handover, then 0.
+  const notified = new Set<string>();
+  const db = new FakeDb(fixtureTables(status), {
+    ...fixtureRpcs(),
+    notify_receipt_ready: (args) => {
+      const id = String(args.p_handover_id);
+      if (notified.has(id)) return 0;
+      notified.add(id);
+      return 2;
+    },
+  });
   const images = sampleImages();
   const storage = new FakeStorage({
     [`org-branding/${ORG}/logo.png`]: images.logo!,
-    [`signatures/${ORG}/c0/sender.png`]: images.signatures!.sender!,
-    [`handover-photos/${ORG}/c0/s1.jpg`]: images.photos!.get("p/sender-1.jpg")!,
+    [`signatures/${FOLDER}/sender.png`]: images.signatures!.sender!,
+    [`handover-photos/${FOLDER}/s1.jpg`]: images.photos!.get("p/sender-1.jpg")!,
   });
   let renders = 0;
   const log = memoryLogger();
@@ -135,6 +145,7 @@ Deno.test("is idempotent when receipt_path is already set", async () => {
     result: "already_generated",
     receipt_path: PATH,
     receipt_sha256: "abc",
+    notified: 2, // an earlier run that stopped before notifying is completed now
   });
   assertEquals(renders(), 0);
   assertEquals(storage.uploads.length, 0);
@@ -161,15 +172,47 @@ Deno.test("generates, uploads and records the receipt", async () => {
   assertEquals(db.tables.handovers[0].receipt_path, PATH);
   assertEquals(db.tables.handovers[0].receipt_sha256, body.receipt_sha256);
   assertEquals(db.updates[0].filter, { eq: { id: HANDOVER }, isNull: ["receipt_path"] });
+  assertEquals(body.notified, 2);
+  assertEquals(db.rpcCalls.filter((c) => c.fn === "notify_receipt_ready"), [
+    { fn: "notify_receipt_ready", args: { p_handover_id: HANDOVER } },
+  ]);
+  assertEquals(db.rpcCalls.filter((c) => c.fn === "receipt_branding"), [
+    { fn: "receipt_branding", args: { p_organization_id: ORG } },
+  ]);
   // Images were requested from the right buckets; missing ones were skipped.
   assert(storage.downloads.includes(`org-branding/${ORG}/logo.png`));
-  assert(storage.downloads.includes(`signatures/${ORG}/c0/sender.png`));
-  assert(storage.downloads.includes(`handover-photos/${ORG}/c0/r1.jpg`));
+  assert(storage.downloads.includes(`signatures/${FOLDER}/sender.png`));
+  assert(storage.downloads.includes(`handover-photos/${FOLDER}/r1.jpg`));
 
   // A second invocation (the webhook fires again for our own UPDATE) is a no-op.
   const again = await handle(req(webhook()), deps);
-  assertEquals((await again.json()).result, "already_generated");
+  const againBody = await again.json();
+  assertEquals(againBody.result, "already_generated");
+  assertEquals(againBody.notified, 0);
   assertEquals(storage.uploads.length, 1);
+  assertFalse(storage.downloads.some((d) => d.includes("someone-elses-folder")));
+});
+
+Deno.test("a lapsed plan's logo is not downloaded or printed", async () => {
+  const { deps, db, storage } = setup();
+  deps.db = new FakeDb(db.tables, fixtureRpcs("free"));
+  const res = await handle(req(webhook()), deps);
+  assertEquals((await res.json()).result, "generated");
+  assertFalse(storage.downloads.some((d) => d.startsWith("org-branding/")));
+});
+
+Deno.test("a failed notification does not fail the stored receipt", async () => {
+  const { deps, db, log } = setup();
+  db.rpcs.notify_receipt_ready = () => {
+    throw new Error("boom");
+  };
+  const res = await handle(req(webhook()), deps);
+  assertEquals(res.status, 200);
+  const body = await res.json();
+  assertEquals(body.result, "generated");
+  assertEquals(body.notified, null);
+  assertEquals(db.tables.handovers[0].receipt_path, PATH);
+  assert(log.lines.some((l) => l.level === "error" && l.msg.includes("notification")));
 });
 
 Deno.test("generates a receipt for a rejected handover", async () => {

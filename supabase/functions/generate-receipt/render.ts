@@ -134,12 +134,16 @@ class Renderer {
   private y = 0;
   private readonly pages: PDFPage[] = [];
   private readonly encodable = new Map<string, string>();
+  /** Heading accent: the organisation's brand colour when branding is enabled, else Handover blue. */
+  private readonly accent: Color;
 
   constructor(
     private readonly doc: PDFDocument,
     private readonly f: Fonts,
     private readonly d: ReceiptData,
   ) {
+    const brand = d.organization.brandColor;
+    this.accent = brand && /^#[0-9A-Fa-f]{6}$/.test(brand) ? hex(brand) : BLUE;
     this.addPage(false);
   }
 
@@ -282,7 +286,7 @@ class Renderer {
     this.ensure(26 + keepWith);
     this.y -= 10;
     const y = this.y - 11;
-    this.page.drawRectangle({ x: MARGIN_X, y: y - 2, width: 3, height: 13, color: BLUE });
+    this.page.drawRectangle({ x: MARGIN_X, y: y - 2, width: 3, height: 13, color: this.accent });
     this.text(title, MARGIN_X + 10, y, this.f.bold, 11.5, NAVY);
     this.y = y - 8;
     this.page.drawLine({
@@ -510,7 +514,7 @@ class Renderer {
       top - 36,
       handover.receiptNumber ? this.f.bold : this.f.italic,
       10,
-      handover.receiptNumber ? BLUE : MUTED,
+      handover.receiptNumber ? this.accent : MUTED,
     );
     const status = statusLabel(handover.status).toUpperCase();
     const type = typeLabel(handover.type).toUpperCase();
@@ -528,7 +532,7 @@ class Renderer {
       y: this.y - 2,
       width: CONTENT_W,
       height: 2,
-      color: BLUE,
+      color: this.accent,
     });
     this.y -= 8;
   }

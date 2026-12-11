@@ -83,7 +83,12 @@ Deno.test("render handles missing optional data", async () => {
   const base = sampleReceipt();
   const data = sampleReceipt({
     handover: { ...base.handover, notes: null, initiatedBy: null, receiptNumber: null },
-    organization: { ...base.organization, logoPath: null, timezone: "Invalid/Zone" },
+    organization: {
+      ...base.organization,
+      logoPath: null,
+      brandColor: null,
+      timezone: "Invalid/Zone",
+    },
     asset: { ...base.asset, brand: null, model: null, serialNumber: null },
     sender: { ...base.sender, email: null, jobTitle: null, department: null, role: null },
     receiver: {
@@ -158,4 +163,17 @@ Deno.test("a rejection without a receiver acknowledgement is explained as automa
   assert(rejectionMessage(system).includes("receiver's account was deleted"));
   const bytes = await render(system, sampleImages());
   assert((await PDFDocument.load(bytes)).getPageCount() >= 1);
+});
+
+Deno.test("the brand colour tints headings; invalid colours fall back to the default", async () => {
+  const base = sampleReceipt();
+  const withColor = (brandColor: string | null) =>
+    render(sampleReceipt({ organization: { ...base.organization, brandColor } }));
+  const [teal, none, invalid] = await Promise.all([
+    withColor("#0F766E"),
+    withColor(null),
+    withColor("teal"),
+  ]);
+  assertNotEquals(teal, none);
+  assertEquals(invalid, none);
 });

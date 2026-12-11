@@ -1,6 +1,7 @@
 // Database rows shaped like the real schema, for load and handler tests. Not used at runtime.
 
 import type { Row } from "../_shared/supabase.ts";
+import type { RpcHandler } from "../_shared/testing.ts";
 
 export const ORG = "11111111-1111-4111-8111-111111111111";
 export const OTHER_ORG = "99999999-9999-4999-8999-999999999999";
@@ -15,6 +16,30 @@ export const LOCATION = "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa";
 export const SENDER_ACK = "bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb";
 export const RECEIVER_ACK = "cccccccc-cccc-4ccc-8ccc-cccccccccccc";
 export const ACCESSORY = "dddddddd-dddd-4ddd-8ddd-dddddddddddd";
+/** The handover's client_id, which names its evidence folder in handover-photos and signatures. */
+export const CLIENT = "c0000000-0000-4000-8000-000000000000";
+export const FOLDER = `${ORG}/${CLIENT}`;
+
+/**
+ * Fakes of the database functions the receipt generator calls. `receipt_branding` answers from the
+ * fixture organization like the SQL function: `enabled` only on a paid plan.
+ */
+export function fixtureRpcs(tier: "free" | "pro" = "pro"): Record<string, RpcHandler> {
+  return {
+    receipt_branding: (args, db) => {
+      const org = db.tables.organizations.find((o) => o.id === args.p_organization_id);
+      if (!org) return null;
+      return {
+        organization_id: org.id,
+        tier,
+        enabled: tier !== "free",
+        logo_path: org.logo_path,
+        brand_color: org.brand_color,
+      };
+    },
+    notify_receipt_ready: () => 2,
+  };
+}
 
 export function fixtureTables(status = "completed"): Record<string, Row[]> {
   const completed = status === "completed";
@@ -22,7 +47,7 @@ export function fixtureTables(status = "completed"): Record<string, Row[]> {
     handovers: [{
       id: HANDOVER,
       organization_id: ORG,
-      client_id: "c0000000-0000-4000-8000-000000000000",
+      client_id: CLIENT,
       receipt_number: completed ? "HO-2026-000007" : null,
       type: "issue",
       status,
@@ -46,6 +71,7 @@ export function fixtureTables(status = "completed"): Record<string, Row[]> {
       id: ORG,
       name: "Acme",
       logo_path: `${ORG}/logo.png`,
+      brand_color: "#0F766E",
       timezone: "Europe/Berlin",
     }],
     assets: [
@@ -94,7 +120,7 @@ export function fixtureTables(status = "completed"): Record<string, Row[]> {
         decision: "confirmed",
         condition: "good",
         notes: null,
-        signature_path: `${ORG}/c0/sender.png`,
+        signature_path: `${FOLDER}/sender.png`,
         acknowledged_at: "2026-12-10T09:00:00+00:00",
       },
       {
@@ -151,7 +177,7 @@ export function fixtureTables(status = "completed"): Record<string, Row[]> {
         organization_id: ORG,
         handover_id: HANDOVER,
         party: "receiver",
-        storage_path: `${ORG}/c0/r1.jpg`,
+        storage_path: `${FOLDER}/r1.jpg`,
         caption: null,
         created_at: "2026-12-10T10:29:00+00:00",
       },
@@ -160,9 +186,19 @@ export function fixtureTables(status = "completed"): Record<string, Row[]> {
         organization_id: ORG,
         handover_id: HANDOVER,
         party: "sender",
-        storage_path: `${ORG}/c0/s1.jpg`,
+        storage_path: `${FOLDER}/s1.jpg`,
         caption: "Front",
         created_at: "2026-12-10T09:00:00+00:00",
+      },
+      {
+        // Outside the handover's folder (the RPCs never write this): never downloaded or printed.
+        id: "15151515-1515-4151-8151-151515151515",
+        organization_id: ORG,
+        handover_id: HANDOVER,
+        party: "sender",
+        storage_path: `${ORG}/someone-elses-folder/s9.jpg`,
+        caption: null,
+        created_at: "2026-12-10T09:00:01+00:00",
       },
       {
         // Another tenant's row with the same handover id must never leak onto the receipt.

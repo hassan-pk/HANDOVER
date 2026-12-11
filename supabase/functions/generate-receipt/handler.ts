@@ -3,7 +3,8 @@
 //
 // Flow: authenticate → read handover id → re-load from the database (never trust the payload) →
 // skip unless completed/rejected → skip if already generated → load data and images → render →
-// hash → upload (no overwrite) → set receipt_path/receipt_sha256 only where still null.
+// hash → upload (no overwrite) → set receipt_path/receipt_sha256 only where still null → tell the
+// parties (`notify_receipt_ready`, idempotent, so it also runs when the receipt already exists).
 
 import { encodeHex } from "@std/encoding/hex";
 import { isInternalRequest } from "../_shared/auth.ts";
@@ -31,6 +32,9 @@ export interface Deps {
   /** Overridable for tests; defaults to `render`. */
   render?: typeof render;
 }
+
+/** Database function that inserts `receipt_ready` notifications for the parties (service role). */
+export const NOTIFY_RPC = "notify_receipt_ready";
 
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 const FINAL = new Set(["completed", "rejected"]);
@@ -96,6 +100,7 @@ export async function handle(req: Request, deps: Deps): Promise<Response> {
         result: "already_generated",
         receipt_path: state.receiptPath,
         receipt_sha256: state.receiptSha256,
+        notified: await notifyParties(deps.db, handoverId, log),
       });
     }
 
@@ -136,7 +141,12 @@ export async function handle(req: Request, deps: Deps): Promise<Response> {
       const now = await loadHandoverState(deps.db, handoverId);
       if (now?.receiptPath === path && now.receiptSha256 === sha) {
         log("info", "receipt recorded concurrently", { path });
-        return json({ result: "already_generated", receipt_path: path, receipt_sha256: sha });
+        return json({
+          result: "already_generated",
+          receipt_path: path,
+          receipt_sha256: sha,
+          notified: await notifyParties(deps.db, handoverId, log),
+        });
       }
       log("error", "receipt columns could not be set", { path });
       return errorResponse(
@@ -147,7 +157,12 @@ export async function handle(req: Request, deps: Deps): Promise<Response> {
     }
 
     log("info", "receipt generated", { path, sha256: sha, bytes: pdf.length });
-    return json({ result: "generated", receipt_path: path, receipt_sha256: sha });
+    return json({
+      result: "generated",
+      receipt_path: path,
+      receipt_sha256: sha,
+      notified: await notifyParties(deps.db, handoverId, log),
+    });
   } catch (e) {
     if (e instanceof NotFoundError) {
       log("error", "receipt data incomplete", { error: errorMessage(e) });
@@ -155,6 +170,26 @@ export async function handle(req: Request, deps: Deps): Promise<Response> {
     }
     log("error", "receipt generation failed", { error: errorMessage(e) });
     return errorResponse(500, "INTERNAL", "Receipt generation failed.");
+  }
+}
+
+/**
+ * Creates the `receipt_ready` notifications (once per party; repeated calls create none). Returns
+ * how many were created, or null if the call failed: the receipt itself is stored and recorded by
+ * then, so a failure is logged and the next invocation for this handover retries it.
+ */
+export async function notifyParties(
+  db: Db,
+  handoverId: string,
+  log: Logger,
+): Promise<number | null> {
+  try {
+    const created = Number(await db.rpc(NOTIFY_RPC, { p_handover_id: handoverId }));
+    if (created > 0) log("info", "parties notified", { notifications: created });
+    return Number.isFinite(created) ? created : null;
+  } catch (e) {
+    log("error", "receipt_ready notification failed", { error: errorMessage(e) });
+    return null;
   }
 }
 
