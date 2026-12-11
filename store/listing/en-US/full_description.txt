@@ -1,0 +1,38 @@
+Nothing changes hands without a record.
+
+Handover keeps a reliable record of every physical item that moves between people in your organization: who gave what to whom, when, and in what condition. Both sides confirm each transfer, and the record cannot be quietly changed afterwards.
+
+Use it when your IT team issues a laptop to a new starter, a site manager lends power tools to a crew, an office hands out keys or access cards, or a team passes shared cameras and test devices from one person to the next.
+
+HOW IT WORKS
+1. Scan the item's QR label, or find it in the asset list.
+2. Choose who receives it.
+3. Record the condition, tick the accessories that go with it and take a photo if you need one.
+4. Confirm. The receiver reviews the handover in the app and accepts it, or reports what is wrong.
+
+Until the receiver accepts, the item stays with the sender. Once accepted, the handover is recorded and a PDF receipt is created.
+
+FEATURES
+- Asset register: name, category, brand, model, serial number, condition, location and photos.
+- QR labels: generate a label for each item, share or print it, and scan it to open the item.
+- Issue, transfer and return: hand items out, pass them on, and check them back in.
+- Two-party confirmation: the person receiving an item confirms it on their own account.
+- Inspection: condition, accessories checklist, notes and photos at every handover.
+- Optional drawn signature, which an organization can make required.
+- Discrepancies: the receiver can accept and record damage, missing accessories or a wrong item.
+- PDF receipts generated on the server, with a fingerprint (SHA-256) so anyone can check a receipt has not been altered.
+- Full history for every item: who held it, for how long, and in what condition it changed hands.
+- Dashboard and in-app notifications for handovers waiting for you.
+- Teams: create an organization, invite people by email, and give them roles (owner, admin, manager, member).
+- Sign in with email or with your Google account.
+
+BUILT TO BE TRUSTED
+- Completed records cannot be edited or deleted, not even by administrators. Corrections are added as new records.
+- Each organization's data is isolated from every other organization.
+- QR codes contain only a random code that reveals nothing to someone outside your organization.
+- Location data is removed from photos on your phone before upload. The app does not track your location.
+- No ads. No analytics trackers. Your data is not sold.
+
+Handover needs an internet connection to record a handover. A handover that has not reached the server yet is clearly marked "Saved on this device - not yet recorded".
+
+Handover is a focused tool, not an ERP. It answers one question reliably: who has this item right now, and how did it get there?

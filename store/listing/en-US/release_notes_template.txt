@@ -1,0 +1,6 @@
+<en-US>
+What's new in [VERSION]:
+- [Most visible change, in plain words]
+- [Second change]
+- Bug fixes and reliability improvements.
+</en-US>
