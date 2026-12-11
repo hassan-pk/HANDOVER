@@ -138,7 +138,7 @@ function AssetList() {
           className="flex flex-wrap items-center gap-2 border-b border-outline-variant p-3"
           role="search"
         >
-          <label className="relative min-w-[14rem] flex-1">
+          <label className="relative min-w-[16rem] flex-1">
             <span className="sr-only">Search assets</span>
             <Icon
               name="search"
@@ -234,6 +234,17 @@ function AssetList() {
           <div className="flex justify-center py-16 text-brand-600">
             <Spinner size="lg" label="Loading assets" />
           </div>
+        ) : rows.length === 0 && filters.page > 1 ? (
+          <EmptyState
+            title="This page is empty"
+            action={
+              <Button variant="secondary" onClick={() => update({ page: 1 })}>
+                Go to the first page
+              </Button>
+            }
+          >
+            The list has fewer pages now.
+          </EmptyState>
         ) : rows.length === 0 ? (
           <EmptyState
             title={
@@ -341,7 +352,9 @@ function AssetList() {
                         </p>
                       )}
                     </td>
-                    <td className="px-4 py-3 font-mono text-xs text-ink">{asset.asset_tag}</td>
+                    <td className="px-4 py-3 font-mono text-xs whitespace-nowrap text-ink">
+                      {asset.asset_tag}
+                    </td>
                     <td className="px-4 py-3 text-ink">{asset.category}</td>
                     <td className="px-4 py-3">
                       <StatusBadge status={asset.status} />

@@ -7,7 +7,7 @@ import {
 } from 'react';
 
 const CONTROL =
-  'block w-full rounded-lg border bg-surface px-3 text-sm text-ink placeholder:text-ink-muted/80 ' +
+  'block rounded-lg border bg-surface px-3 text-sm text-ink placeholder:text-ink-muted/80 ' +
   'shadow-xs transition-colors focus:outline-none focus:ring-2 focus:ring-brand-600/40 focus:border-brand-600 ' +
   'disabled:bg-surface-variant disabled:text-ink-muted';
 
@@ -87,7 +87,7 @@ export function TextField({
     >
       <input
         id={id}
-        className={controlClass(Boolean(error), `h-10 ${className}`)}
+        className={controlClass(Boolean(error), `h-10 w-full ${className}`)}
         aria-invalid={error ? true : undefined}
         aria-describedby={describedBy(id, hint, error)}
         {...rest}
@@ -118,7 +118,7 @@ export function TextAreaField({
     >
       <textarea
         id={id}
-        className={controlClass(Boolean(error), `py-2 ${className}`)}
+        className={controlClass(Boolean(error), `w-full py-2 ${className}`)}
         aria-invalid={error ? true : undefined}
         aria-describedby={describedBy(id, hint, error)}
         {...rest}
@@ -150,7 +150,7 @@ export function SelectField({
     >
       <select
         id={id}
-        className={controlClass(Boolean(error), `h-10 pr-8 ${className}`)}
+        className={controlClass(Boolean(error), `h-10 w-full pr-8 ${className}`)}
         aria-invalid={error ? true : undefined}
         aria-describedby={describedBy(id, hint, error)}
         {...rest}
@@ -202,7 +202,7 @@ export function InlineSelect({
   return (
     <label className="inline-flex">
       <span className="sr-only">{label}</span>
-      <select className={controlClass(false, `h-9 w-auto pr-8 ${className}`)} {...rest}>
+      <select className={controlClass(false, `h-9 max-w-[14rem] pr-8 ${className}`)} {...rest}>
         {children}
       </select>
     </label>

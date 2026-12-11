@@ -408,11 +408,15 @@ function History({ assetId }: { assetId: string }) {
       ) : history.data.length === 0 ? (
         <p className="text-sm text-ink-muted">No history yet.</p>
       ) : (
-        <ol className="relative space-y-5 border-l border-outline-variant pl-6">
+        <ol className="relative space-y-5 pl-6">
+          <span
+            aria-hidden="true"
+            className="absolute top-2 bottom-2 left-[4.5px] w-px bg-outline"
+          />
           {history.data.map((row) => (
             <li key={row.id} className="relative">
               <span
-                className={`absolute top-1.5 -left-[1.8rem] size-2.5 rounded-full ring-4 ring-surface ${
+                className={`absolute top-1.5 -left-6 size-2.5 rounded-full ring-4 ring-surface ${
                   row.event === 'qr_rotated' || row.event === 'archived'
                     ? 'bg-warning-700'
                     : row.event === 'created'
