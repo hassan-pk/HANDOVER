@@ -1,0 +1,179 @@
+package com.handover.app.root
+
+import androidx.lifecycle.SavedStateHandle
+import androidx.lifecycle.ViewModel
+import androidx.lifecycle.viewModelScope
+import com.handover.app.navigation.DeepLink
+import com.handover.core.common.result.AppError
+import com.handover.core.common.result.AuthFailure
+import com.handover.core.common.result.Outcome
+import com.handover.core.data.auth.AuthRepository
+import com.handover.core.data.auth.SessionState
+import com.handover.core.data.organization.OrganizationRepository
+import com.handover.core.data.preferences.OnboardingStore
+import com.handover.core.model.Membership
+import dagger.hilt.android.lifecycle.HiltViewModel
+import javax.inject.Inject
+import kotlinx.coroutines.ExperimentalCoroutinesApi
+import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.SharingStarted
+import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.flow.combine
+import kotlinx.coroutines.flow.distinctUntilChanged
+import kotlinx.coroutines.flow.flatMapLatest
+import kotlinx.coroutines.flow.flowOf
+import kotlinx.coroutines.flow.map
+import kotlinx.coroutines.flow.stateIn
+import kotlinx.coroutines.launch
+
+/** Which part of the app is shown. */
+sealed interface RootState {
+    /** Reading the stored session or loading the user's organizations. The splash screen stays up. */
+    data object Loading : RootState
+
+    /** This build has no Supabase settings (a developer build without local.properties). */
+    data object BackendNotConfigured : RootState
+
+    data object NeedsOnboarding : RootState
+
+    data object SignedOut : RootState
+
+    /** The user opened a password reset link and must choose a new password. */
+    data object PasswordRecovery : RootState
+
+    data object NeedsOrganization : RootState
+
+    /** The organizations could not be loaded and none are stored on the device. */
+    data class LoadFailed(val error: AppError) : RootState
+
+    data class Ready(val membership: Membership) : RootState
+}
+
+private sealed interface MembershipSync {
+    data object Idle : MembershipSync
+    data object Loading : MembershipSync
+    data object Done : MembershipSync
+    data class Failed(val error: AppError) : MembershipSync
+}
+
+/**
+ * The root state machine: Loading → NeedsOnboarding → SignedOut → NeedsOrganization → Ready.
+ * It also remembers links that arrive before the user can act on them (an invite opened while
+ * signed out) across process death.
+ */
+@OptIn(ExperimentalCoroutinesApi::class)
+@HiltViewModel
+class AppViewModel @Inject constructor(
+    private val savedStateHandle: SavedStateHandle,
+    private val authRepository: AuthRepository,
+    private val organizationRepository: OrganizationRepository,
+    onboardingStore: OnboardingStore,
+) : ViewModel() {
+
+    private val membershipSync = MutableStateFlow<MembershipSync>(MembershipSync.Idle)
+    private val isPasswordRecovery: StateFlow<Boolean> = savedStateHandle.getStateFlow(KEY_PASSWORD_RECOVERY, false)
+
+    /** An invite token waiting for the user to be signed in (and onboarded). */
+    val pendingInviteToken: StateFlow<String?> = savedStateHandle.getStateFlow(KEY_INVITE_TOKEN, null)
+
+    private val _authLinkError = MutableStateFlow<AppError?>(null)
+
+    /** An email link that could not be used (expired or already used). Shown once, then dismissed. */
+    val authLinkError: StateFlow<AppError?> = _authLinkError.asStateFlow()
+
+    val uiState: StateFlow<RootState> = if (!authRepository.isBackendConfigured) {
+        MutableStateFlow(RootState.BackendNotConfigured)
+    } else {
+        combine(onboardingStore.isOnboardingCompleted, authRepository.sessionState, isPasswordRecovery, ::Triple)
+            .flatMapLatest { (onboarded, session, recovery) ->
+                when {
+                    session is SessionState.Loading -> flowOf(RootState.Loading)
+                    session is SessionState.SignedOut -> flowOf(if (onboarded) RootState.SignedOut else RootState.NeedsOnboarding)
+                    recovery -> flowOf(RootState.PasswordRecovery)
+                    else -> organizationState()
+                }
+            }
+            .distinctUntilChanged()
+            .stateIn(viewModelScope, SharingStarted.Eagerly, RootState.Loading)
+    }
+
+    init {
+        if (authRepository.isBackendConfigured) observeSignIns()
+    }
+
+    private fun organizationState(): Flow<RootState> =
+        combine(organizationRepository.observeActiveMembership(), membershipSync) { active, sync ->
+            when {
+                // Stored memberships are enough to work offline; the refresh updates them in place.
+                active != null -> RootState.Ready(active)
+                sync is MembershipSync.Done -> RootState.NeedsOrganization
+                sync is MembershipSync.Failed -> RootState.LoadFailed(sync.error)
+                else -> RootState.Loading
+            }
+        }
+
+    /** Each time a user signs in (or the app starts signed in), pull their organizations. */
+    private fun observeSignIns() {
+        viewModelScope.launch {
+            var previousUserId: String? = null
+            authRepository.sessionState
+                .map { (it as? SessionState.SignedIn)?.userId }
+                .distinctUntilChanged()
+                .collect { userId ->
+                    if (userId != null) {
+                        refreshMemberships()
+                    } else {
+                        membershipSync.value = MembershipSync.Idle
+                        // Signed out (e.g. "Sign out instead" on the new password screen): forget the recovery.
+                        if (previousUserId != null) savedStateHandle[KEY_PASSWORD_RECOVERY] = false
+                    }
+                    previousUserId = userId
+                }
+        }
+    }
+
+    private suspend fun refreshMemberships() {
+        membershipSync.value = MembershipSync.Loading
+        membershipSync.value = when (val result = organizationRepository.refresh()) {
+            is Outcome.Success -> MembershipSync.Done
+            is Outcome.Failure -> MembershipSync.Failed(result.error)
+        }
+    }
+
+    fun retry() {
+        viewModelScope.launch { refreshMemberships() }
+    }
+
+    fun signOut() {
+        viewModelScope.launch { authRepository.signOut() }
+    }
+
+    fun onDeepLink(link: DeepLink) {
+        when (link) {
+            is DeepLink.Invite -> savedStateHandle[KEY_INVITE_TOKEN] = link.token
+            is DeepLink.AuthCallback -> when {
+                link.errorCode != null -> _authLinkError.value = AppError.Auth(AuthFailure.LinkExpired)
+                link.isPasswordRecovery -> savedStateHandle[KEY_PASSWORD_RECOVERY] = true
+            }
+        }
+    }
+
+    fun onInviteTokenConsumed() {
+        savedStateHandle[KEY_INVITE_TOKEN] = null
+    }
+
+    fun onPasswordRecoveryFinished() {
+        savedStateHandle[KEY_PASSWORD_RECOVERY] = false
+    }
+
+    fun dismissAuthLinkError() {
+        _authLinkError.value = null
+    }
+
+    private companion object {
+        const val KEY_INVITE_TOKEN = "pending_invite_token"
+        const val KEY_PASSWORD_RECOVERY = "password_recovery"
+    }
+}

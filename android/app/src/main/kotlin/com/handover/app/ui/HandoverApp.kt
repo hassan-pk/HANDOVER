@@ -1,5 +1,6 @@
 package com.handover.app.ui
 
+import androidx.compose.foundation.layout.consumeWindowInsets
 import androidx.compose.foundation.layout.padding
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
@@ -9,6 +10,7 @@ import androidx.compose.material3.NavigationBarItemDefaults
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.stringResource
@@ -25,7 +27,6 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.outlined.Home
 import androidx.compose.material.icons.outlined.Inventory2
 import androidx.compose.material.icons.outlined.Notifications
-import androidx.compose.material.icons.outlined.Person
 import androidx.compose.material.icons.outlined.SwapHoriz
 import com.handover.app.R
 import com.handover.app.navigation.ActivityRoute
@@ -35,29 +36,53 @@ import com.handover.app.navigation.HomeRoute
 import com.handover.app.navigation.ProfileRoute
 import com.handover.app.navigation.TopLevelDestination
 import com.handover.core.designsystem.component.EmptyState
+import com.handover.feature.organization.navigation.InviteMembersRoute
+import com.handover.feature.organization.navigation.JoinOrganizationRoute
+import com.handover.feature.organization.navigation.inviteMembersScreen
+import com.handover.feature.organization.navigation.joinOrganizationScreen
+import com.handover.feature.profile.ProfileTab
 
 /**
- * App shell: bottom navigation across the five top-level destinations.
- * The tab contents are replaced by the feature modules as each milestone lands.
+ * App shell for a user with an organization: bottom navigation across the five top-level
+ * destinations, plus full-screen destinations without the bar. The tab contents are replaced by
+ * the feature modules as each milestone lands.
+ *
+ * [pendingInviteToken] is an invite link opened earlier; it is opened in the join screen.
  */
 @Composable
-fun HandoverApp(navController: NavHostController = rememberNavController()) {
+fun HandoverApp(
+    pendingInviteToken: String?,
+    onInviteTokenConsumed: () -> Unit,
+    navController: NavHostController = rememberNavController(),
+) {
     val backStackEntry by navController.currentBackStackEntryAsState()
     val currentDestination = backStackEntry?.destination
+    val isTopLevel = currentDestination == null ||
+        TopLevelDestination.entries.any { destination -> currentDestination.hasRoute(destination.routeClass) }
+
+    LaunchedEffect(pendingInviteToken) {
+        if (pendingInviteToken != null) {
+            navController.navigate(JoinOrganizationRoute(pendingInviteToken))
+            onInviteTokenConsumed()
+        }
+    }
 
     Scaffold(
         containerColor = MaterialTheme.colorScheme.background,
         bottomBar = {
-            HandoverNavigationBar(
-                currentDestination = currentDestination,
-                onSelect = { navController.navigateToTopLevel(it) },
-            )
+            if (isTopLevel) {
+                HandoverNavigationBar(
+                    currentDestination = currentDestination,
+                    onSelect = { navController.navigateToTopLevel(it) },
+                )
+            }
         },
     ) { padding ->
         NavHost(
             navController = navController,
             startDestination = HomeRoute,
-            modifier = Modifier.padding(padding),
+            // Consumed so that full-screen destinations with their own Scaffold don't pad twice.
+            modifier = Modifier.padding(padding).consumeWindowInsets(padding),
         ) {
             composable<HomeRoute> {
                 EmptyState(Icons.Outlined.Home, stringResource(R.string.home_empty_title), stringResource(R.string.home_empty_message))
@@ -72,8 +97,17 @@ fun HandoverApp(navController: NavHostController = rememberNavController()) {
                 EmptyState(Icons.Outlined.Notifications, stringResource(R.string.activity_empty_title), stringResource(R.string.activity_empty_message))
             }
             composable<ProfileRoute> {
-                EmptyState(Icons.Outlined.Person, stringResource(R.string.profile_empty_title), stringResource(R.string.profile_empty_message))
+                ProfileTab(
+                    onInvitePeople = { id, name -> navController.navigate(InviteMembersRoute(id, name)) },
+                    onJoinOrganization = { navController.navigate(JoinOrganizationRoute()) },
+                )
             }
+            inviteMembersScreen(onBack = navController::popBackStack, onDone = navController::popBackStack)
+            joinOrganizationScreen(
+                onBack = navController::popBackStack,
+                // The new organization is now the active one: start over from its dashboard.
+                onJoined = { navController.navigate(HomeRoute) { popUpTo(navController.graph.id) { inclusive = true } } },
+            )
         }
     }
 }
