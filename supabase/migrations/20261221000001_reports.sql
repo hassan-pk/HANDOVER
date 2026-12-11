@@ -96,7 +96,7 @@ $$;
 create function private.report_date(p_value jsonb, p_key text)
 returns date
 language plpgsql
-immutable
+stable
 set search_path = ''
 as $$
 begin
