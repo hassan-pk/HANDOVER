@@ -178,7 +178,7 @@ $$;
 create function private.billing_redact(payload jsonb)
 returns jsonb
 language plpgsql
-immutable
+stable
 set search_path = ''
 as $$
 declare
@@ -212,7 +212,7 @@ $$;
 create function private.play_state_status(play_state text)
 returns public.subscription_status
 language plpgsql
-immutable
+stable
 set search_path = ''
 as $$
 begin
