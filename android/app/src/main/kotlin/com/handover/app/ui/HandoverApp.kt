@@ -23,17 +23,25 @@ import androidx.navigation.compose.NavHost
 import androidx.navigation.compose.composable
 import androidx.navigation.compose.currentBackStackEntryAsState
 import androidx.navigation.compose.rememberNavController
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.outlined.Notifications
-import androidx.compose.material.icons.outlined.SwapHoriz
-import com.handover.app.R
 import com.handover.app.navigation.ActivityRoute
 import com.handover.app.navigation.AssetsRoute
 import com.handover.app.navigation.HandoversRoute
 import com.handover.app.navigation.HomeRoute
 import com.handover.app.navigation.ProfileRoute
 import com.handover.app.navigation.TopLevelDestination
-import com.handover.core.designsystem.component.EmptyState
+import com.handover.core.model.HandoverIntent
+import com.handover.feature.handover.activity.ActivityTab
+import com.handover.feature.handover.home.HomeActions
+import com.handover.feature.handover.home.HomeTab
+import com.handover.feature.handover.list.HandoversTab
+import com.handover.feature.handover.navigation.CreateHandoverRoute
+import com.handover.feature.handover.navigation.HandoverDetailsRoute
+import com.handover.feature.handover.navigation.HandoverSuccessRoute
+import com.handover.feature.handover.navigation.RespondHandoverRoute
+import com.handover.feature.handover.navigation.createHandoverScreen
+import com.handover.feature.handover.navigation.handoverDetailsScreen
+import com.handover.feature.handover.navigation.handoverSuccessScreen
+import com.handover.feature.handover.navigation.respondHandoverScreen
 import com.handover.feature.organization.navigation.InviteMembersRoute
 import com.handover.feature.organization.navigation.JoinOrganizationRoute
 import com.handover.feature.organization.navigation.inviteMembersScreen
@@ -62,6 +70,8 @@ fun HandoverApp(
     onInviteTokenConsumed: () -> Unit,
     pendingAssetToken: String?,
     onAssetTokenConsumed: () -> Unit,
+    pendingHandoverId: String?,
+    onHandoverLinkConsumed: () -> Unit,
     navController: NavHostController = rememberNavController(),
 ) {
     val backStackEntry by navController.currentBackStackEntryAsState()
@@ -84,6 +94,14 @@ fun HandoverApp(
         }
     }
 
+    // A handover link or notification opens its record.
+    LaunchedEffect(pendingHandoverId) {
+        if (pendingHandoverId != null) {
+            navController.navigate(HandoverDetailsRoute(pendingHandoverId))
+            onHandoverLinkConsumed()
+        }
+    }
+
     Scaffold(
         containerColor = MaterialTheme.colorScheme.background,
         bottomBar = {
@@ -102,7 +120,17 @@ fun HandoverApp(
             modifier = Modifier.padding(padding).consumeWindowInsets(padding),
         ) {
             composable<HomeRoute> {
-                HomeTab(onScan = { navController.navigate(ScannerRoute()) })
+                HomeTab(
+                    HomeActions(
+                        onScan = { navController.navigate(ScannerRoute()) },
+                        onNewHandover = { navController.navigate(CreateHandoverRoute()) },
+                        onOpenHandovers = { navController.navigateToTopLevel(TopLevelDestination.Handovers) },
+                        onOpenNotifications = { navController.navigate(ActivityRoute(showNotifications = true)) { launchSingleTop = true } },
+                        onOpenHandover = { navController.navigate(HandoverDetailsRoute(it)) },
+                        onOpenAsset = { navController.navigate(AssetDetailsRoute(it)) },
+                        onReturnAsset = { navController.navigate(CreateHandoverRoute(assetKey = it, intent = HandoverIntent.Return.name)) },
+                    ),
+                )
             }
             composable<AssetsRoute> {
                 AssetsTab(
@@ -112,10 +140,13 @@ fun HandoverApp(
                 )
             }
             composable<HandoversRoute> {
-                EmptyState(Icons.Outlined.SwapHoriz, stringResource(R.string.handovers_empty_title), stringResource(R.string.handovers_empty_message))
+                HandoversTab(
+                    onOpenHandover = { navController.navigate(HandoverDetailsRoute(it)) },
+                    onNewHandover = { navController.navigate(CreateHandoverRoute()) },
+                )
             }
             composable<ActivityRoute> {
-                EmptyState(Icons.Outlined.Notifications, stringResource(R.string.activity_empty_title), stringResource(R.string.activity_empty_message))
+                ActivityTab(onOpenHandover = { navController.navigate(HandoverDetailsRoute(it)) })
             }
             composable<ProfileRoute> {
                 ProfileTab(
@@ -134,6 +165,37 @@ fun HandoverApp(
             assetDetailsScreen(
                 onBack = navController::popBackStack,
                 onEdit = { key -> navController.navigate(AssetEditRoute(key)) },
+                onHandOver = { key -> navController.navigate(CreateHandoverRoute(assetKey = key)) },
+                onReturn = { key -> navController.navigate(CreateHandoverRoute(assetKey = key, intent = HandoverIntent.Return.name)) },
+            )
+            createHandoverScreen(
+                onClose = navController::popBackStack,
+                // The success screen replaces the wizard: Back from it never reopens a sent handover.
+                onSubmitted = { key ->
+                    navController.navigate(HandoverSuccessRoute(key)) { popUpTo<CreateHandoverRoute> { inclusive = true } }
+                },
+            )
+            handoverDetailsScreen(
+                onBack = navController::popBackStack,
+                onRespond = { key -> navController.navigate(RespondHandoverRoute(key)) },
+                onResubmit = { draftId ->
+                    navController.navigate(CreateHandoverRoute(draftId = draftId)) { popUpTo<HandoverDetailsRoute> { inclusive = true } }
+                },
+            )
+            respondHandoverScreen(
+                onBack = navController::popBackStack,
+                onDone = { key ->
+                    navController.navigate(HandoverSuccessRoute(key, isResponse = true)) { popUpTo<RespondHandoverRoute> { inclusive = true } }
+                },
+            )
+            handoverSuccessScreen(
+                onDone = navController::popBackStack,
+                onViewHandover = { key ->
+                    navController.navigate(HandoverDetailsRoute(key)) { popUpTo<HandoverSuccessRoute> { inclusive = true } }
+                },
+                onResubmit = { draftId ->
+                    navController.navigate(CreateHandoverRoute(draftId = draftId)) { popUpTo<HandoverSuccessRoute> { inclusive = true } }
+                },
             )
             assetEditScreen(
                 onBack = navController::popBackStack,

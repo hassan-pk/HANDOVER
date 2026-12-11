@@ -17,8 +17,14 @@ data class AssetDetailsRoute(val assetKey: String)
 @Serializable
 data class AssetEditRoute(val assetKey: String? = null)
 
-fun NavGraphBuilder.assetDetailsScreen(onBack: () -> Unit, onEdit: (assetKey: String) -> Unit) {
-    composable<AssetDetailsRoute> { AssetDetailsRoute(onBack = onBack, onEdit = onEdit) }
+/** [onHandOver] and [onReturn] start the handover wizard for the asset (M4). */
+fun NavGraphBuilder.assetDetailsScreen(
+    onBack: () -> Unit,
+    onEdit: (assetKey: String) -> Unit,
+    onHandOver: (assetKey: String) -> Unit,
+    onReturn: (assetKey: String) -> Unit,
+) {
+    composable<AssetDetailsRoute> { AssetDetailsRoute(onBack = onBack, onEdit = onEdit, onHandOver = onHandOver, onReturn = onReturn) }
 }
 
 /** [onSaved] receives the asset's key and whether it was just created. */

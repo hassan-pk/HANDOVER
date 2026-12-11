@@ -20,7 +20,8 @@ import kotlinx.serialization.Serializable
 @Serializable data object HomeRoute
 @Serializable data object AssetsRoute
 @Serializable data object HandoversRoute
-@Serializable data object ActivityRoute
+/** [showNotifications] opens the Activity tab on its notifications (the bell on Home). */
+@Serializable data class ActivityRoute(val showNotifications: Boolean = false)
 @Serializable data object ProfileRoute
 
 /** The five bottom-navigation tabs. Each feature module will own the screen behind its route. */
@@ -34,6 +35,6 @@ enum class TopLevelDestination(
     Home(HomeRoute, HomeRoute::class, R.string.nav_home, Icons.Filled.Home, Icons.Outlined.Home),
     Assets(AssetsRoute, AssetsRoute::class, R.string.nav_assets, Icons.Filled.Inventory2, Icons.Outlined.Inventory2),
     Handovers(HandoversRoute, HandoversRoute::class, R.string.nav_handovers, Icons.Filled.SwapHoriz, Icons.Outlined.SwapHoriz),
-    Activity(ActivityRoute, ActivityRoute::class, R.string.nav_activity, Icons.Filled.Notifications, Icons.Outlined.Notifications),
+    Activity(ActivityRoute(), ActivityRoute::class, R.string.nav_activity, Icons.Filled.Notifications, Icons.Outlined.Notifications),
     Profile(ProfileRoute, ProfileRoute::class, R.string.nav_profile, Icons.Filled.Person, Icons.Outlined.Person),
 }
