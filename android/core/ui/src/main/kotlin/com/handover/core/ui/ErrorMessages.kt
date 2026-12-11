@@ -48,6 +48,14 @@ private fun RuleCode.messageRes(): Int = when (this) {
     RuleCode.MemberHoldsAssets -> R.string.error_rule_member_holds_assets
     RuleCode.OwnerMustTransfer -> R.string.error_rule_owner_must_transfer
     RuleCode.AccountDeleted -> R.string.error_rule_account_deleted
+    RuleCode.AssetHasPendingHandover -> R.string.error_rule_asset_has_pending_handover
+    RuleCode.AssetNotAvailable -> R.string.error_rule_asset_not_available
+    RuleCode.SenderNotHolder -> R.string.error_rule_sender_not_holder
+    RuleCode.ReceiverNotActiveMember -> R.string.error_rule_receiver_not_active_member
+    RuleCode.HandoverNotPending -> R.string.error_rule_handover_not_pending
+    RuleCode.HandoverExpired -> R.string.error_rule_handover_expired
+    RuleCode.NotHandoverParty -> R.string.error_rule_not_handover_party
+    RuleCode.SignatureRequired -> R.string.error_rule_signature_required
     else -> R.string.error_unexpected
 }
 

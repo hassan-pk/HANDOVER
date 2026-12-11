@@ -98,13 +98,17 @@ data class LocationEntity(
     @ColumnInfo(name = "archived_at") val archivedAt: Long?,
 )
 
-/** Names of an organization's members, to show who holds an asset and who changed it. */
+/** Names and roles of an organization's members: holders, actors and handover receivers. */
 @Entity(tableName = "org_members", indices = [Index("organization_id")])
 data class OrgMemberEntity(
     @PrimaryKey @ColumnInfo(name = "id") val id: String,
     @ColumnInfo(name = "organization_id") val organizationId: String,
     @ColumnInfo(name = "full_name") val fullName: String,
     @ColumnInfo(name = "status") val status: String,
+    /** The member's role, which decides who may receive a return (v4). */
+    @ColumnInfo(name = "role", defaultValue = "member") val role: String = "member",
+    @ColumnInfo(name = "department_name") val departmentName: String? = null,
+    @ColumnInfo(name = "job_title") val jobTitle: String? = null,
 )
 
 /** The open assignment of an asset (its current holder), as far as the user may see it. */

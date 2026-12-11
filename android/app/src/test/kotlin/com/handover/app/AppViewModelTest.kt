@@ -160,6 +160,15 @@ class AppViewModelTest {
     }
 
     @Test
+    fun `a handover link waits for the main screen and survives process death`() {
+        val vm = viewModel()
+        vm.onDeepLink(DeepLink.Handover("5b0c7a52-3f7e-4c47-9a0e-2a6f1f0d9c11"))
+        assertEquals("5b0c7a52-3f7e-4c47-9a0e-2a6f1f0d9c11", viewModel().pendingHandoverId.value)
+        vm.onHandoverLinkConsumed()
+        assertNull(vm.pendingHandoverId.value)
+    }
+
+    @Test
     fun `the pending invite survives process death`() {
         viewModel().onDeepLink(DeepLink.Invite("token-123"))
         assertEquals("token-123", viewModel().pendingInviteToken.value)

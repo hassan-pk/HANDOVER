@@ -4,9 +4,14 @@ import androidx.lifecycle.SavedStateHandle
 import com.handover.core.common.result.AppError
 import com.handover.core.common.result.Outcome
 import com.handover.core.model.AssetStatus
+import com.handover.core.model.HandoverBlock
+import com.handover.core.model.HandoverEligibility
+import com.handover.core.model.HandoverIntent
+import com.handover.core.model.HandoverType
 import com.handover.core.model.MemberRole
 import com.handover.core.testing.MainDispatcherRule
 import com.handover.core.testing.data.FakeAssetRepository
+import com.handover.core.testing.data.FakeHandoverRepository
 import com.handover.core.testing.data.FakeOrganizationRepository
 import com.handover.core.testing.data.asset
 import com.handover.core.testing.data.membership
@@ -37,6 +42,7 @@ class AssetDetailsViewModelTest {
     private val organizations = FakeOrganizationRepository().apply {
         memberships.value = listOf(membership(role = MemberRole.Manager))
     }
+    private val handovers = FakeHandoverRepository()
     private var exportFails = false
     private val exporter = object : AssetLabelExporter {
         override suspend fun export(token: String, assetName: String, assetTag: String, format: LabelFormat): SharedFile {
@@ -46,7 +52,7 @@ class AssetDetailsViewModelTest {
     }
 
     private fun TestScope.viewModel(key: String = "a1") =
-        AssetDetailsViewModel(SavedStateHandle(mapOf(AssetDetailsViewModel.ASSET_KEY_ARG to key)), assets, organizations, exporter).also { vm ->
+        AssetDetailsViewModel(SavedStateHandle(mapOf(AssetDetailsViewModel.ASSET_KEY_ARG to key)), assets, organizations, exporter, handovers).also { vm ->
             backgroundScope.launch(UnconfinedTestDispatcher(testScheduler)) { vm.uiState.collect {} }
         }
 
@@ -116,5 +122,38 @@ class AssetDetailsViewModelTest {
         vm.discardLocalChanges()
         assertEquals(listOf("a1"), assets.discardCalls)
         assertEquals(AssetDetailsEvent.Discarded, vm.uiState.value.event)
+    }
+
+    @Test
+    fun `hand over and return are offered only when allowed`() = runTest {
+        assets.assets.value = listOf(asset("a1"))
+        val vm = viewModel()
+        assertFalse(vm.uiState.value.canHandOver)
+        assertFalse(vm.uiState.value.canReturn)
+
+        // The user holds it and may transfer: both actions.
+        handovers.eligibility.value = mapOf(
+            ("a1" to HandoverIntent.HandOver) to HandoverEligibility.Allowed(HandoverType.Transfer),
+            ("a1" to HandoverIntent.Return) to HandoverEligibility.Allowed(HandoverType.Return),
+        )
+        assertTrue(vm.uiState.value.canHandOver)
+        assertTrue(vm.uiState.value.canReturn)
+
+        // A member without peer transfers: "Hand over" already is the return, so only one action.
+        handovers.eligibility.value = mapOf(
+            ("a1" to HandoverIntent.HandOver) to HandoverEligibility.Allowed(HandoverType.Return),
+            ("a1" to HandoverIntent.Return) to HandoverEligibility.Allowed(HandoverType.Return),
+        )
+        assertTrue(vm.uiState.value.canHandOver)
+        assertFalse(vm.uiState.value.canReturn)
+
+        // Someone else holds it: no action, and the reason is explained.
+        handovers.eligibility.value = mapOf(
+            ("a1" to HandoverIntent.HandOver) to HandoverEligibility.Blocked(HandoverBlock.HeldBySomeoneElse),
+            ("a1" to HandoverIntent.Return) to HandoverEligibility.Blocked(HandoverBlock.NotHolder),
+        )
+        assertFalse(vm.uiState.value.canHandOver)
+        assertFalse(vm.uiState.value.canReturn)
+        assertEquals(HandoverBlock.HeldBySomeoneElse, vm.uiState.value.handOverBlock)
     }
 }

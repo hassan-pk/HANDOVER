@@ -83,6 +83,9 @@ class AppViewModel @Inject constructor(
     /** An asset QR token from an opened link, waiting for the main screen (after sign-in if needed). */
     val pendingAssetToken: StateFlow<String?> = savedStateHandle.getStateFlow(KEY_ASSET_TOKEN, null)
 
+    /** A handover id from an opened link or notification, waiting for the main screen. */
+    val pendingHandoverId: StateFlow<String?> = savedStateHandle.getStateFlow(KEY_HANDOVER_ID, null)
+
     private val _authLinkError = MutableStateFlow<AppError?>(null)
 
     /** An email link that could not be used (expired or already used). Shown once, then dismissed. */
@@ -188,6 +191,7 @@ class AppViewModel @Inject constructor(
         when (link) {
             is DeepLink.Invite -> savedStateHandle[KEY_INVITE_TOKEN] = link.token
             is DeepLink.Asset -> savedStateHandle[KEY_ASSET_TOKEN] = link.token
+            is DeepLink.Handover -> savedStateHandle[KEY_HANDOVER_ID] = link.handoverId
             is DeepLink.AuthCallback -> when {
                 link.errorCode != null -> _authLinkError.value = AppError.Auth(AuthFailure.LinkExpired)
                 link.isPasswordRecovery -> savedStateHandle[KEY_PASSWORD_RECOVERY] = true
@@ -203,6 +207,10 @@ class AppViewModel @Inject constructor(
         savedStateHandle[KEY_ASSET_TOKEN] = null
     }
 
+    fun onHandoverLinkConsumed() {
+        savedStateHandle[KEY_HANDOVER_ID] = null
+    }
+
     fun onPasswordRecoveryFinished() {
         savedStateHandle[KEY_PASSWORD_RECOVERY] = false
     }
@@ -214,6 +222,7 @@ class AppViewModel @Inject constructor(
     private companion object {
         const val KEY_INVITE_TOKEN = "pending_invite_token"
         const val KEY_ASSET_TOKEN = "pending_asset_token"
+        const val KEY_HANDOVER_ID = "pending_handover_id"
         const val KEY_PASSWORD_RECOVERY = "password_recovery"
     }
 }

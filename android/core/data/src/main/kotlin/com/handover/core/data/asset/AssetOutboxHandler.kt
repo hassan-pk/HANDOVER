@@ -36,8 +36,8 @@ internal class AssetOutboxHandler @Inject constructor(
         OutboxType.AddAssetPhoto -> addPhoto(entry, json.decodeFromString(entry.payload))
         OutboxType.DeleteAssetPhoto -> deletePhoto(entry, json.decodeFromString(entry.payload))
         OutboxType.SetPrimaryAssetPhoto -> setPrimaryPhoto(entry, json.decodeFromString(entry.payload))
-        // Handover commands arrive with M4; nothing enqueues them yet.
-        OutboxType.SubmitHandover, OutboxType.RespondToHandover, OutboxType.CancelHandover ->
+        // Handover commands are routed to the handover handler (RoutingOutboxHandler).
+        OutboxType.SubmitHandover, OutboxType.RespondToHandover, OutboxType.CancelHandover, OutboxType.MarkNotificationsRead ->
             HandlerResult.Fail(CODE_UNSUPPORTED, entry.type.name)
     }
 

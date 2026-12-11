@@ -1,6 +1,7 @@
 package com.handover.app.navigation
 
 import com.handover.core.camera.qr.QrPayload
+import com.handover.core.model.HandoverLinks
 import com.handover.core.model.InviteLinks
 
 /** Links the app is opened with. */
@@ -16,6 +17,9 @@ sealed interface DeepLink {
 
     /** `handover://a/<qr_token>`: an asset QR code opened from outside the app. */
     data class Asset(val token: String) : DeepLink
+
+    /** `handover://h/<handover_id>`: a handover (push notifications, emails, shared links). */
+    data class Handover(val handoverId: String) : DeepLink
 }
 
 object DeepLinks {
@@ -32,6 +36,9 @@ object DeepLinks {
         }
         if (uri.startsWith("${InviteLinks.SCHEME}://${InviteLinks.HOST}/", ignoreCase = true)) {
             return InviteLinks.parseToken(uri)?.let(DeepLink::Invite)
+        }
+        if (uri.startsWith("${HandoverLinks.SCHEME}://${HandoverLinks.HOST}/", ignoreCase = true)) {
+            return HandoverLinks.parseHandoverId(uri)?.let(DeepLink::Handover)
         }
         if (uri.startsWith("${QrPayload.SCHEME}://a/", ignoreCase = true) || uri.startsWith("https://", ignoreCase = true)) {
             return QrPayload.parse(uri)?.token?.let(DeepLink::Asset)

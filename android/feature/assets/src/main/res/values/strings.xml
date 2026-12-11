@@ -130,4 +130,9 @@
     <string name="asset_column_condition">condition</string>
     <string name="asset_column_location_id">location</string>
     <string name="asset_column_department_id">department</string>
+    <string name="asset_hand_over">Hand over</string>
+    <string name="asset_return">Return</string>
+    <string name="asset_hand_over_pending">A handover of this asset is waiting for a response.</string>
+    <string name="asset_hand_over_held_by_other">Only the person who holds this asset can hand it over or return it.</string>
+    <string name="asset_hand_over_not_recorded">It can be handed over once the asset is recorded.</string>
 </resources>

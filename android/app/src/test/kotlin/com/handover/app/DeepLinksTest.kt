@@ -47,6 +47,13 @@ class DeepLinksTest {
     }
 
     @Test
+    fun `handover links carry the handover id`() {
+        val id = "5b0c7a52-3f7e-4c47-9a0e-2a6f1f0d9c11"
+        assertEquals(DeepLink.Handover(id), DeepLinks.parse("handover://h/$id"))
+        assertNull(DeepLinks.parse("handover://h/not-a-uuid"))
+    }
+
+    @Test
     fun `other links are ignored`() {
         assertNull(DeepLinks.parse(null))
         assertNull(DeepLinks.parse("https://example.com/invite/abc"))

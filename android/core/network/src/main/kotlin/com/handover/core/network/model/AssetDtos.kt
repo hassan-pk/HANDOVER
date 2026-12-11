@@ -78,6 +78,9 @@ data class TeamMemberDto(
     @SerialName("member_id") val memberId: String,
     @SerialName("full_name") val fullName: String,
     @SerialName("status") val status: String,
+    @SerialName("role") val role: String = "member",
+    @SerialName("department_name") val departmentName: String? = null,
+    @SerialName("job_title") val jobTitle: String? = null,
 )
 
 @Serializable

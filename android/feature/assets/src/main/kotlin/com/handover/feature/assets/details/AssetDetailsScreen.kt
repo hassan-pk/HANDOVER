@@ -22,6 +22,8 @@ import androidx.compose.material.icons.outlined.Print
 import androidx.compose.material.icons.outlined.QrCode2
 import androidx.compose.material.icons.outlined.SearchOff
 import androidx.compose.material.icons.outlined.Share
+import androidx.compose.material.icons.outlined.SwapHoriz
+import androidx.compose.material.icons.automirrored.outlined.AssignmentReturn
 import androidx.compose.material.icons.outlined.Unarchive
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.DropdownMenu
@@ -77,6 +79,7 @@ import com.handover.core.model.AssetDetails
 import com.handover.core.model.AssetEvent
 import com.handover.core.model.AssetHistoryEntry
 import com.handover.core.model.AssetStatus
+import com.handover.core.model.HandoverBlock
 import com.handover.core.model.SyncState
 import com.handover.core.ui.MessageBanner
 import com.handover.core.ui.label
@@ -96,6 +99,8 @@ import java.time.Instant
 internal fun AssetDetailsRoute(
     onBack: () -> Unit,
     onEdit: (assetKey: String) -> Unit,
+    onHandOver: (assetKey: String) -> Unit,
+    onReturn: (assetKey: String) -> Unit,
     viewModel: AssetDetailsViewModel = hiltViewModel(),
 ) {
     val uiState by viewModel.uiState.collectAsStateWithLifecycle()
@@ -125,6 +130,8 @@ internal fun AssetDetailsRoute(
         actions = AssetDetailsActions(
             onBack = onBack,
             onEdit = { uiState.details?.asset?.key?.let(onEdit) },
+            onHandOver = { uiState.details?.asset?.key?.let(onHandOver) },
+            onReturn = { uiState.details?.asset?.key?.let(onReturn) },
             onArchive = viewModel::archive,
             onRestore = viewModel::restore,
             onReplaceQr = viewModel::replaceQrCode,
@@ -138,6 +145,8 @@ internal fun AssetDetailsRoute(
 internal data class AssetDetailsActions(
     val onBack: () -> Unit = {},
     val onEdit: () -> Unit = {},
+    val onHandOver: () -> Unit = {},
+    val onReturn: () -> Unit = {},
     val onArchive: () -> Unit = {},
     val onRestore: () -> Unit = {},
     val onReplaceQr: () -> Unit = {},
@@ -275,6 +284,7 @@ private fun DetailsContent(details: AssetDetails, uiState: AssetDetailsUiState, 
             Text(stringResource(R.string.asset_archive_assigned), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
         }
         Header(asset)
+        HandoverActions(uiState, actions)
         PhotosSection(details)
         DetailsCard(asset)
         QrSection(asset, uiState.isWorking, actions.onExport)
@@ -318,6 +328,35 @@ private fun Header(asset: Asset) {
         Text(
             asset.holderName?.let { stringResource(R.string.asset_held_by, it) } ?: stringResource(R.string.asset_not_assigned),
             style = MaterialTheme.typography.bodyLarge,
+        )
+    }
+}
+
+/** "Hand over" and "Return" (M4), offered only when the user may start them (proposal §1.5). */
+@Composable
+private fun HandoverActions(uiState: AssetDetailsUiState, actions: AssetDetailsActions) {
+    if (uiState.canHandOver) {
+        HoButton(stringResource(R.string.asset_hand_over), actions.onHandOver, leadingIcon = Icons.Outlined.SwapHoriz)
+    }
+    if (uiState.canReturn) {
+        HoButton(
+            stringResource(R.string.asset_return),
+            actions.onReturn,
+            style = if (uiState.canHandOver) HoButtonStyle.Secondary else HoButtonStyle.Primary,
+            leadingIcon = Icons.AutoMirrored.Outlined.AssignmentReturn,
+        )
+    }
+    uiState.handOverBlock?.let { block ->
+        Text(
+            stringResource(
+                when (block) {
+                    HandoverBlock.PendingHandover -> R.string.asset_hand_over_pending
+                    HandoverBlock.HeldBySomeoneElse -> R.string.asset_hand_over_held_by_other
+                    else -> R.string.asset_hand_over_not_recorded
+                },
+            ),
+            style = MaterialTheme.typography.bodySmall,
+            color = MaterialTheme.colorScheme.onSurfaceVariant,
         )
     }
 }

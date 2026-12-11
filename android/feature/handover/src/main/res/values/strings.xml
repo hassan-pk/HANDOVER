@@ -1,0 +1,258 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- Shared labels -->
+    <string name="handover_type_issue">Issue</string>
+    <string name="handover_type_transfer">Transfer</string>
+    <string name="handover_type_return">Return</string>
+    <string name="handover_type_issue_explained">From the organization’s stock to a person. They will hold it once they accept.</string>
+    <string name="handover_type_transfer_explained">From you to another person. They will hold it once they accept.</string>
+    <string name="handover_type_return_explained">Back to the organization. A manager checks it in; then nobody holds it.</string>
+    <string name="handover_status_pending">Waiting for response</string>
+    <string name="handover_status_completed">Completed</string>
+    <string name="handover_status_rejected">Rejected</string>
+    <string name="handover_status_cancelled">Cancelled</string>
+    <string name="handover_status_expired">Expired</string>
+    <string name="handover_decision_confirmed">Accepted, nothing to report</string>
+    <string name="handover_decision_with_discrepancies">Accepted with discrepancies</string>
+    <string name="handover_decision_rejected">Rejected</string>
+    <string name="handover_party_sender">Sender</string>
+    <string name="handover_party_receiver">Receiver</string>
+    <string name="handover_block_not_available">This asset can’t be handed over: it is archived, in maintenance, retired or lost.</string>
+    <string name="handover_block_pending">This asset already has a handover waiting for a response.</string>
+    <string name="handover_block_issue_needs_manager">Only managers can issue an asset from stock.</string>
+    <string name="handover_block_held_by_other">Someone else holds this asset. Only the person who holds it can hand it over.</string>
+    <string name="handover_block_not_holder">You can only return an asset you hold.</string>
+    <string name="handover_block_not_recorded">This asset is saved on this device but not recorded yet. Hand it over once it is recorded.</string>
+    <string name="handover_unknown_asset">Asset</string>
+    <string name="handover_unknown_person">Someone</string>
+    <string name="handover_you">you</string>
+    <string name="handover_from_to">From %1$s to %2$s</string>
+    <string name="handover_row_meta">%1$s · %2$s</string>
+    <string name="handover_row_saved_locally">Saved on this device — not yet recorded</string>
+    <string name="handover_row_failed">Not recorded — needs attention</string>
+    <string name="handover_photo_gallery">Choose from gallery</string>
+    <string name="handover_photo_close">Close camera</string>
+
+    <!-- History events -->
+    <string name="event_requested">Handover requested</string>
+    <string name="event_completed">Handover completed</string>
+    <string name="event_returned">Returned</string>
+    <string name="event_rejected">Handover rejected</string>
+    <string name="event_cancelled">Handover cancelled</string>
+    <string name="event_expired">Handover expired</string>
+    <string name="event_created">Asset added</string>
+    <string name="event_updated">Asset updated</string>
+    <string name="event_status_changed">Status changed</string>
+    <string name="event_archived">Asset archived</string>
+    <string name="event_restored">Asset restored</string>
+    <string name="event_other">Asset changed</string>
+
+    <!-- Create wizard -->
+    <string name="wizard_title">New handover</string>
+    <string name="wizard_title_return">Return asset</string>
+    <string name="wizard_close">Close</string>
+    <string name="wizard_step_asset">Asset</string>
+    <string name="wizard_step_receiver">Receiver</string>
+    <string name="wizard_step_inspection">Inspection</string>
+    <string name="wizard_step_review">Review</string>
+    <string name="wizard_back">Back</string>
+    <string name="wizard_continue">Continue</string>
+    <string name="wizard_confirm">Confirm handover</string>
+    <string name="wizard_leave_title">Discard this handover?</string>
+    <string name="wizard_leave_message">What you entered and the photos you took will be deleted.</string>
+    <string name="wizard_leave_discard">Discard</string>
+    <string name="wizard_leave_keep_editing">Keep editing</string>
+    <string name="wizard_asset_heading">Which asset?</string>
+    <string name="wizard_asset_search">Search by name, tag or serial number</string>
+    <string name="wizard_asset_none">No assets match.</string>
+    <string name="wizard_type_label">This will be recorded as: %1$s</string>
+    <string name="wizard_receiver_heading">Who receives it?</string>
+    <string name="wizard_receiver_heading_return">Which manager checks it in?</string>
+    <string name="wizard_receiver_search">Search people</string>
+    <string name="wizard_receiver_recent">Recent</string>
+    <string name="wizard_receiver_everyone">Everyone</string>
+    <string name="wizard_receiver_none_title">Nobody to hand it to</string>
+    <string name="wizard_receiver_none_message">Invite people to your organization, or check your search.</string>
+    <string name="wizard_receiver_none_return">A return goes to a manager, admin or owner. There is none other than you.</string>
+    <string name="wizard_location">Location</string>
+    <string name="wizard_location_none">No location</string>
+    <string name="wizard_inspection_heading">Inspect the asset</string>
+    <string name="wizard_condition">Condition</string>
+    <string name="wizard_accessories">Accessories</string>
+    <string name="wizard_photos">Photos</string>
+    <string name="wizard_photos_hint">A photo of the asset protects both of you.</string>
+    <string name="wizard_notes">Notes</string>
+    <string name="wizard_notes_hint">Optional: anything the receiver should know.</string>
+    <string name="wizard_notes_too_long">Notes can be at most 2,000 characters.</string>
+    <string name="wizard_review_heading">Review and confirm</string>
+    <string name="wizard_review_type">Type</string>
+    <string name="wizard_review_asset">Asset</string>
+    <string name="wizard_review_receiver">Receiver</string>
+    <string name="wizard_review_no_accessories">None</string>
+    <string name="wizard_review_change">Change</string>
+    <string name="wizard_signature_required">Your signature (required by your organization)</string>
+    <string name="wizard_signature_optional">Your signature (optional)</string>
+    <string name="wizard_review_disclaimer">By confirming you state that this record is accurate. The receiver must accept it before custody changes.</string>
+    <plurals name="wizard_review_photos">
+        <item quantity="one">%d photo</item>
+        <item quantity="other">%d photos</item>
+    </plurals>
+
+    <!-- Receiver flow -->
+    <string name="respond_title">Inspect and respond</string>
+    <string name="respond_back">Back</string>
+    <string name="respond_step_inspect">Inspect</string>
+    <string name="respond_step_decide">Decide</string>
+    <string name="respond_continue">Continue</string>
+    <string name="respond_inspect_heading">What did you receive?</string>
+    <string name="respond_sender_condition">Sender recorded: %1$s</string>
+    <string name="respond_sender_notes">Sender’s notes: %1$s</string>
+    <string name="respond_missing_reported">Missing accessories are reported as discrepancies automatically.</string>
+    <string name="respond_discrepancies">Discrepancies</string>
+    <string name="respond_notes_hint">Required when you reject without a discrepancy.</string>
+    <string name="respond_decide_heading">Your answer</string>
+    <string name="respond_your_condition">You recorded: %1$s</string>
+    <string name="respond_no_problems">No problems reported.</string>
+    <plurals name="respond_problems">
+        <item quantity="one">%d problem reported</item>
+        <item quantity="other">%d problems reported</item>
+    </plurals>
+    <string name="respond_accept">Accept</string>
+    <string name="respond_accept_with_discrepancies">Accept with discrepancies</string>
+    <string name="respond_reject">Reject</string>
+    <string name="respond_reject_hint">To reject, add a note or a discrepancy that explains why.</string>
+    <string name="respond_signature_required">Your signature (required to accept)</string>
+    <string name="respond_disclaimer">Accepting makes you the holder of the asset. Rejecting leaves it with the sender.</string>
+    <string name="respond_unavailable_title">Nothing to answer</string>
+    <string name="respond_unavailable_message">This handover is not waiting for your answer anymore.</string>
+
+    <!-- Details -->
+    <string name="details_title">Handover</string>
+    <string name="details_not_found_title">Handover not found</string>
+    <string name="details_not_found_message">It may belong to another organization, or you are not one of its parties.</string>
+    <string name="details_saved_locally_detail">It will be sent automatically when you are online. Until then it is not an official record.</string>
+    <string name="details_receipt_number">Receipt %1$s</string>
+    <string name="details_edit_resubmit">Edit and resubmit</string>
+    <string name="details_retry">Retry</string>
+    <string name="details_discard">Discard</string>
+    <string name="details_keep">Keep</string>
+    <string name="details_discard_title">Discard this change?</string>
+    <string name="details_discard_message_new">This handover was never recorded. It will be deleted from this device.</string>
+    <string name="details_discard_message">Your unsent change will be dropped and the recorded version shown again.</string>
+    <string name="details_respond">Inspect and respond</string>
+    <string name="details_timeline">Timeline</string>
+    <string name="details_timeline_started">Started</string>
+    <string name="details_timeline_sender_confirmed">Sender confirmed</string>
+    <string name="details_timeline_expires">Expires</string>
+    <string name="details_timeline_accepted">Receiver accepted</string>
+    <string name="details_timeline_rejected">Receiver rejected</string>
+    <string name="details_timeline_not_recorded">Not recorded yet</string>
+    <string name="details_timeline_completed">Completed</string>
+    <string name="details_timeline_cancelled">Cancelled</string>
+    <string name="details_timeline_expired">Expired</string>
+    <string name="details_cancel_reason_value">Reason: %1$s</string>
+    <string name="details_parties">Parties</string>
+    <string name="details_from">From</string>
+    <string name="details_to">To</string>
+    <string name="details_name_you">%1$s (you)</string>
+    <string name="details_location">Location: %1$s</string>
+    <string name="details_inspections">Inspections</string>
+    <string name="details_inspection_waiting">Not inspected yet.</string>
+    <string name="details_condition">Condition: %1$s</string>
+    <string name="details_signature_of">Signature of the %1$s</string>
+    <string name="details_signed">Signed</string>
+    <string name="details_accessory_sent">Sent</string>
+    <string name="details_accessory_not_sent">Not sent</string>
+    <string name="details_accessory_received">Received</string>
+    <string name="details_accessory_missing">Missing</string>
+    <string name="details_accessory_not_checked">Not checked yet</string>
+    <string name="details_discrepancy_accessory">Accessory: %1$s</string>
+    <string name="details_discrepancy_reported_by">Reported by %1$s</string>
+    <string name="details_discrepancy_resolved">Resolved %1$s. %2$s</string>
+    <string name="details_photos_loading">Photos are downloaded when you are online.</string>
+    <string name="details_receipt">Receipt</string>
+    <string name="details_receipt_generating">The receipt is being generated. It usually takes a few seconds.</string>
+    <string name="details_receipt_check">Check again</string>
+    <string name="details_receipt_rejection">Record of the rejected handover</string>
+    <string name="details_receipt_open">Open PDF</string>
+    <string name="details_receipt_share">Share</string>
+    <string name="details_receipt_share_title">Share receipt</string>
+    <string name="details_receipt_no_viewer">No app on this device can open PDF files. Share the receipt instead.</string>
+    <string name="details_cancel">Cancel handover</string>
+    <string name="details_cancel_title">Cancel this handover?</string>
+    <string name="details_cancel_message">The asset stays with its current holder. The receiver is notified.</string>
+    <string name="details_cancel_reason">Reason (optional)</string>
+    <string name="details_cancel_reason_too_long">A reason can be at most 500 characters.</string>
+    <string name="details_cancel_confirm">Cancel handover</string>
+
+    <!-- Success -->
+    <string name="success_title">Handover sent</string>
+    <string name="success_title_response">Answer sent</string>
+    <string name="success_title_gone">Nothing to show</string>
+    <string name="success_pending_detail">It will be sent automatically when you are online. It becomes official once the server records it.</string>
+    <string name="success_recorded_detail">The receiver has been asked to confirm.</string>
+    <string name="success_recorded_response">Your answer is part of the record.</string>
+    <string name="success_view">View handover</string>
+    <string name="success_done">Done</string>
+
+    <!-- Handovers tab -->
+    <string name="handovers_title">Handovers</string>
+    <string name="handovers_new">New handover</string>
+    <string name="handovers_segment_action">Needs my action</string>
+    <string name="handovers_segment_progress">In progress</string>
+    <string name="handovers_segment_completed">Completed</string>
+    <plurals name="handovers_segment_count">
+        <item quantity="one">%1$s, %2$d handover</item>
+        <item quantity="other">%1$s, %2$d handovers</item>
+    </plurals>
+    <string name="handovers_offline">You are offline. Showing what is saved on this device.</string>
+    <string name="handovers_empty_action_title">Nothing needs your action</string>
+    <string name="handovers_empty_action_message">Handovers waiting for your answer show up here.</string>
+    <string name="handovers_empty_progress_title">Nothing in progress</string>
+    <string name="handovers_empty_progress_message">Handovers you started appear here until they are answered.</string>
+    <string name="handovers_empty_completed_title">No completed handovers yet</string>
+    <string name="handovers_empty_completed_message">Answered, cancelled and expired handovers are kept here.</string>
+
+    <!-- Home -->
+    <string name="home_title">Home</string>
+    <string name="home_scan">Scan</string>
+    <string name="home_notifications">Notifications</string>
+    <plurals name="home_notifications_unread">
+        <item quantity="one">%d unread</item>
+        <item quantity="other">%d unread</item>
+    </plurals>
+    <string name="home_new_handover">New handover</string>
+    <string name="home_pending_title">Needs your action</string>
+    <string name="home_pending_none">Nothing is waiting for you.</string>
+    <plurals name="home_pending_count">
+        <item quantity="one">%d handover is waiting for your answer</item>
+        <item quantity="other">%d handovers are waiting for your answer</item>
+    </plurals>
+    <string name="home_assets_section">Assets</string>
+    <string name="home_stat_total">Total</string>
+    <string name="home_stat_available">Available</string>
+    <string name="home_stat_assigned">Assigned</string>
+    <string name="home_stat_pending">Pending handovers</string>
+    <string name="home_stat_mine">Held by you</string>
+    <string name="home_stat_maintenance">Maintenance or lost</string>
+    <string name="home_my_assets">Your assets</string>
+    <string name="home_return_asset">Return %1$s</string>
+    <string name="home_recent">Recent activity</string>
+    <string name="home_offline_since">You are offline. Showing data from %1$s.</string>
+    <string name="home_offline_empty">You are offline. The summary appears once you are back online.</string>
+
+    <!-- Activity -->
+    <string name="activity_title">Activity</string>
+    <string name="activity_section_feed">My activity</string>
+    <string name="activity_section_notifications">Notifications</string>
+    <string name="activity_mark_all_read">Mark all read</string>
+    <string name="activity_empty_title">No activity yet</string>
+    <string name="activity_empty_message">Handovers you send, receive or manage appear here.</string>
+    <string name="activity_notifications_empty_title">No notifications</string>
+    <string name="activity_notifications_empty_message">You’ll be told here when someone hands you something or answers your handover.</string>
+    <string name="activity_notification_read">Read</string>
+    <string name="activity_notification_unread">Unread</string>
+    <string name="activity_you_to">You → %1$s</string>
+    <string name="activity_from_to_you">%1$s → you</string>
+    <string name="activity_by">By %1$s</string>
+</resources>

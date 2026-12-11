@@ -47,6 +47,7 @@ dependencies {
     implementation(projects.feature.profile)
     implementation(projects.feature.assets)
     implementation(projects.feature.scanner)
+    implementation(projects.feature.handover)
 
     implementation(libs.androidx.core.ktx)
     implementation(libs.androidx.core.splashscreen)

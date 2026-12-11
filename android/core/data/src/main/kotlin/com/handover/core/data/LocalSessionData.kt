@@ -1,6 +1,7 @@
 package com.handover.core.data
 
 import com.handover.core.data.asset.PhotoFileStore
+import com.handover.core.data.handover.HandoverFileStore
 import com.handover.core.data.preferences.ActiveOrganizationStore
 import com.handover.core.data.sync.SyncScheduler
 import com.handover.core.database.LocalDataCleaner
@@ -16,6 +17,7 @@ internal class DefaultLocalSessionData @Inject constructor(
     private val activeOrganizationStore: ActiveOrganizationStore,
     private val syncScheduler: SyncScheduler,
     private val photoFiles: PhotoFileStore,
+    private val handoverFiles: HandoverFileStore,
 ) : LocalSessionData {
     override suspend fun clear() {
         // Stop background sync first so nothing writes the old user's data back.
@@ -23,5 +25,6 @@ internal class DefaultLocalSessionData @Inject constructor(
         activeOrganizationStore.setActiveOrganizationId(null)
         databaseCleaner.clearAll()
         photoFiles.clearAll()
+        handoverFiles.clearAll()
     }
 }

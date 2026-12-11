@@ -6,9 +6,14 @@ import androidx.lifecycle.viewModelScope
 import com.handover.core.common.result.AppError
 import com.handover.core.common.result.Outcome
 import com.handover.core.data.asset.AssetRepository
+import com.handover.core.data.handover.HandoverRepository
 import com.handover.core.data.organization.OrganizationRepository
 import com.handover.core.model.AssetDetails
 import com.handover.core.model.AssetStatus
+import com.handover.core.model.HandoverBlock
+import com.handover.core.model.HandoverEligibility
+import com.handover.core.model.HandoverIntent
+import com.handover.core.model.HandoverType
 import com.handover.feature.assets.label.AssetLabelExporter
 import com.handover.feature.assets.label.LabelFormat
 import com.handover.feature.assets.label.SharedFile
@@ -39,7 +44,26 @@ data class AssetDetailsUiState(
     val canManage: Boolean = false,
     val isWorking: Boolean = false,
     val event: AssetDetailsEvent? = null,
+    /** Whether "Hand over" is possible, and as which handover type. */
+    val handOver: HandoverEligibility? = null,
+    /** Whether "Return" is possible (the user holds the asset). */
+    val returnEligibility: HandoverEligibility? = null,
 ) {
+    val canHandOver: Boolean get() = handOver is HandoverEligibility.Allowed
+
+    /** "Return" is offered on its own only when "Hand over" is not already a return. */
+    val canReturn: Boolean
+        get() = returnEligibility is HandoverEligibility.Allowed &&
+            (handOver as? HandoverEligibility.Allowed)?.type != HandoverType.Return
+
+    /** Why the asset cannot be handed over now, when that is worth explaining. */
+    val handOverBlock: HandoverBlock?
+        get() = (handOver as? HandoverEligibility.Blocked)?.reason?.takeIf { it in EXPLAINED_BLOCKS }
+
+    private companion object {
+        val EXPLAINED_BLOCKS = setOf(HandoverBlock.PendingHandover, HandoverBlock.HeldBySomeoneElse, HandoverBlock.AssetNotRecorded)
+    }
+
     val notFound: Boolean get() = !isLoading && details == null
     val canArchive: Boolean get() = canManage && details?.asset?.let { !it.isArchived && it.status != AssetStatus.Assigned } == true
     val canRestore: Boolean get() = canManage && details?.asset?.isArchived == true
@@ -52,6 +76,7 @@ class AssetDetailsViewModel @Inject constructor(
     private val assetRepository: AssetRepository,
     organizationRepository: OrganizationRepository,
     private val labelExporter: AssetLabelExporter,
+    handoverRepository: HandoverRepository,
 ) : ViewModel() {
 
     private val assetKey: String = checkNotNull(savedStateHandle[ASSET_KEY_ARG]) { "assetKey is required" }
@@ -59,11 +84,17 @@ class AssetDetailsViewModel @Inject constructor(
 
     private data class Transient(val isWorking: Boolean = false, val event: AssetDetailsEvent? = null)
 
+    private val eligibility = combine(
+        handoverRepository.observeEligibility(assetKey, HandoverIntent.HandOver),
+        handoverRepository.observeEligibility(assetKey, HandoverIntent.Return),
+    ) { handOver, giveBack -> handOver to giveBack }
+
     val uiState: StateFlow<AssetDetailsUiState> = combine(
         assetRepository.observeAssetDetails(assetKey),
         organizationRepository.observeActiveMembership(),
         transient,
-    ) { details, membership, state ->
+        eligibility,
+    ) { details, membership, state, (handOver, giveBack) ->
         AssetDetailsUiState(
             isLoading = false,
             details = details,
@@ -71,6 +102,8 @@ class AssetDetailsViewModel @Inject constructor(
             canManage = membership?.role?.canManageAssets == true && details?.asset?.organizationId == membership.organizationId,
             isWorking = state.isWorking,
             event = state.event,
+            handOver = handOver,
+            returnEligibility = giveBack,
         )
     }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), AssetDetailsUiState())
 

@@ -47,6 +47,13 @@
                 <category android:name="android.intent.category.BROWSABLE" />
                 <data android:scheme="handover" android:host="a" />
             </intent-filter>
+            <!-- Handovers from push notifications and shared links: handover://h/<handover_id> -->
+            <intent-filter>
+                <action android:name="android.intent.action.VIEW" />
+                <category android:name="android.intent.category.DEFAULT" />
+                <category android:name="android.intent.category.BROWSABLE" />
+                <data android:scheme="handover" android:host="h" />
+            </intent-filter>
         </activity>
 
         <!-- WorkManager is configured by HandoverApplication (sync workers need injected
