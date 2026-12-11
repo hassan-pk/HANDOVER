@@ -199,7 +199,8 @@ class AssetEditViewModel @Inject constructor(
 
     fun save() {
         val state = _uiState.value
-        if (state.isSaving || !state.canManage) return
+        // Once saved, the screen is leaving: a late second tap must not queue the asset again.
+        if (state.isSaving || state.savedKey != null || !state.canManage) return
         val errors = AssetFormErrors(
             name = AssetFormValidation.name(name.text.toString()),
             category = AssetFormValidation.category(category.text.toString()),
