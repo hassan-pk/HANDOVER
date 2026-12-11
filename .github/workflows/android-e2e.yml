@@ -1,0 +1,173 @@
+# End-to-end tests of the Android app on an emulator, against a LOCAL Supabase stack started in
+# the job (migrations, Auth, Storage, Edge Functions). Hermetic: no production secret is used.
+# How it works and how to run it locally: docs/testing.md.
+name: Android E2E
+
+on:
+  workflow_dispatch:
+  push:
+    branches: [main, "claude/**"]
+    paths:
+      - "android/**"
+      - "supabase/**"
+      - ".maestro/**"
+      - "scripts/e2e/**"
+      - ".github/workflows/android-e2e.yml"
+  pull_request:
+    paths:
+      - "android/**"
+      - "supabase/**"
+      - ".maestro/**"
+      - "scripts/e2e/**"
+      - ".github/workflows/android-e2e.yml"
+
+concurrency:
+  group: android-e2e-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  e2e:
+    runs-on: ubuntu-latest
+    timeout-minutes: 90
+    env:
+      MAESTRO_VERSION: 2.13.0
+      # The app runs on the emulator, where the host's loopback is 10.0.2.2. The debug build allows
+      # cleartext HTTP to 10.0.2.2 and localhost only (android/app/src/debug).
+      SUPABASE_URL: http://10.0.2.2:54321
+      RUN_ID: ${{ github.run_id }}-${{ github.run_attempt }}
+    steps:
+      # actions/checkout cannot fetch from SHA-256 repositories, so check out with plain git.
+      - name: Check out repository (SHA-256)
+        working-directory: ${{ github.workspace }}
+        env:
+          TOKEN: ${{ github.token }}
+        run: |
+          git init -q --object-format=sha256 .
+          git remote add origin "https://x-access-token:${TOKEN}@github.com/${{ github.repository }}"
+          git fetch -q --depth=1 origin "${{ github.sha }}"
+          git checkout -q --detach FETCH_HEAD
+          git log -1 --oneline
+
+      - name: Free disk space (Docker images + emulator + Gradle)
+        run: |
+          sudo rm -rf /usr/share/dotnet /opt/ghc /usr/local/share/boost /usr/local/.ghcup "$AGENT_TOOLSDIRECTORY/CodeQL"
+          df -h /
+
+      - name: Enable KVM
+        run: |
+          echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm4all.rules
+          sudo udevadm control --reload-rules
+          sudo udevadm trigger --name-match=kvm
+
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: 21
+      - uses: gradle/actions/setup-gradle@v4
+      - uses: supabase/setup-cli@v1
+        with:
+          version: latest
+
+      # ── Backend ────────────────────────────────────────────────────────────
+      - name: Start local Supabase (applies migrations)
+        run: |
+          supabase start -x studio,imgproxy,realtime,logflare,vector,supavisor,postgres-meta
+          supabase status
+
+      - name: Serve Edge Functions and wire receipts (pg_net trigger + Vault)
+        run: scripts/e2e/serve-functions.sh
+
+      - name: Seed test accounts and data
+        run: |
+          scripts/e2e/seed.sh
+          echo "SUPABASE_ANON_KEY=$(sed -n 's/^ANON_KEY=//p' build/e2e/seed.env)" >> "$GITHUB_ENV"
+
+      - name: Backend checks (receipts, delete-account)
+        id: backend
+        continue-on-error: true
+        run: scripts/e2e/verify-backend.sh
+
+      # ── App ────────────────────────────────────────────────────────────────
+      - name: Build debug APK, test APKs and lint
+        working-directory: android
+        run: ./gradlew assembleDebug assembleDebugAndroidTest :app:lintDebug
+
+      - name: Install Maestro ${{ env.MAESTRO_VERSION }}
+        run: |
+          curl -fsSL "https://get.maestro.mobile.dev" | bash
+          echo "$HOME/.maestro/bin" >> "$GITHUB_PATH"
+          "$HOME/.maestro/bin/maestro" --version
+
+      - name: Cache AVD
+        uses: actions/cache@v4
+        with:
+          path: |
+            ~/.android/avd/*
+            ~/.android/adb*
+          key: avd-34-google_apis-x86_64-pixel_6-v1
+
+      - name: Instrumented tests and Maestro flows on the emulator
+        id: emulator
+        continue-on-error: true
+        uses: reactivecircus/android-emulator-runner@v2
+        with:
+          api-level: 34
+          target: google_apis
+          arch: x86_64
+          profile: pixel_6
+          ram-size: 4096M
+          force-avd-creation: false
+          disable-animations: true
+          emulator-boot-timeout: 900
+          emulator-options: -no-window -gpu swiftshader_indirect -no-snapshot -noaudio -no-boot-anim
+          script: bash scripts/e2e/run-on-emulator.sh
+
+      # ── Evidence ───────────────────────────────────────────────────────────
+      - name: Collect Supabase and Edge Function logs
+        if: always()
+        run: |
+          mkdir -p build/e2e/supabase-logs
+          for c in $(docker ps -a --format '{{.Names}}' | grep '^supabase_'); do
+            docker logs "$c" > "build/e2e/supabase-logs/$c.log" 2>&1 || true
+          done
+          # Never publish the generated webhook secret.
+          rm -f build/e2e/functions.env
+
+      - name: Job summary (PASSED / FAILED / NOT RUN)
+        if: always()
+        run: python3 scripts/e2e/summarize.py
+
+      - name: Upload instrumented test reports
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: e2e-instrumented-reports
+          path: |
+            android/**/build/reports/androidTests/
+            android/**/build/outputs/androidTest-results/
+          if-no-files-found: warn
+
+      - name: Upload Maestro results (JUnit, screenshots, debug output)
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: e2e-maestro
+          path: build/maestro/
+          if-no-files-found: warn
+
+      - name: Upload logs (logcat, Supabase, Edge Functions, stages)
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: e2e-logs
+          path: |
+            build/e2e/
+            !build/e2e/*.env
+          if-no-files-found: warn
+
+      - name: Fail if any stage failed
+        if: always()
+        run: |
+          echo "backend checks: ${{ steps.backend.outcome }}; emulator stages: ${{ steps.emulator.outcome }}"
+          test "${{ steps.backend.outcome }}" = success
+          test "${{ steps.emulator.outcome }}" = success
