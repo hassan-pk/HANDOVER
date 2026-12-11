@@ -1,8 +1,15 @@
 // Loads everything a receipt needs for one handover through the service-role client.
 //
+// The schema is supabase/migrations/20261214000001_handovers.sql (M3) and the tables it builds on.
 // All database column names live in the `COLUMNS` map below, so a schema rename is a one-line
-// change here. Every query is scoped by the handover's organization_id even though the service
-// role bypasses RLS: a mis-joined id can never pull another tenant's data onto a receipt.
+// change here; the unit tests check every name against the migrations. Every query is scoped by the
+// handover's organization_id even though the service role bypasses RLS: a mis-joined id can never
+// pull another tenant's data onto a receipt.
+//
+// Branding comes from `receipt_branding` (the service-role twin of `organization_branding`): the
+// logo and brand colour are used only while the organization's plan includes custom branding.
+// Photo and signature paths are used only inside the handover's own folder,
+// `{organization_id}/{handover client_id}/`, the rule the handover RPCs enforce on write.
 
 import type { Db, Row } from "../_shared/supabase.ts";
 import type {
@@ -23,6 +30,7 @@ export const COLUMNS = {
   handovers: [
     "id",
     "organization_id",
+    "client_id",
     "receipt_number",
     "type",
     "status",
@@ -39,7 +47,7 @@ export const COLUMNS = {
     "created_at",
     "updated_at",
   ],
-  organizations: ["id", "name", "logo_path", "timezone"],
+  organizations: ["id", "name", "timezone"],
   assets: ["id", "name", "asset_tag", "category", "brand", "model", "serial_number"],
   organization_members: ["id", "user_id", "role", "job_title", "department_id"],
   profiles: ["id", "full_name", "email"],
@@ -76,6 +84,29 @@ export const COLUMNS = {
 } as const;
 
 const cols = (t: keyof typeof COLUMNS) => COLUMNS[t].join(",");
+
+/** Database function that returns `{enabled, logo_path, brand_color, …}` for the service role. */
+export const BRANDING_RPC = "receipt_branding";
+
+const HEX_COLOR = /^#[0-9A-Fa-f]{6}$/;
+
+export interface Branding {
+  logoPath: string | null;
+  brandColor: string | null;
+}
+
+/** Logo and colour to print, or nulls when the plan does not include custom branding. */
+export async function loadBranding(db: Db, organizationId: string): Promise<Branding> {
+  const b = await db.rpc(BRANDING_RPC, { p_organization_id: organizationId }) as Row | null;
+  if (!b || b.enabled !== true) return { logoPath: null, brandColor: null };
+  const logo = typeof b.logo_path === "string" && b.logo_path.startsWith(`${organizationId}/`)
+    ? b.logo_path
+    : null;
+  const color = typeof b.brand_color === "string" && HEX_COLOR.test(b.brand_color)
+    ? b.brand_color.toUpperCase()
+    : null;
+  return { logoPath: logo, brandColor: color };
+}
 
 export class NotFoundError extends Error {
   constructor(message: string) {
@@ -121,41 +152,30 @@ export async function loadReceiptData(db: Db, handoverId: string): Promise<Recei
     eq: { organization_id: orgId, ...extra },
   });
 
-  const [org, asset, location, acks, accessories, discrepancies, photos] = await Promise.all([
-    db.one("organizations", cols("organizations"), { eq: { id: orgId } }),
-    db.one("assets", cols("assets"), scoped({ id: str(h, "asset_id") })),
-    optStr(h, "location_id")
-      ? db.one("locations", cols("locations"), scoped({ id: str(h, "location_id") }))
-      : Promise.resolve(null),
-    db.many(
-      "handover_acknowledgements",
-      cols("handover_acknowledgements"),
-      scoped({
-        handover_id: handoverId,
-      }),
-      [{ column: "acknowledged_at" }, { column: "id" }],
-    ),
-    db.many(
-      "handover_accessories",
-      cols("handover_accessories"),
-      scoped({
-        handover_id: handoverId,
-      }),
-      [{ column: "position" }, { column: "id" }],
-    ),
-    db.many(
-      "handover_discrepancies",
-      cols("handover_discrepancies"),
-      scoped({
-        handover_id: handoverId,
-      }),
-      [{ column: "created_at" }, { column: "id" }],
-    ),
-    db.many("handover_photos", cols("handover_photos"), scoped({ handover_id: handoverId }), [
-      { column: "created_at" },
+  // Evidence files must sit in this handover's folder; anything else is ignored.
+  const folder = `${orgId}/${str(h, "client_id")}/`;
+  const inFolder = (path: string | null) => path !== null && path.startsWith(folder) ? path : null;
+
+  const children = (table: keyof typeof COLUMNS, order: string) =>
+    db.many(table, cols(table), scoped({ handover_id: handoverId }), [
+      { column: order },
       { column: "id" },
-    ]),
-  ]);
+    ]);
+  const locationId = optStr(h, "location_id");
+
+  const [org, branding, asset, location, acks, accessories, discrepancies, photos] = await Promise
+    .all([
+      db.one("organizations", cols("organizations"), { eq: { id: orgId } }),
+      loadBranding(db, orgId),
+      db.one("assets", cols("assets"), scoped({ id: str(h, "asset_id") })),
+      locationId
+        ? db.one("locations", cols("locations"), scoped({ id: locationId }))
+        : Promise.resolve(null),
+      children("handover_acknowledgements", "acknowledged_at"),
+      children("handover_accessories", "position"),
+      children("handover_discrepancies", "created_at"),
+      children("handover_photos", "created_at"),
+    ]);
   if (!org) throw new NotFoundError("organization not found");
   if (!asset) throw new NotFoundError("asset not found");
 
@@ -229,7 +249,7 @@ export async function loadReceiptData(db: Db, handoverId: string): Promise<Recei
       condition: str(a, "condition") as AssetCondition,
       notes: optStr(a, "notes"),
       acknowledgedAt: str(a, "acknowledged_at"),
-      signaturePath: optStr(a, "signature_path"),
+      signaturePath: inFolder(optStr(a, "signature_path")),
       confirmedByName: who.name,
       confirmedByEmail: who.email,
     };
@@ -252,7 +272,8 @@ export async function loadReceiptData(db: Db, handoverId: string): Promise<Recei
       id: str(org, "id"),
       name: str(org, "name"),
       timezone: optStr(org, "timezone") ?? "UTC",
-      logoPath: optStr(org, "logo_path"),
+      logoPath: branding.logoPath,
+      brandColor: branding.brandColor,
     },
     asset: {
       name: str(asset, "name"),
@@ -283,11 +304,14 @@ export async function loadReceiptData(db: Db, handoverId: string): Promise<Recei
         : null,
     })),
     // Sender's photos first, each party's in upload order (stable sort keeps the query order).
-    photos: [...photos].sort((a, b) => partyRank(a) - partyRank(b)).map((p) => ({
-      party: str(p, "party") as PartyRole,
-      storagePath: str(p, "storage_path"),
-      caption: optStr(p, "caption"),
-    })),
+    photos: [...photos]
+      .filter((p) => inFolder(optStr(p, "storage_path")) !== null)
+      .sort((a, b) => partyRank(a) - partyRank(b))
+      .map((p) => ({
+        party: str(p, "party") as PartyRole,
+        storagePath: str(p, "storage_path"),
+        caption: optStr(p, "caption"),
+      })),
   };
 }
 

@@ -19,6 +19,7 @@ export function sampleReceipt(overrides: Partial<ReceiptData> = {}): ReceiptData
       name: "Northwind Logistics",
       timezone: "Asia/Karachi",
       logoPath: "0f2a9a3e-8f0b-4f9b-9d55-6f6f2a1f7a10/logo.png",
+      brandColor: "#0F766E",
     },
     asset: {
       name: "Laptop - Dell Latitude 5440",

@@ -18,21 +18,29 @@ respond_to_handover(...)  ──► handovers.status = completed | rejected
    3. status not completed/rejected        → 200 {"result":"skipped"}
       receipt_path already set              → 200 {"result":"already_generated"}
    4. load asset, parties, inspections, accessories, discrepancies, photos (scoped to the org)
-   5. download logo (org-branding), up to 6 photos (handover-photos) and signatures (signatures)
+      and branding: rpc receipt_branding(org) → logo and brand colour only while enabled (paid plan)
+   5. download logo (org-branding, only if branding is enabled), up to 6 photos (handover-photos)
+      and signatures (signatures); only paths inside {org}/{handover client_id}/ are used;
       missing or unreadable images are skipped
    6. render the PDF (deterministic), compute SHA-256
    7. upload receipts/<organization_id>/<handover_id>.pdf with upsert=false
       "already exists" is accepted only if the stored object has the same hash, else 409
    8. UPDATE handovers SET receipt_path, receipt_sha256 WHERE id = … AND receipt_path IS NULL
+   9. rpc notify_receipt_ready(handover_id) → receipt_ready notification for sender and receiver
                                    ▼
-                     200 {"result":"generated","receipt_path":"…","receipt_sha256":"…"}
+                     200 {"result":"generated","receipt_path":"…","receipt_sha256":"…","notified":2}
 ```
 
 The function is **retry-safe**. Rendering is deterministic: the PDF's creation and modification
 dates are the handover's `completed_at` (or the receiver's rejection time), the producer and creator
 are fixed, and nothing random is written. If an attempt uploads the PDF and then fails before step
 8, the next attempt produces the same bytes, sees the matching object and records it. Our own
-`UPDATE` in step 8 fires the webhook again; that call returns `already_generated`.
+`UPDATE` in step 8 fires the Dashboard webhook again; that call returns `already_generated`.
+
+Step 9 also runs on `already_generated`, so a run that stored the receipt but failed before
+notifying is completed by the next call. `notify_receipt_ready` is idempotent: each party gets at
+most one `receipt_ready` notification per handover, and later calls create none (`"notified": 0`).
+A failed notification call is logged and reported as `"notified": null`; it never fails the receipt.
 
 ### Request
 
@@ -55,8 +63,8 @@ curl -X POST "$SUPABASE_URL/functions/v1/generate-receipt" \
 
 | Status | Body | Meaning |
 |---|---|---|
-| 200 | `{"result":"generated","receipt_path","receipt_sha256"}` | Rendered, stored and recorded |
-| 200 | `{"result":"already_generated","receipt_path","receipt_sha256"}` | Nothing to do |
+| 200 | `{"result":"generated","receipt_path","receipt_sha256","notified"}` | Rendered, stored and recorded; `notified` = new `receipt_ready` notifications (or null if that call failed) |
+| 200 | `{"result":"already_generated","receipt_path","receipt_sha256","notified"}` | Receipt already recorded (parties notified if they were not yet) |
 | 200 | `{"result":"skipped","reason":"status_not_final","status"}` | Handover is not completed/rejected |
 | 400 | `INVALID_JSON`, `INVALID_HANDOVER_ID` | Bad request body |
 | 401 | `UNAUTHORIZED` | Missing or wrong secret/key |
@@ -70,9 +78,12 @@ driver errors. Logs are one JSON object per line (`level`, `fn`, `msg`, `handove
 
 ## Receipt contents
 
-A4 portrait, brand colours (Navy `#172B4D`, Blue `#3977D5`), Helvetica.
+A4 portrait, Helvetica, Handover colours (Navy `#172B4D`, Blue `#3977D5`). When the organization's
+plan includes custom branding ([branding.md](branding.md)), its `brand_color` replaces the blue
+accent of the headings (section markers, header rule, receipt number) and its logo is printed. On a
+free or lapsed plan neither is used, even if they are still stored.
 
-1. Header: organisation logo and name, "Handover Receipt" or "Handover Rejected", receipt number
+1. Header: organisation logo (branding enabled only) and name, "Handover Receipt" or "Handover Rejected", receipt number
    (rejected handovers have none: "No receipt number — transfer rejected"), type and status.
 2. Banner for rejections ("custody did not change") and for acceptances with discrepancies.
 3. Asset: name, tag, category, brand/model, serial number.
@@ -132,22 +143,53 @@ Dashboard → **Database → Webhooks → Create a new hook**:
 - HTTP headers: `Content-Type: application/json`, `x-webhook-secret: <RECEIPT_WEBHOOK_SECRET>`
 - Timeout: 10000 ms
 
-Every handover update calls the function; non-final updates return `skipped` after one indexed
-lookup. A migration that wires this through `pg_net` (and only for status changes to
-`completed`/`rejected`) may replace the dashboard hook later.
+(Newer dashboards list this under **Integrations → Database Webhooks**.) Every handover update calls
+the function; non-final updates return `skipped` after one indexed lookup.
+
+**Alternative without a secret in the webhook definition:** the push migration
+(`20261220000001_push.sql`) creates a `pg_net` trigger, `handovers_request_receipt`, that calls the
+function only when `status` changes to `completed` or `rejected`. It reads the functions URL and
+`receipt_webhook_secret` from Supabase Vault and does nothing until they exist. Setup is in
+[push.md](push.md#option-b-the-migrations-pg_net-trigger-no-secret-in-sql). Use one wiring or the
+other, not both.
 
 ### Schema expectations
 
-- `handovers.receipt_path` and `receipt_sha256` must be settable **once** by the service role on a
-  finalized handover (the immutability trigger has to allow this single transition, and nothing
-  else).
-- Bucket `receipts` exists and is private; only the service role writes. Read policy: parties of
-  the handover and manager+ of the organisation (first path segment is the organisation id).
-- Image paths are relative to their buckets: `organizations.logo_path` in `org-branding`,
-  `handover_photos.storage_path` in `handover-photos`, `handover_acknowledgements.signature_path`
-  in `signatures`. PNG and JPEG are embedded; other formats are skipped.
+The function is aligned with M3 (`20261214000001_handovers.sql`) and the branding migration:
+
+- `handovers.receipt_path` and `receipt_sha256` are settable **once** by the service role on a
+  `completed` or `rejected` handover (the `handovers_guard` trigger); the path must be
+  `{organization_id}/{handover id}.pdf` (`handovers_receipt_path_ck`) in bucket `receipts`.
+- Receipt numbers are `<receipt_prefix>-<YYYY>-<seq>` (at least 6 digits), only on completed
+  handovers. A rejected handover has no number and no `completed_at`; its time on the receipt is the
+  receiver's rejecting acknowledgement (`acknowledged_at`, server clock).
+- Bucket `receipts` is private; only the service role writes. Read policy: parties of the handover
+  and manager+ of the organisation.
+- Image paths are relative to their buckets: the branding logo in `org-branding`,
+  `handover_photos.storage_path` in `handover-photos` and `handover_acknowledgements.signature_path`
+  in `signatures`, both `{organization_id}/{handover client_id}/{file}`. Paths outside that folder
+  are ignored. PNG and JPEG are embedded; other formats (WebP) are skipped.
+- Database functions used with the service role (both granted to `service_role` only):
+  `receipt_branding(p_organization_id) → {organization_id, tier, enabled, logo_path, brand_color}`
+  (the same answer as `organization_branding`, which requires a signed-in member) and
+  `notify_receipt_ready(p_handover_id) → int`.
 - The column mapping lives in one place: `COLUMNS` in
-  [`load.ts`](../../supabase/functions/generate-receipt/load.ts).
+  [`load.ts`](../../supabase/functions/generate-receipt/load.ts). A unit test checks every name
+  against the migrations, and the test fake database rejects any table or column the migrations do
+  not define.
+
+### `receipt_ready` notification
+
+`notify_receipt_ready` inserts one notification of type `receipt_ready` for the sender and the
+receiver (active members only), unless they already have one for this handover:
+
+| Handover | `title` | `body` | `data` |
+|---|---|---|---|
+| completed | `Receipt ready` | `Receipt ACME-2026-000042 for Laptop (LAP-1) is ready.` | `{handover_id, asset_id, receipt_number}` |
+| rejected | `Rejection record ready` | `The record of the rejected handover of Laptop (LAP-1) is ready.` | `{handover_id, asset_id}` |
+
+Errors: `HANDOVER_NOT_FOUND`, `VALIDATION_FAILED` (no `receipt_path` yet). Like every notification it
+is pushed by `send-push` ([push.md](push.md)).
 
 ## Android: download a receipt
 
@@ -159,7 +201,8 @@ val url = supabase.storage.from("receipts").createSignedUrl(handover.receiptPath
 ```
 
 Storage RLS decides who may sign the URL. Show "Receipt is being prepared" while `receipt_path` is
-null on a finalized handover; it normally appears within seconds.
+null on a finalized handover; it normally appears within seconds, and the parties get a
+`receipt_ready` notification when it does.
 
 ## Verify a receipt
 
@@ -184,7 +227,7 @@ Requires [Deno](https://deno.com) 2.x. From `supabase/functions`:
 deno task check     # type-check
 deno task lint
 deno task fmt       # formatting check (run `deno fmt` to fix)
-deno task test      # unit tests: renderer, formatting, loader, handler (no network)
+deno task test      # unit tests: renderer, formatting, loader, handler, send-push (no network)
 deno task preview   # writes /tmp/receipt-preview.pdf and /tmp/receipt-preview-rejected.pdf
 ```
 

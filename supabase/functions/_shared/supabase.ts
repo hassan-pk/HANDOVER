@@ -26,6 +26,10 @@ export interface Db {
   ): Promise<Row[]>;
   /** Updates matching rows and returns how many changed. */
   update(table: string, values: Row, filter: Filter): Promise<number>;
+  /** Deletes matching rows and returns how many were deleted. */
+  delete(table: string, filter: Filter): Promise<number>;
+  /** Calls a database function (`POST /rest/v1/rpc/{fn}`) and returns its result. */
+  rpc(fn: string, args: Row): Promise<unknown>;
 }
 
 export type UploadResult = "created" | "exists";
@@ -97,6 +101,17 @@ export function supabaseDb(client: SupabaseClient): Db {
         .select("id");
       if (error) throw new BackendError(`update ${table}: ${error.message}`, error.code);
       return (data as Row[] | null)?.length ?? 0;
+    },
+    async delete(table, filter) {
+      if (filter.in && filter.in.values.length === 0) return 0;
+      const { data, error } = await applyFilter(client.from(table).delete(), filter).select("id");
+      if (error) throw new BackendError(`delete ${table}: ${error.message}`, error.code);
+      return (data as Row[] | null)?.length ?? 0;
+    },
+    async rpc(fn, args) {
+      const { data, error } = await client.rpc(fn, args);
+      if (error) throw new BackendError(`rpc ${fn}: ${error.message}`, error.code);
+      return data;
     },
   };
 }
