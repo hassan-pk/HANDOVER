@@ -44,6 +44,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.input.KeyboardCapitalization
 import androidx.compose.ui.tooling.preview.Preview
@@ -365,7 +366,7 @@ private fun CameraDialog(onDismiss: () -> Unit, onCaptured: (Uri) -> Unit, onErr
 @Composable
 private fun FieldError.message(): String = when (this) {
     FieldError.Required -> stringResource(R.string.asset_error_required)
-    is FieldError.TooLong -> stringResource(R.string.asset_error_too_long, max)
+    is FieldError.TooLong -> pluralStringResource(R.plurals.asset_error_too_long, max, max)
 }
 
 @Preview

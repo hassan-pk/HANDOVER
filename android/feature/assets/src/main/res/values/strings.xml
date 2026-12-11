@@ -63,22 +63,16 @@
     <string name="asset_field_photos">Photos</string>
     <string name="asset_field_cover">Cover photo</string>
     <string name="asset_photo_number">Photo %1$d</string>
-    <string name="asset_photo_take">Take photo</string>
     <string name="asset_photo_gallery">Choose from gallery</string>
     <string name="asset_photo_failed">Couldn’t use that photo. Try another one.</string>
     <string name="asset_photo_close_camera">Close camera</string>
     <string name="asset_suggestions">Suggestions</string>
     <string name="asset_error_required">Required</string>
-    <string name="asset_error_too_long">Use at most %1$d characters</string>
     <string name="asset_error_fix_fields">Check the highlighted fields.</string>
-    <string name="asset_saved_offline">Saved on this phone. It will be recorded when you are online.</string>
     <string name="asset_not_allowed_title">Only managers can change assets</string>
     <string name="asset_not_allowed_message">Ask an owner, admin or manager of your organization.</string>
     <string name="asset_not_found_title">Asset not found</string>
     <string name="asset_not_found_message">It may have been removed, or it belongs to an organization you are not in.</string>
-    <string name="asset_discard_edits_title">Discard your edits?</string>
-    <string name="asset_discard_edits_confirm">Discard</string>
-    <string name="asset_keep_editing">Keep editing</string>
 
     <!-- Details -->
     <string name="asset_details_title">Asset</string>
@@ -107,7 +101,6 @@
     <string name="asset_qr_replace_message">The current label stops working immediately. You’ll need to print and attach a new one.</string>
     <string name="asset_qr_replace_confirm">Replace</string>
     <string name="asset_qr_replaced">New QR code created. Print a new label.</string>
-    <string name="asset_qr_replace_offline">Replacing a QR code needs a connection.</string>
     <string name="asset_history_section">History</string>
     <string name="asset_history_empty">No history yet.</string>
     <string name="asset_history_pending">History appears once the asset is recorded.</string>
@@ -125,7 +118,6 @@
     <string name="asset_event_photo_removed">Photo removed</string>
     <string name="asset_event_other">%1$s</string>
     <string name="asset_cancel">Cancel</string>
-    <string name="asset_ok">OK</string>
 
     <!-- Field names used in history -->
     <string name="asset_column_asset_tag">tag</string>

@@ -28,6 +28,7 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.LiveRegionMode
 import androidx.compose.ui.semantics.liveRegion
+import androidx.compose.ui.semantics.paneTitle
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
@@ -86,7 +87,8 @@ internal fun ScannerScreen(
     onClose: () -> Unit,
 ) {
     var cameraFailed by rememberSaveable { mutableStateOf(false) }
-    Box(Modifier.fillMaxSize().background(Color.Black)) {
+    val title = stringResource(R.string.scanner_title)
+    Box(Modifier.fillMaxSize().background(Color.Black).semantics { paneTitle = title }) {
         if (!uiState.fromLink) {
             CameraPermissionGate(modifier = Modifier.fillMaxSize().background(MaterialTheme.colorScheme.background).safeDrawingPadding()) {
                 QrScannerView(
