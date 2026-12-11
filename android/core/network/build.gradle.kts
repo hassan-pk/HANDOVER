@@ -33,4 +33,7 @@ dependencies {
     api(libs.supabase.functions)
     implementation(libs.ktor.client.okhttp)
     implementation(libs.kotlinx.serialization.json)
+
+    // The real Supabase client against scripted HTTP responses.
+    testImplementation(libs.ktor.client.mock)
 }

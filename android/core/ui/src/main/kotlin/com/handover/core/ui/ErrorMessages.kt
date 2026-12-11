@@ -44,6 +44,7 @@ private fun RuleCode.messageRes(): Int = when (this) {
     RuleCode.AssetTagTaken -> R.string.error_rule_asset_tag_taken
     RuleCode.AssetStatusManaged -> R.string.error_rule_asset_status_managed
     RuleCode.AssetAssigned -> R.string.error_rule_asset_assigned
+    RuleCode.AssetHasPendingHandover -> R.string.error_rule_asset_has_pending_handover
     RuleCode.MemberHoldsAssets -> R.string.error_rule_member_holds_assets
     RuleCode.OwnerMustTransfer -> R.string.error_rule_owner_must_transfer
     RuleCode.AccountDeleted -> R.string.error_rule_account_deleted

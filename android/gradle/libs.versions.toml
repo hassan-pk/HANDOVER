@@ -37,6 +37,7 @@ androidxExifInterface = "1.4.2"
 mlkitBarcodeScanning = "17.3.0"
 zxing = "3.5.4"
 coil = "3.7.0"
+robolectric = "4.18.1"
 
 [libraries]
 androidx-activity-compose = { group = "androidx.activity", name = "activity-compose", version.ref = "androidxActivity" }
@@ -104,6 +105,11 @@ mlkit-barcode-scanning = { group = "com.google.mlkit", name = "barcode-scanning"
 zxing-core = { group = "com.google.zxing", name = "core", version.ref = "zxing" }
 coil-compose = { group = "io.coil-kt.coil3", name = "coil-compose", version.ref = "coil" }
 
+# JVM tests with Android APIs (Robolectric), WorkManager and HTTP fakes
+robolectric = { group = "org.robolectric", name = "robolectric", version.ref = "robolectric" }
+androidx-work-testing = { group = "androidx.work", name = "work-testing", version.ref = "androidxWork" }
+ktor-client-mock = { group = "io.ktor", name = "ktor-client-mock", version.ref = "ktor" }
+
 [plugins]
 android-application = { id = "com.android.application", version.ref = "androidGradlePlugin" }
 android-library = { id = "com.android.library", version.ref = "androidGradlePlugin" }
@@ -122,3 +128,4 @@ handover-android-feature = { id = "handover.android.feature" }
 handover-android-hilt = { id = "handover.android.hilt" }
 handover-android-room = { id = "handover.android.room" }
 handover-jvm-library = { id = "handover.jvm.library" }
+handover-android-robolectric = { id = "handover.android.robolectric" }
