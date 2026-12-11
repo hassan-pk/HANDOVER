@@ -81,6 +81,51 @@ class MigrationTest {
     }
 
     @Test
+    fun migrate3To4KeepsAssetsAndMembersAndAddsHandoverTables() {
+        helper.createDatabase(TEST_DB, 3).use { db ->
+            db.execSQL("INSERT INTO org_members (id, organization_id, full_name, status) VALUES ('m1', 'o1', 'Sam Lee', 'active')")
+            db.execSQL(
+                "INSERT INTO outbox (client_id, type, payload, depends_on, state, entity_key, attempts, error_code, error_message, " +
+                    "created_at, updated_at) VALUES ('c1', 'CreateAsset', '{}', NULL, 'Pending', 'a1', 0, NULL, NULL, 1, 1)",
+            )
+        }
+
+        // Validates the migrated schema against schemas/…/4.json.
+        helper.runMigrationsAndValidate(TEST_DB, 4, true).use { db ->
+            // Existing members get the default role until the next pull fills it in.
+            db.query("SELECT role, department_name, job_title FROM org_members WHERE id = 'm1'").use { cursor ->
+                cursor.moveToFirst()
+                assertEquals("member", cursor.getString(0))
+                assertTrue(cursor.isNull(1))
+                assertTrue(cursor.isNull(2))
+            }
+            db.query("SELECT COUNT(*) FROM outbox").use { cursor ->
+                cursor.moveToFirst()
+                assertEquals(1, cursor.getInt(0))
+            }
+            db.execSQL(
+                "INSERT INTO handovers (client_id, id, organization_id, receipt_number, type, status, asset_id, sender_member_id, " +
+                    "receiver_member_id, location_id, notes, initiated_by, expires_at, completed_at, cancelled_at, cancel_reason, " +
+                    "receipt_path, created_at, updated_at, sync_state, sync_error) VALUES ('h1', NULL, 'o1', NULL, 'issue', 'pending', " +
+                    "'a1', 'm1', 'm2', NULL, NULL, 'm1', NULL, NULL, NULL, NULL, NULL, 1, 1, 'Pending', NULL)",
+            )
+            db.execSQL(
+                "INSERT INTO handover_acknowledgements (client_id, id, handover_client_id, party, member_id, decision, condition, " +
+                    "notes, signature_path, acknowledged_at) VALUES ('k1', NULL, 'h1', 'sender', 'm1', 'confirmed', 'good', NULL, NULL, NULL)",
+            )
+            db.execSQL(
+                "INSERT INTO notifications (id, organization_id, recipient_member_id, type, title, body, handover_id, asset_id, " +
+                    "receipt_number, read_at, created_at) VALUES ('n1', 'o1', 'm1', 'handover_request', 't', 'b', NULL, NULL, NULL, NULL, 1)",
+            )
+            db.execSQL("INSERT INTO handover_drafts (draft_id, organization_id, kind, state, updated_at) VALUES ('d1', 'o1', 'create', '{}', 1)")
+            db.query("SELECT status FROM handovers WHERE client_id = 'h1'").use { cursor ->
+                cursor.moveToFirst()
+                assertEquals("pending", cursor.getString(0))
+            }
+        }
+    }
+
+    @Test
     fun allMigrationsOpenWithRoom() {
         helper.createDatabase(TEST_DB, 1).close()
         Room.databaseBuilder(

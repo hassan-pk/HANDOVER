@@ -48,6 +48,7 @@ enum class OutboxType {
     SubmitHandover,
     RespondToHandover,
     CancelHandover,
+    MarkNotificationsRead,
 }
 
 enum class OutboxState {

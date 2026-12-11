@@ -11,6 +11,16 @@ import com.handover.core.database.asset.AssetPhotoEntity
 import com.handover.core.database.asset.LocationDao
 import com.handover.core.database.asset.LocationEntity
 import com.handover.core.database.asset.OrgMemberEntity
+import com.handover.core.database.handover.AssetAssignmentEntity
+import com.handover.core.database.handover.HandoverAccessoryEntity
+import com.handover.core.database.handover.HandoverAcknowledgementEntity
+import com.handover.core.database.handover.HandoverDao
+import com.handover.core.database.handover.HandoverDiscrepancyEntity
+import com.handover.core.database.handover.HandoverDraftEntity
+import com.handover.core.database.handover.HandoverEntity
+import com.handover.core.database.handover.HandoverPhotoEntity
+import com.handover.core.database.handover.NotificationEntity
+import com.handover.core.database.handover.RemoteSnapshotEntity
 import com.handover.core.database.organization.DepartmentEntity
 import com.handover.core.database.organization.InvitationEntity
 import com.handover.core.database.organization.MembershipEntity
@@ -41,8 +51,17 @@ import com.handover.core.database.sync.SyncCursorEntity
         LocationEntity::class,
         OrgMemberEntity::class,
         AssetHolderEntity::class,
+        HandoverEntity::class,
+        HandoverAccessoryEntity::class,
+        HandoverAcknowledgementEntity::class,
+        HandoverPhotoEntity::class,
+        HandoverDiscrepancyEntity::class,
+        AssetAssignmentEntity::class,
+        NotificationEntity::class,
+        HandoverDraftEntity::class,
+        RemoteSnapshotEntity::class,
     ],
-    version = 3,
+    version = 4,
     exportSchema = true,
     autoMigrations = [
         // v2: tenancy tables (organizations, memberships, profiles, departments, invitations).
@@ -50,6 +69,9 @@ import com.handover.core.database.sync.SyncCursorEntity
         // v3: assets, asset photos, asset history, locations, member names and holders;
         // outbox.entity_key; sync cursors keyed by table and organization.
         AutoMigration(from = 2, to = 3),
+        // v4: handovers and their children, assignments, notifications, handover drafts, cached
+        // remote reads; member roles, departments and job titles for the receiver picker.
+        AutoMigration(from = 3, to = 4),
     ],
 )
 abstract class HandoverDatabase : RoomDatabase() {
@@ -58,6 +80,7 @@ abstract class HandoverDatabase : RoomDatabase() {
     abstract fun organizationDao(): OrganizationDao
     abstract fun assetDao(): AssetDao
     abstract fun locationDao(): LocationDao
+    abstract fun handoverDao(): HandoverDao
 
     companion object {
         const val NAME = "handover.db"
