@@ -1,0 +1,74 @@
+<resources>
+    <string name="action_try_again">Try again</string>
+    <string name="action_cancel">Cancel</string>
+
+    <string name="setup_title">Set up your workspace</string>
+    <string name="setup_subtitle">Handover keeps the records of one organization: your company, school or team.</string>
+    <string name="setup_create">Create an organization</string>
+    <string name="setup_create_body">Start fresh and invite your team. You’ll be the owner.</string>
+    <string name="setup_join">Join with an invite</string>
+    <string name="setup_join_body">Use the link or code someone shared with you.</string>
+    <string name="setup_sign_out">Sign out</string>
+
+    <string name="create_org_title">Create your organization</string>
+    <string name="create_org_subtitle">You can change these details later.</string>
+    <string name="create_org_name">Organization name</string>
+    <string name="create_org_name_placeholder">e.g. Acme Ltd</string>
+    <string name="create_org_timezone">Time zone</string>
+    <string name="create_org_timezone_hint">Used for dates on receipts. Start typing a city to search.</string>
+    <string name="create_org_departments">Departments (optional)</string>
+    <string name="create_org_department_label">Department</string>
+    <string name="create_org_department_hint">e.g. IT, Finance, Operations. Press add after each.</string>
+    <string name="create_org_add_department">Add department</string>
+    <string name="create_org_remove_department">Remove %1$s</string>
+    <string name="create_org_create">Create organization</string>
+    <string name="create_org_error_name_required">Enter your organization’s name.</string>
+    <string name="create_org_error_name_too_long">Use at most 120 characters.</string>
+    <string name="create_org_error_timezone">Choose a time zone from the list.</string>
+    <string name="create_org_error_department_too_long">Use at most 80 characters.</string>
+    <string name="create_org_error_department_duplicate">This department is already in the list.</string>
+    <string name="create_org_error_too_many_departments">You can add up to %1$d departments now and more later.</string>
+
+    <string name="created_title">%1$s is ready</string>
+    <string name="created_body">Invite your team so you can hand assets over to them. You can also do this later from your profile.</string>
+    <string name="created_invite">Invite your team</string>
+    <string name="created_skip">Skip for now</string>
+
+    <string name="join_title">Join with an invite</string>
+    <string name="join_subtitle">Paste the invite link or code that was shared with you.</string>
+    <string name="join_code_label">Invite link or code</string>
+    <string name="join_code_hint">For example handover://invite/… or just the code.</string>
+    <string name="join_continue">Continue</string>
+    <string name="join_error_code_required">Paste your invite link or code.</string>
+    <string name="join_error_code_invalid">That doesn’t look like an invite code. Check that you copied all of it.</string>
+    <string name="join_preview_title">You’re invited</string>
+    <string name="join_preview_headline">Join %1$s as %2$s</string>
+    <string name="join_invited_by">Invited by %1$s</string>
+    <string name="join_expires">Expires %1$s</string>
+    <string name="join_different_email">This invitation was sent to %1$s. You can only accept it while signed in with that address.</string>
+    <string name="join_accept">Accept invitation</string>
+    <string name="join_use_another_code">Use another code</string>
+
+    <string name="invite_title">Invite people</string>
+    <string name="invite_subtitle">Invite people to %1$s. You’ll share the invitation from your phone.</string>
+    <string name="invite_email">Their email</string>
+    <string name="invite_role">Role</string>
+    <string name="invite_department">Department</string>
+    <string name="invite_no_department">No department</string>
+    <string name="invite_create">Create invitation</string>
+    <string name="invite_share_hint">Each invitation works once, for that email address, and expires after 7 days. The code is shown only when you create it: to resend, revoke and invite again.</string>
+    <string name="invite_pending">Pending invitations</string>
+    <string name="invite_none_pending">No pending invitations.</string>
+    <string name="invite_expires_on">Expires %1$s</string>
+    <string name="invite_expired_on">Expired %1$s</string>
+    <string name="invite_expired">Expired</string>
+    <string name="invite_revoke">Revoke</string>
+    <string name="invite_revoke_title">Revoke invitation?</string>
+    <string name="invite_revoke_message">%1$s won’t be able to join with this invitation.</string>
+    <string name="invite_done">Done</string>
+    <string name="invite_error_email_required">Enter their email address.</string>
+    <string name="invite_error_email_invalid">Enter a valid email address.</string>
+    <string name="invite_share_title">Share invitation for %1$s</string>
+    <string name="invite_share_subject">Join %1$s on Handover</string>
+    <string name="invite_share_message">You’re invited to join %1$s on Handover as %2$s.\n\nOpen this link on your Android phone to accept:\n%3$s\n\nOr open Handover, choose “Join with an invite” and paste this code:\n%4$s\n\nThe invitation expires on %5$s.</string>
+</resources>

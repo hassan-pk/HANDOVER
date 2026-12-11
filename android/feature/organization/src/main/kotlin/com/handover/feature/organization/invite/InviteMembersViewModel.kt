@@ -1,0 +1,164 @@
+package com.handover.feature.organization.invite
+
+import androidx.compose.foundation.text.input.TextFieldState
+import androidx.compose.foundation.text.input.clearText
+import androidx.lifecycle.SavedStateHandle
+import androidx.lifecycle.ViewModel
+import androidx.lifecycle.viewModelScope
+import com.handover.core.common.result.AppError
+import com.handover.core.common.result.Outcome
+import com.handover.core.common.time.Clock
+import com.handover.core.common.validation.Validation
+import com.handover.core.data.organization.OrganizationRepository
+import com.handover.core.model.CreatedInvitation
+import com.handover.core.model.Department
+import com.handover.core.model.MemberRole
+import com.handover.core.model.PendingInvitation
+import dagger.hilt.android.lifecycle.HiltViewModel
+import javax.inject.Inject
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.SharingStarted
+import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.combine
+import kotlinx.coroutines.flow.stateIn
+import kotlinx.coroutines.flow.update
+import kotlinx.coroutines.launch
+
+enum class InviteEmailError { Required, Invalid }
+
+data class PendingInvitationItem(
+    val invitation: PendingInvitation,
+    val departmentName: String?,
+    val isExpired: Boolean,
+    val isRevoking: Boolean,
+)
+
+/** An invitation to hand to the share sheet. Its token is shown once and never stored. */
+data class InvitationToShare(
+    val organizationName: String,
+    val invitation: CreatedInvitation,
+)
+
+data class InviteMembersUiState(
+    val organizationName: String = "",
+    val role: MemberRole = MemberRole.Member,
+    val departmentId: String? = null,
+    val departments: List<Department> = emptyList(),
+    val emailError: InviteEmailError? = null,
+    val isInviting: Boolean = false,
+    val error: AppError? = null,
+    val pending: List<PendingInvitationItem> = emptyList(),
+    val isRefreshing: Boolean = true,
+    /** Loading the list failed; what is stored locally is still shown. */
+    val refreshError: AppError? = null,
+    val toShare: InvitationToShare? = null,
+) {
+    val roles: List<MemberRole> get() = InvitableRoles
+}
+
+/** Invitations cannot grant ownership (the server rejects it too). */
+internal val InvitableRoles = listOf(MemberRole.Member, MemberRole.Manager, MemberRole.Admin)
+
+@HiltViewModel
+class InviteMembersViewModel @Inject constructor(
+    savedStateHandle: SavedStateHandle,
+    private val organizationRepository: OrganizationRepository,
+    private val clock: Clock,
+) : ViewModel() {
+
+    private val organizationId: String = checkNotNull(savedStateHandle[ORGANIZATION_ID_ARG])
+    private val organizationName: String = savedStateHandle[ORGANIZATION_NAME_ARG] ?: ""
+
+    val email = TextFieldState()
+
+    private val form = MutableStateFlow(InviteMembersUiState(organizationName = organizationName))
+    private val revoking = MutableStateFlow<Set<String>>(emptySet())
+
+    val uiState: StateFlow<InviteMembersUiState> = combine(
+        form,
+        revoking,
+        organizationRepository.observeDepartments(organizationId),
+        organizationRepository.observePendingInvitations(organizationId),
+    ) { form, revoking, departments, invitations ->
+        val now = clock.now()
+        val departmentNames = departments.associate { it.id to it.name }
+        form.copy(
+            departments = departments,
+            // A department archived since it was picked is dropped from the selection.
+            departmentId = form.departmentId?.takeIf { it in departmentNames },
+            pending = invitations.map {
+                PendingInvitationItem(
+                    invitation = it,
+                    departmentName = it.departmentId?.let(departmentNames::get),
+                    isExpired = it.expiresAt <= now,
+                    isRevoking = it.id in revoking,
+                )
+            },
+        )
+    }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), form.value)
+
+    init {
+        refresh()
+    }
+
+    fun refresh() {
+        form.update { it.copy(isRefreshing = true, refreshError = null) }
+        viewModelScope.launch {
+            val result = organizationRepository.refreshTeam(organizationId)
+            form.update { it.copy(isRefreshing = false, refreshError = (result as? Outcome.Failure)?.error) }
+        }
+    }
+
+    fun selectRole(role: MemberRole) {
+        if (role in InvitableRoles) form.update { it.copy(role = role) }
+    }
+
+    fun selectDepartment(departmentId: String?) {
+        form.update { it.copy(departmentId = departmentId) }
+    }
+
+    fun invite() {
+        if (form.value.isInviting) return
+        val email = email.text.toString().trim()
+        val emailError = when {
+            email.isEmpty() -> InviteEmailError.Required
+            !Validation.isValidEmail(email) -> InviteEmailError.Invalid
+            else -> null
+        }
+        form.update { it.copy(emailError = emailError, error = null) }
+        if (emailError != null) return
+
+        val state = form.value
+        form.update { it.copy(isInviting = true) }
+        viewModelScope.launch {
+            val result = organizationRepository.createInvitation(organizationId, email, state.role, state.departmentId)
+            when (result) {
+                is Outcome.Success -> {
+                    this@InviteMembersViewModel.email.clearText()
+                    form.update { it.copy(isInviting = false, toShare = InvitationToShare(organizationName, result.value)) }
+                }
+                is Outcome.Failure -> form.update { it.copy(isInviting = false, error = result.error) }
+            }
+        }
+    }
+
+    fun onShareHandled() {
+        form.update { it.copy(toShare = null) }
+    }
+
+    fun revoke(invitationId: String) {
+        if (invitationId in revoking.value) return
+        revoking.update { it + invitationId }
+        form.update { it.copy(error = null) }
+        viewModelScope.launch {
+            val result = organizationRepository.revokeInvitation(invitationId)
+            revoking.update { it - invitationId }
+            if (result is Outcome.Failure) form.update { it.copy(error = result.error) }
+        }
+    }
+
+    companion object {
+        const val ORGANIZATION_ID_ARG = "organizationId"
+        const val ORGANIZATION_NAME_ARG = "organizationName"
+    }
+}

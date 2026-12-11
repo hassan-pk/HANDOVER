@@ -1,0 +1,137 @@
+package com.handover.feature.organization.join
+
+import androidx.compose.foundation.text.input.TextFieldState
+import androidx.lifecycle.SavedStateHandle
+import androidx.lifecycle.ViewModel
+import androidx.lifecycle.viewModelScope
+import com.handover.core.common.result.AppError
+import com.handover.core.common.result.Outcome
+import com.handover.core.common.result.RuleCode
+import com.handover.core.data.auth.AuthRepository
+import com.handover.core.data.auth.SessionState
+import com.handover.core.data.organization.OrganizationRepository
+import com.handover.core.model.InvitationPreview
+import com.handover.core.model.InviteLinks
+import dagger.hilt.android.lifecycle.HiltViewModel
+import javax.inject.Inject
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.flow.update
+import kotlinx.coroutines.launch
+
+enum class InviteCodeError { Required, Invalid }
+
+data class JoinOrganizationUiState(
+    val codeError: InviteCodeError? = null,
+    val isLoadingPreview: Boolean = false,
+    /** The token being previewed or accepted; null while the user is entering a code. */
+    val token: String? = null,
+    val preview: InvitationPreview? = null,
+    /** The invitation was sent to another address than the signed-in account's. */
+    val isForDifferentEmail: Boolean = false,
+    val isAccepting: Boolean = false,
+    val error: AppError? = null,
+    /** The invitation was accepted but loading the membership failed; only that needs retrying. */
+    val needsRefreshOnly: Boolean = false,
+    /** The user is now a member and the membership list is up to date. */
+    val isJoined: Boolean = false,
+)
+
+/**
+ * Join an organization with an invite code, typed or pasted, or arriving via
+ * `handover://invite/<token>` (route argument [TOKEN_ARG]).
+ */
+@HiltViewModel
+class JoinOrganizationViewModel @Inject constructor(
+    savedStateHandle: SavedStateHandle,
+    private val organizationRepository: OrganizationRepository,
+    private val authRepository: AuthRepository,
+) : ViewModel() {
+
+    val code = TextFieldState()
+
+    private val _uiState = MutableStateFlow(JoinOrganizationUiState())
+    val uiState: StateFlow<JoinOrganizationUiState> = _uiState.asStateFlow()
+
+    init {
+        savedStateHandle.get<String>(TOKEN_ARG)?.let { link ->
+            val token = InviteLinks.parseToken(link)
+            if (token != null) loadPreview(token) else _uiState.update { it.copy(codeError = InviteCodeError.Invalid) }
+        }
+    }
+
+    fun submitCode() {
+        if (_uiState.value.isLoadingPreview) return
+        val input = code.text.toString()
+        val token = InviteLinks.parseToken(input)
+        val error = when {
+            input.isBlank() -> InviteCodeError.Required
+            token == null -> InviteCodeError.Invalid
+            else -> null
+        }
+        _uiState.update { it.copy(codeError = error, error = null) }
+        if (token != null) loadPreview(token)
+    }
+
+    private fun loadPreview(token: String) {
+        _uiState.update { it.copy(isLoadingPreview = true, token = token, preview = null, error = null) }
+        viewModelScope.launch {
+            val result = organizationRepository.invitationPreview(token)
+            val accountEmail = (authRepository.sessionState.first() as? SessionState.SignedIn)?.email
+            _uiState.update {
+                when (result) {
+                    is Outcome.Success -> it.copy(
+                        isLoadingPreview = false,
+                        preview = result.value,
+                        isForDifferentEmail = accountEmail != null && !result.value.email.equals(accountEmail, ignoreCase = true),
+                    )
+                    // Back to code entry so another code can be tried.
+                    is Outcome.Failure -> it.copy(isLoadingPreview = false, token = null, error = result.error)
+                }
+            }
+        }
+    }
+
+    fun accept() {
+        val token = _uiState.value.token ?: return
+        if (_uiState.value.isAccepting) return
+        _uiState.update { it.copy(isAccepting = true, error = null) }
+        viewModelScope.launch {
+            val accepted = organizationRepository.acceptInvitation(token)
+            // Already a member: nothing to accept, but the user should still land in the organization.
+            val alreadyMember = accepted is Outcome.Failure && (accepted.error as? AppError.Rule)?.code == RuleCode.AlreadyMember
+            if (accepted is Outcome.Failure && !alreadyMember) {
+                _uiState.update { it.copy(isAccepting = false, error = accepted.error) }
+                return@launch
+            }
+            finishJoining()
+        }
+    }
+
+    /** Loads the new membership; retried with [retryRefresh] if it fails (e.g. the connection dropped). */
+    private suspend fun finishJoining() {
+        val refreshed = organizationRepository.refresh()
+        _uiState.update {
+            when (refreshed) {
+                is Outcome.Success -> it.copy(isAccepting = false, isJoined = true, needsRefreshOnly = false)
+                is Outcome.Failure -> it.copy(isAccepting = false, error = refreshed.error, needsRefreshOnly = true)
+            }
+        }
+    }
+
+    fun retryRefresh() {
+        _uiState.update { it.copy(isAccepting = true, error = null) }
+        viewModelScope.launch { finishJoining() }
+    }
+
+    /** Back from the preview to code entry. */
+    fun useAnotherCode() {
+        _uiState.update { JoinOrganizationUiState() }
+    }
+
+    companion object {
+        const val TOKEN_ARG = "token"
+    }
+}
