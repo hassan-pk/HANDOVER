@@ -1,5 +1,6 @@
 package com.handover.feature.assets.robolectric
 
+import com.handover.core.testing.data.FakeHandoverRepository
 import androidx.compose.ui.test.hasAnyAncestor
 import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.isDialog
@@ -53,8 +54,8 @@ class AssetDetailsRouteRobolectricTest {
             override suspend fun export(token: String, assetName: String, assetTag: String, format: LabelFormat) =
                 SharedFile("content://labels/x", format.mimeType)
         }
-        val viewModel = AssetDetailsViewModel(SavedStateHandle(mapOf(AssetDetailsViewModel.ASSET_KEY_ARG to "a1")), assets, organizations, exporter)
-        compose.setContent { HandoverTheme { AssetDetailsRoute(onBack = { leftScreen = true }, onEdit = {}, viewModel = viewModel) } }
+        val viewModel = AssetDetailsViewModel(SavedStateHandle(mapOf(AssetDetailsViewModel.ASSET_KEY_ARG to "a1")), assets, organizations, exporter, FakeHandoverRepository())
+        compose.setContent { HandoverTheme { AssetDetailsRoute(onBack = { leftScreen = true }, onEdit = {}, onHandOver = {}, onReturn = {}, viewModel = viewModel) } }
         // Title bar and heading.
         compose.onAllNodesWithText("MacBook Pro").assertCountEquals(2)
     }

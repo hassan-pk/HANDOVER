@@ -4,11 +4,14 @@ import androidx.room.Room
 import androidx.test.core.app.ApplicationProvider
 import com.handover.core.common.result.Outcome
 import com.handover.core.data.FakeAssetRemote
+import com.handover.core.data.FakeHandoverRemote
 import com.handover.core.data.FakeOrganizationRemote
 import com.handover.core.data.FakePhotoFileStore
 import com.handover.core.data.FakeSyncScheduler
 import com.handover.core.data.asset.AssetOutboxHandler
 import com.handover.core.data.asset.DefaultAssetRepository
+import com.handover.core.data.handover.HandoverLocalWriter
+import com.handover.core.data.handover.HandoverPullSyncer
 import com.handover.core.data.sync.OutboxProcessor
 import com.handover.core.data.sync.PullSyncer
 import com.handover.core.database.HandoverDatabase
@@ -50,7 +53,8 @@ internal class RoomSyncHarness(role: MemberRole = MemberRole.Manager) {
     val outboxDao = db.outboxDao()
     val assetDao = db.assetDao()
     val pullSyncer = PullSyncer(
-        remote, FakeOrganizationRemote(), assetDao, db.locationDao(), db.organizationDao(), db.syncCursorDao(), files, clock,
+        remote, FakeOrganizationRemote(), assetDao, db.locationDao(), db.organizationDao(), db.syncCursorDao(), files,
+        HandoverPullSyncer(FakeHandoverRemote(), db.handoverDao(), HandoverLocalWriter(db.handoverDao()), db.syncCursorDao(), clock), clock,
     )
     val repository = DefaultAssetRepository(
         organizations, assetDao, db.locationDao(), outboxDao, remote, pullSyncer, scheduler, files, clock, SequentialIdGenerator(), json,

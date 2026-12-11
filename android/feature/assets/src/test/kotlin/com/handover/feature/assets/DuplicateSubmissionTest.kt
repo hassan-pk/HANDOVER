@@ -1,5 +1,6 @@
 package com.handover.feature.assets
 
+import com.handover.core.testing.data.FakeHandoverRepository
 import androidx.compose.foundation.text.input.setTextAndPlaceCursorAtEnd
 import androidx.lifecycle.SavedStateHandle
 import com.handover.core.common.result.Outcome
@@ -109,7 +110,7 @@ class DuplicateSubmissionTest {
             override suspend fun export(token: String, assetName: String, assetTag: String, format: LabelFormat) =
                 SharedFile("content://x", format.mimeType)
         }
-        val vm = AssetDetailsViewModel(SavedStateHandle(mapOf(AssetDetailsViewModel.ASSET_KEY_ARG to "a1")), slow, organizations, exporter)
+        val vm = AssetDetailsViewModel(SavedStateHandle(mapOf(AssetDetailsViewModel.ASSET_KEY_ARG to "a1")), slow, organizations, exporter, FakeHandoverRepository())
         backgroundScope.launch(UnconfinedTestDispatcher(testScheduler)) { vm.uiState.collect {} }
 
         vm.archive()

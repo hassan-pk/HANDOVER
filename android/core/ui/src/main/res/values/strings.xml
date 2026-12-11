@@ -85,7 +85,6 @@
     <string name="error_rule_member_holds_assets">You still have items assigned to you. Return them first.</string>
     <string name="error_rule_owner_must_transfer">You own an organization with other members. Make someone else the owner first.</string>
     <string name="error_rule_account_deleted">This account has been deleted.</string>
-    <string name="error_rule_asset_has_pending_handover">Another handover of this asset is already waiting for a response.</string>
     <string name="error_rule_asset_not_available">This asset can’t be handed over right now: it is archived, in maintenance, retired or lost, or someone already holds it.</string>
     <string name="error_rule_sender_not_holder">Only the person who holds this asset can hand it over or return it.</string>
     <string name="error_rule_receiver_not_active_member">The receiver must be another active member of your organization.</string>
