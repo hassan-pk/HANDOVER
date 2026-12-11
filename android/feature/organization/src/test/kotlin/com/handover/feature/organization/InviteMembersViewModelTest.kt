@@ -1,0 +1,125 @@
+package com.handover.feature.organization
+
+import androidx.compose.foundation.text.input.setTextAndPlaceCursorAtEnd
+import androidx.lifecycle.SavedStateHandle
+import app.cash.turbine.test
+import com.handover.core.common.result.AppError
+import com.handover.core.common.result.Outcome
+import com.handover.core.common.result.RuleCode
+import com.handover.core.model.Department
+import com.handover.core.model.MemberRole
+import com.handover.core.model.PendingInvitation
+import com.handover.core.testing.FakeClock
+import com.handover.core.testing.MainDispatcherRule
+import com.handover.core.testing.data.FakeOrganizationRepository
+import com.handover.feature.organization.invite.InviteEmailError
+import com.handover.feature.organization.invite.InviteMembersViewModel
+import java.time.Instant
+import kotlinx.coroutines.test.runTest
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
+import org.junit.Assert.assertNull
+import org.junit.Assert.assertTrue
+import org.junit.Rule
+import org.junit.Test
+
+class InviteMembersViewModelTest {
+
+    @get:Rule
+    val mainDispatcherRule = MainDispatcherRule()
+
+    private val repository = FakeOrganizationRepository()
+    private val clock = FakeClock(Instant.parse("2026-12-11T10:00:00Z"))
+
+    private fun viewModel() = InviteMembersViewModel(
+        SavedStateHandle(mapOf(InviteMembersViewModel.ORGANIZATION_ID_ARG to "org-1", InviteMembersViewModel.ORGANIZATION_NAME_ARG to "Acme")),
+        repository,
+        clock,
+    )
+
+    private fun invitation(id: String, expiresAt: String) =
+        PendingInvitation(id, "org-1", "$id@example.com", MemberRole.Member, "d1", Instant.parse(expiresAt), Instant.parse("2026-12-01T00:00:00Z"))
+
+    @Test
+    fun `pending invitations are listed with department names and expiry`() = runTest {
+        repository.departments.value = listOf(Department("d1", "org-1", "IT"))
+        repository.invitations.value = listOf(invitation("a", "2026-12-18T00:00:00Z"), invitation("b", "2026-12-10T00:00:00Z"))
+        val vm = viewModel()
+        vm.uiState.test {
+            val state = expectMostRecentItem()
+            assertEquals(listOf("IT", "IT"), state.pending.map { it.departmentName })
+            assertEquals(listOf(false, true), state.pending.map { it.isExpired })
+            assertFalse(state.isRefreshing)
+        }
+    }
+
+    @Test
+    fun `owner is never offered as a role`() = runTest {
+        val vm = viewModel()
+        vm.uiState.test {
+            assertFalse(MemberRole.Owner in expectMostRecentItem().roles)
+            vm.selectRole(MemberRole.Admin)
+            assertEquals(MemberRole.Admin, awaitItem().role)
+            vm.selectRole(MemberRole.Owner)
+            expectNoEvents()
+        }
+    }
+
+    @Test
+    fun `an email is required`() = runTest {
+        val vm = viewModel()
+        vm.uiState.test {
+            vm.invite()
+            assertEquals(InviteEmailError.Required, expectMostRecentItem().emailError)
+            vm.email.setTextAndPlaceCursorAtEnd("nope")
+            vm.invite()
+            assertEquals(InviteEmailError.Invalid, expectMostRecentItem().emailError)
+        }
+        assertTrue(repository.createInvitationCalls.isEmpty())
+    }
+
+    @Test
+    fun `a created invitation is handed to the share sheet once`() = runTest {
+        repository.departments.value = listOf(Department("d1", "org-1", "IT"))
+        val vm = viewModel()
+        vm.uiState.test {
+            vm.selectRole(MemberRole.Manager)
+            vm.selectDepartment("d1")
+            vm.email.setTextAndPlaceCursorAtEnd("alex@example.com")
+            vm.invite()
+
+            val shared = expectMostRecentItem().toShare
+            assertEquals("Acme", shared?.organizationName)
+            assertEquals("token-1", shared?.invitation?.token)
+            assertEquals(listOf("org-1", "alex@example.com", MemberRole.Manager, "d1"), repository.createInvitationCalls.single())
+            assertEquals("", vm.email.text.toString())
+
+            vm.onShareHandled()
+            assertNull(awaitItem().toShare)
+        }
+    }
+
+    @Test
+    fun `invitation errors are shown`() = runTest {
+        repository.createInvitationResult = Outcome.Failure(AppError.Rule(RuleCode.AlreadyMember))
+        val vm = viewModel()
+        vm.uiState.test {
+            vm.email.setTextAndPlaceCursorAtEnd("alex@example.com")
+            vm.invite()
+            val state = expectMostRecentItem()
+            assertEquals(AppError.Rule(RuleCode.AlreadyMember), state.error)
+            assertNull(state.toShare)
+        }
+    }
+
+    @Test
+    fun `revoking removes the invitation`() = runTest {
+        repository.invitations.value = listOf(invitation("a", "2026-12-18T00:00:00Z"))
+        val vm = viewModel()
+        vm.uiState.test {
+            vm.revoke("a")
+            assertEquals(listOf("a"), repository.revokeCalls)
+            assertTrue(expectMostRecentItem().pending.isEmpty())
+        }
+    }
+}
