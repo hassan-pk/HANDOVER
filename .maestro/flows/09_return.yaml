@@ -1,16 +1,9 @@
-# ─────────────────────────────────────────────────────────────────────────────────────────────
-# REQUIRES M4 (handover screens, branch claude/m4-android; not on main yet). The default CI run
-# excludes the `requires-m4` tag and reports this flow NOT RUN ("feature not merged"); the
-# `m4-preview` job runs it against an APK built from claude/m4-android. Texts are from that
-# branch: android/feature/handover/src/main/res/values/strings.xml and feature/assets strings.
-# Remove the tag (and the excludeTags entry in .maestro/config.yaml) once M4 is on main.
-# ─────────────────────────────────────────────────────────────────────────────────────────────
 # The holder returns an asset to a manager, and the manager accepts the return from the Handovers
 # tab → completed; nobody holds the asset afterwards. For a member holder (peer transfers off)
 # the only possible handover is a return, so M4 offers it as "Hand over" and the wizard records
 # it as a Return ("Return" appears as a separate button only when "Hand over" is not a return).
 appId: com.handover.app.debug
-tags: [requires-m4, handovers]
+tags: [handovers]
 ---
 - runScript:
     file: ../scripts/m4_handover_via_api.js

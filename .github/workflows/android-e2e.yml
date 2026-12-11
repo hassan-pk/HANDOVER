@@ -33,14 +33,11 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        # main: the app of this commit; requires-m4 flows excluded (NOT RUN, feature not merged).
-        # m4-preview (only on the claude/e2e-ci branch): the same harness, but android/ taken from
-        # claude/m4-android and every flow selected, to show where M4 stands before it merges.
-        variant: ${{ fromJSON(github.ref_name == 'claude/e2e-ci' && '["main","m4-preview"]' || '["main"]') }}
+        variant: [main]
     env:
       E2E_VARIANT: ${{ matrix.variant }}
-      E2E_INCLUDE_M4: ${{ matrix.variant == 'm4-preview' && '1' || '0' }}
-      E2E_APP_REF: ${{ matrix.variant == 'm4-preview' && 'claude/m4-android' || github.sha }}
+      E2E_INCLUDE_M4: '1'
+      E2E_APP_REF: ${{ github.sha }}
       MAESTRO_VERSION: 2.13.0
       # The app runs on the emulator, where the host's loopback is 10.0.2.2. The debug build allows
       # cleartext HTTP to 10.0.2.2 and localhost only (android/app/src/debug).
@@ -58,18 +55,6 @@ jobs:
           git fetch -q --depth=1 origin "${{ github.sha }}"
           git checkout -q --detach FETCH_HEAD
           git log -1 --oneline
-
-      - name: Use the app from claude/m4-android (m4-preview only)
-        if: matrix.variant == 'm4-preview'
-        run: |
-          git fetch -q --depth=1 origin claude/m4-android
-          echo "E2E_APP_REF=claude/m4-android@$(git rev-parse --short FETCH_HEAD)" >> "$GITHUB_ENV"
-          # Replace android/ entirely (files deleted on that branch must go too), then put back the
-          # harness's debug-only network config. Scripts, flows and supabase/ stay as in this commit.
-          git rm -rq android
-          git checkout FETCH_HEAD -- android
-          git checkout HEAD -- android/app/src/debug
-          git status --short | head -20
 
       - name: Free disk space (Docker images + emulator + Gradle)
         run: |
@@ -160,7 +145,7 @@ jobs:
           disable-animations: true
           emulator-boot-timeout: 900
           emulator-options: -no-window -gpu swiftshader_indirect -no-snapshot -noaudio -no-boot-anim
-          script: MAESTRO_CONFIG=${{ matrix.variant == 'm4-preview' && '.maestro/config-full.yaml' || '' }} bash scripts/e2e/run-on-emulator.sh
+          script: bash scripts/e2e/run-on-emulator.sh
 
       # ── Evidence ───────────────────────────────────────────────────────────
       - name: Collect Supabase and Edge Function logs

@@ -3,9 +3,6 @@
 # (scripts/e2e/run-maestro.sh passes the seeded values from build/e2e/seed.env.)
 flows:
   - "flows/*"
-# Flows for screens that are not on main yet. The CI run excludes them and reports them NOT RUN.
-excludeTags:
-  - requires-m4
 executionOrder:
   continueOnFailure: true
   flowsOrder:

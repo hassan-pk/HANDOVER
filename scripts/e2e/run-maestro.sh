@@ -8,7 +8,7 @@
 #   build/maestro/report.xml     JUnit report (one <testcase> per flow)
 #   build/maestro/artifacts/     screenshots (takeScreenshot + failure screenshots), per-flow output
 #   build/maestro/debug/         Maestro debug output (commands JSON, logs)
-# Flows tagged requires-m4 are excluded (see .maestro/config.yaml) unless MAESTRO_CONFIG is set.
+# Runs every flow in .maestro/config.yaml unless MAESTRO_CONFIG is set.
 
 set -uo pipefail
 ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/../.." && pwd)"
@@ -30,7 +30,7 @@ export MAESTRO_DRIVER_STARTUP_TIMEOUT="${MAESTRO_DRIVER_STARTUP_TIMEOUT:-180000}
 if [[ -n "${MAESTRO_CONFIG:-}" ]]; then
   selection=(--config "$MAESTRO_CONFIG")
 else
-  selection=(--exclude-tags requires-m4)
+  selection=()
 fi
 
 cd "$ROOT"
