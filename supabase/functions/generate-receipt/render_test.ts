@@ -1,7 +1,7 @@
 import { assert, assertEquals, assertNotEquals } from "@std/assert";
 import { PDFDocument } from "pdf-lib";
 import type { ReceiptData } from "./model.ts";
-import { CREATOR, PRODUCER, render } from "./render.ts";
+import { CREATOR, PRODUCER, rejectionMessage, render } from "./render.ts";
 import { sampleImages, sampleReceipt, solidPng } from "./sample.ts";
 
 const decoder = new TextDecoder("latin1");
@@ -149,4 +149,13 @@ Deno.test("non-Latin text is sanitised instead of throwing", async () => {
   const doc = await PDFDocument.load(bytes, { updateMetadata: false });
   // CJK becomes "?", Ł has no decomposition so becomes "?", ź → z, Ő → O.
   assertEquals(doc.getAuthor(), "???? ?ódz Osz");
+});
+
+Deno.test("a rejection without a receiver acknowledgement is explained as automatic", async () => {
+  const rejected = rejectedSample();
+  assert(rejectionMessage(rejected).startsWith("The receiver rejected"));
+  const system = { ...rejected, acknowledgements: [rejected.acknowledgements[0]] };
+  assert(rejectionMessage(system).includes("receiver's account was deleted"));
+  const bytes = await render(system, sampleImages());
+  assert((await PDFDocument.load(bytes)).getPageCount() >= 1);
 });
