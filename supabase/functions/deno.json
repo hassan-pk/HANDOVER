@@ -6,7 +6,7 @@
     "pdf-lib": "npm:pdf-lib@1.17.1"
   },
   "tasks": {
-    "check": "deno check _shared/ generate-receipt/",
+    "check": "deno check _shared/ generate-receipt/ verify-play-purchase/ play-rtdn/",
     "lint": "deno lint",
     "fmt": "deno fmt --check",
     "test": "deno test --allow-read --allow-env",
