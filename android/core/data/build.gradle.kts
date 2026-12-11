@@ -2,6 +2,7 @@ plugins {
     alias(libs.plugins.handover.android.library)
     alias(libs.plugins.handover.android.hilt)
     alias(libs.plugins.kotlin.serialization)
+    alias(libs.plugins.handover.android.robolectric)
 }
 
 dependencies {
@@ -15,4 +16,7 @@ dependencies {
     implementation(libs.kotlinx.serialization.json)
 
     testImplementation(projects.core.testing)
+    // Robolectric tests run the real Room database and WorkManager workers.
+    testImplementation(libs.androidx.room.runtime)
+    testImplementation(libs.androidx.work.testing)
 }
