@@ -1,0 +1,8 @@
+blank_issues_enabled: false
+contact_links:
+  - name: Report a security vulnerability
+    url: https://github.com/hassan-pk/handover/security/advisories/new
+    about: Please report security issues privately through GitHub Security Advisories, not as public issues.
+  - name: Technical design
+    url: https://github.com/hassan-pk/handover/blob/main/docs/HANDOVER_PROPOSAL.md
+    about: Read the design and roadmap before proposing larger changes.

@@ -9,15 +9,20 @@ local.properties
 captures/
 .externalNativeBuild/
 .cxx/
+.kotlin/
 
 # IDE
 .idea/
 *.iml
 .vscode/
 .DS_Store
+Thumbs.db
 
 # Supabase
 supabase/.branches/
 supabase/.temp/
 supabase/.env
 .env
+
+# Local agent tooling (worktrees, settings)
+.claude/

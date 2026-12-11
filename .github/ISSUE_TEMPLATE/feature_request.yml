@@ -1,0 +1,56 @@
+name: Feature request
+description: Suggest an idea or improvement.
+title: "[Feature]: "
+labels: ["enhancement"]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Handover is a focused utility for recording transfers of physical items between people,
+        not an asset-management suite or ERP. Requests are weighed against that scope and the
+        roadmap in docs/HANDOVER_PROPOSAL.md.
+  - type: textarea
+    id: problem
+    attributes:
+      label: Problem
+      description: What problem are you trying to solve? Who is affected?
+      placeholder: When I hand a laptop to a new employee, I can't ...
+    validations:
+      required: true
+  - type: textarea
+    id: solution
+    attributes:
+      label: Proposed solution
+      description: How would you like it to work?
+    validations:
+      required: true
+  - type: textarea
+    id: alternatives
+    attributes:
+      label: Alternatives considered
+      description: Other solutions or workarounds you have considered.
+  - type: dropdown
+    id: area
+    attributes:
+      label: Area
+      options:
+        - Assets and QR codes
+        - Handovers (issue, transfer, return)
+        - Receipts and history
+        - Organizations, members and roles
+        - Offline and sync
+        - Other
+    validations:
+      required: true
+  - type: textarea
+    id: context
+    attributes:
+      label: Additional context
+      description: Anything else, such as mockups or links to the relevant section of the design.
+  - type: checkboxes
+    id: checks
+    attributes:
+      label: Checks
+      options:
+        - label: I searched existing issues and this has not been requested yet.
+          required: true
