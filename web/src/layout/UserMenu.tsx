@@ -1,5 +1,6 @@
 import { useEffect, useId, useRef, useState } from 'react';
 import { useAuth } from '../auth/AuthContext';
+import { Link } from 'react-router';
 import { Icon } from '../components/Icon';
 
 export function UserMenu({ email }: { email: string }) {
@@ -9,7 +10,7 @@ export function UserMenu({ email }: { email: string }) {
   const menuId = useId();
   const rootRef = useRef<HTMLDivElement>(null);
   const buttonRef = useRef<HTMLButtonElement>(null);
-  const firstItemRef = useRef<HTMLButtonElement>(null);
+  const firstItemRef = useRef<HTMLAnchorElement>(null);
 
   useEffect(() => {
     if (!open) return;
@@ -65,8 +66,17 @@ export function UserMenu({ email }: { email: string }) {
             <p className="text-xs text-ink-muted">Signed in as</p>
             <p className="truncate text-sm font-medium text-ink">{email}</p>
           </div>
-          <button
+          <Link
             ref={firstItemRef}
+            to="/account"
+            role="menuitem"
+            onClick={() => setOpen(false)}
+            className="flex w-full items-center gap-2 px-4 py-2.5 text-left text-sm text-ink hover:bg-surface-variant focus:bg-surface-variant focus:outline-none"
+          >
+            <Icon name="user" className="size-4" />
+            Account
+          </Link>
+          <button
             type="button"
             role="menuitem"
             disabled={busy}

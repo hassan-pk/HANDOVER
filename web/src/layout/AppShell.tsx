@@ -3,24 +3,21 @@ import { NavLink, Outlet, useLocation } from 'react-router';
 import { useAuth } from '../auth/AuthContext';
 import { useOrg } from '../org/OrgContext';
 import { can } from '../lib/roles';
-import { Icon, type IconName } from '../components/Icon';
+import { navItemsFor } from './nav';
+import { Icon } from '../components/Icon';
 import { Logo } from '../components/Logo';
 import { RoleBadge } from '../components/Badge';
 import { Spinner } from '../components/Spinner';
 import { Alert } from '../components/Alert';
 import { UserMenu } from './UserMenu';
 
-const NAV: { to: string; label: string; icon: IconName; end?: boolean }[] = [
-  { to: '/', label: 'Overview', icon: 'overview', end: true },
-  { to: '/assets', label: 'Assets', icon: 'assets' },
-  { to: '/team', label: 'Team', icon: 'team' },
-  { to: '/settings', label: 'Settings', icon: 'settings' },
-];
-
 function SidebarNav({ onNavigate }: { onNavigate?: () => void }) {
+  const { current } = useOrg();
+  // Manager-only pages are hidden from members; the routes are guarded as well.
+  const items = navItemsFor(current.role);
   return (
     <nav aria-label="Main" className="flex flex-col gap-1 px-3">
-      {NAV.map((item) => (
+      {items.map((item) => (
         <NavLink
           key={item.to}
           to={item.to}
@@ -169,8 +166,8 @@ export function AppShell() {
             <div className="mb-6 print:hidden">
               <Alert tone="info" title="You have read-only access">
                 The web dashboard is built for owners, admins and managers. As a member you can
-                browse assets and your team; use the Handover app to accept, return and hand over
-                items.
+                browse assets, your team and your own handovers and receipts; use the Handover app
+                to accept, return and hand over items.
               </Alert>
             </div>
           )}

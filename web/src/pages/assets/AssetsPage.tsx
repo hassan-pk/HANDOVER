@@ -124,6 +124,10 @@ function AssetList() {
                   Print {selected.size} label{selected.size === 1 ? '' : 's'}
                 </Button>
               )}
+              <Link to="/assets/import" className={buttonClasses('secondary')}>
+                <Icon name="upload" className="size-4" />
+                Import / export
+              </Link>
               <Link to="/assets/new" className={buttonClasses('primary')}>
                 <Icon name="plus" className="size-4" />
                 Add asset

@@ -1,5 +1,5 @@
 import { lazy } from 'react';
-import { createBrowserRouter } from 'react-router';
+import { createBrowserRouter, Navigate } from 'react-router';
 import { RequireAuth, RequireRole } from './guards';
 import { OrgProvider } from '../org/OrgProvider';
 import { AppShell } from '../layout/AppShell';
@@ -16,6 +16,13 @@ const AssetFormPage = lazy(() => import('../pages/assets/AssetFormPage'));
 const LabelsPage = lazy(() => import('../pages/labels/LabelsPage'));
 const TeamPage = lazy(() => import('../pages/team/TeamPage'));
 const SettingsPage = lazy(() => import('../pages/settings/SettingsPage'));
+const HandoversPage = lazy(() => import('../pages/handovers/HandoversPage'));
+const HandoverDetailPage = lazy(() => import('../pages/handovers/HandoverDetailPage'));
+const DiscrepanciesPage = lazy(() => import('../pages/discrepancies/DiscrepanciesPage'));
+const ReportsPage = lazy(() => import('../pages/reports/ReportsPage'));
+const AnalyticsPage = lazy(() => import('../pages/analytics/AnalyticsPage'));
+const ImportPage = lazy(() => import('../pages/assets/ImportPage'));
+const AccountPage = lazy(() => import('../pages/account/AccountPage'));
 const NotFoundPage = lazy(() => import('../pages/NotFoundPage'));
 
 export function createAppRouter() {
@@ -48,6 +55,14 @@ export function createAppRouter() {
             </RequireRole>
           ),
         },
+        {
+          path: 'assets/import',
+          element: (
+            <RequireRole min="manager">
+              <ImportPage />
+            </RequireRole>
+          ),
+        },
         { path: 'assets/:assetId', element: <AssetDetailPage /> },
         {
           path: 'assets/:assetId/edit',
@@ -65,6 +80,34 @@ export function createAppRouter() {
             </RequireRole>
           ),
         },
+        { path: 'handovers', element: <HandoversPage /> },
+        { path: 'handovers/:handoverId', element: <HandoverDetailPage /> },
+        {
+          path: 'discrepancies',
+          element: (
+            <RequireRole min="manager">
+              <DiscrepanciesPage />
+            </RequireRole>
+          ),
+        },
+        { path: 'reports', element: <Navigate to="/reports/assets" replace /> },
+        {
+          path: 'reports/:kind',
+          element: (
+            <RequireRole min="manager">
+              <ReportsPage />
+            </RequireRole>
+          ),
+        },
+        {
+          path: 'analytics',
+          element: (
+            <RequireRole min="manager">
+              <AnalyticsPage />
+            </RequireRole>
+          ),
+        },
+        { path: 'account', element: <AccountPage /> },
         { path: 'team', element: <TeamPage /> },
         { path: 'settings', element: <SettingsPage /> },
         { path: '*', element: <NotFoundPage /> },
