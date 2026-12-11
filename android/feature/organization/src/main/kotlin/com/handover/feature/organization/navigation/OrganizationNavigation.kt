@@ -1,0 +1,109 @@
+package com.handover.feature.organization.navigation
+
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.getValue
+import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import androidx.navigation.NavGraphBuilder
+import androidx.navigation.compose.NavHost
+import androidx.navigation.compose.composable
+import androidx.navigation.compose.rememberNavController
+import androidx.navigation.toRoute
+import com.handover.feature.organization.create.CreateOrganizationRoute
+import com.handover.feature.organization.invite.InviteMembersRoute
+import com.handover.feature.organization.join.JoinOrganizationRoute
+import com.handover.feature.organization.setup.OrganizationChoiceScreen
+import com.handover.feature.organization.setup.OrganizationCreatedScreen
+import com.handover.feature.organization.setup.OrganizationSetupViewModel
+import kotlinx.serialization.Serializable
+
+/** Invite people to an organization. Property names match InviteMembersViewModel's argument keys. */
+@Serializable
+data class InviteMembersRoute(val organizationId: String, val organizationName: String, val isSetup: Boolean = false)
+
+/** Join with an invite code; [token] is set when arriving from a `handover://invite/<token>` link. */
+@Serializable
+data class JoinOrganizationRoute(val token: String? = null)
+
+@Serializable internal data object OrganizationChoiceRoute
+@Serializable internal data object CreateOrganizationRoute
+@Serializable internal data class OrganizationCreatedRoute(val organizationId: String, val organizationName: String)
+
+fun NavGraphBuilder.inviteMembersScreen(onBack: () -> Unit, onDone: () -> Unit) {
+    composable<InviteMembersRoute> { entry ->
+        val route = entry.toRoute<InviteMembersRoute>()
+        InviteMembersRoute(onBack = onBack, onDone = if (route.isSetup) onDone else null)
+    }
+}
+
+fun NavGraphBuilder.joinOrganizationScreen(onBack: () -> Unit, onJoined: () -> Unit) {
+    composable<JoinOrganizationRoute> {
+        JoinOrganizationRoute(onBack = onBack, onJoined = onJoined)
+    }
+}
+
+/**
+ * Organization setup for a signed-in user without an organization: create one (then invite the
+ * team or skip) or join with an invite. When the user ends up with a membership, the app's root
+ * state moves on to the main screen by itself.
+ *
+ * [pendingInviteToken] is a token from an invite link opened earlier; it is opened in the join
+ * screen and then reported consumed.
+ */
+@Composable
+fun OrganizationSetupFlow(
+    pendingInviteToken: String?,
+    onInviteTokenConsumed: () -> Unit,
+    viewModel: OrganizationSetupViewModel = hiltViewModel(),
+) {
+    val navController = rememberNavController()
+    val uiState by viewModel.uiState.collectAsStateWithLifecycle()
+
+    LaunchedEffect(pendingInviteToken) {
+        if (pendingInviteToken != null) {
+            navController.navigate(JoinOrganizationRoute(pendingInviteToken))
+            onInviteTokenConsumed()
+        }
+    }
+
+    NavHost(navController = navController, startDestination = OrganizationChoiceRoute) {
+        composable<OrganizationChoiceRoute> {
+            OrganizationChoiceScreen(
+                onCreate = { navController.navigate(CreateOrganizationRoute) },
+                onJoin = { navController.navigate(JoinOrganizationRoute()) },
+                onSignOut = viewModel::signOut,
+            )
+        }
+        composable<CreateOrganizationRoute> {
+            CreateOrganizationRoute(
+                onBack = navController::popBackStack,
+                onCreated = { created ->
+                    navController.navigate(OrganizationCreatedRoute(created.organizationId, created.name)) {
+                        // The organization exists now: going back must not offer to create it again.
+                        popUpTo(OrganizationChoiceRoute) { inclusive = true }
+                    }
+                },
+            )
+        }
+        composable<OrganizationCreatedRoute> { entry ->
+            val route = entry.toRoute<OrganizationCreatedRoute>()
+            OrganizationCreatedScreen(
+                organizationName = route.organizationName,
+                isFinishing = uiState.isFinishing,
+                error = uiState.error,
+                onInvite = { navController.navigate(InviteMembersRoute(route.organizationId, route.organizationName, isSetup = true)) },
+                onSkip = viewModel::finish,
+            )
+        }
+        inviteMembersScreen(
+            onBack = navController::popBackStack,
+            onDone = {
+                navController.popBackStack()
+                viewModel.finish()
+            },
+        )
+        // After joining, the refreshed membership switches the app to the main screen.
+        joinOrganizationScreen(onBack = navController::popBackStack, onJoined = {})
+    }
+}

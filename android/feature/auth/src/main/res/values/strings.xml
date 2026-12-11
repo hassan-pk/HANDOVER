@@ -1,0 +1,53 @@
+<resources>
+    <string name="auth_email">Email</string>
+    <string name="auth_password">Password</string>
+    <string name="auth_or">or</string>
+    <string name="auth_pending_invite">Sign in or create an account to accept your invitation.</string>
+
+    <string name="auth_error_required">This field is required.</string>
+    <string name="auth_error_invalid_email">Enter a valid email address.</string>
+    <plurals name="auth_error_password_too_short">
+        <item quantity="one">Use at least %1$d character.</item>
+        <item quantity="other">Use at least %1$d characters.</item>
+    </plurals>
+    <string name="auth_error_passwords_do_not_match">The passwords don’t match.</string>
+    <string name="auth_error_too_long">This is too long.</string>
+
+    <string name="login_title">Welcome back</string>
+    <string name="login_subtitle">Sign in to record and confirm handovers.</string>
+    <string name="login_forgot_password">Forgot password?</string>
+    <string name="login_sign_in">Sign in</string>
+    <string name="login_continue_with_google">Continue with Google</string>
+    <string name="login_no_account">New to Handover?</string>
+    <string name="login_create_account">Create an account</string>
+
+    <string name="google_error_no_account">No Google account was found on this device. Add one in Settings, or sign in with email.</string>
+    <string name="google_error_unavailable">Google sign-in isn’t available right now. Try again, or sign in with email.</string>
+
+    <string name="register_title">Create your account</string>
+    <string name="register_subtitle">You’ll use it to send, receive and confirm handovers.</string>
+    <string name="register_full_name">Full name</string>
+    <plurals name="register_password_hint">
+        <item quantity="one">At least %1$d character.</item>
+        <item quantity="other">At least %1$d characters.</item>
+    </plurals>
+    <string name="register_confirm_password">Confirm password</string>
+    <string name="register_create_account">Create account</string>
+    <string name="register_have_account">I already have an account</string>
+    <string name="register_confirmation_sent">We sent a confirmation link to %1$s. Open it to activate your account.</string>
+
+    <string name="forgot_password_title">Reset your password</string>
+    <string name="forgot_password_subtitle">Enter your account’s email and we’ll send you a link to choose a new password.</string>
+    <string name="forgot_password_send">Send reset link</string>
+    <string name="forgot_password_sent">If an account exists for %1$s, we sent it a link to reset the password.</string>
+
+    <string name="check_email_title">Check your email</string>
+    <string name="check_email_hint">Open the link on this phone. It can take a minute to arrive; check your spam folder too.</string>
+    <string name="check_email_back_to_sign_in">Back to sign in</string>
+
+    <string name="set_password_title">Choose a new password</string>
+    <string name="set_password_subtitle">You opened a password reset link. Set a new password to continue.</string>
+    <string name="set_password_new">New password</string>
+    <string name="set_password_save">Save password</string>
+    <string name="set_password_sign_out">Sign out instead</string>
+</resources>

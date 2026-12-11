@@ -1,0 +1,11 @@
+<resources>
+    <string name="profile_organization">Organization</string>
+    <string name="profile_invite_people">Invite people</string>
+    <string name="profile_switch_organization">Your other organizations</string>
+    <string name="profile_switch_to">Switch to %1$s (%2$s)</string>
+    <string name="profile_join_organization">Join another organization</string>
+    <string name="profile_sign_out">Sign out</string>
+    <string name="profile_sign_out_title">Sign out?</string>
+    <string name="profile_sign_out_message">Data stored on this phone will be removed. Your records stay safe on the server.</string>
+    <string name="profile_cancel">Cancel</string>
+</resources>

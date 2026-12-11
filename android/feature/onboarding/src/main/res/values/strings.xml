@@ -1,0 +1,14 @@
+<resources>
+    <string name="onboarding_skip">Skip</string>
+    <string name="onboarding_next">Next</string>
+    <string name="onboarding_get_started">Get started</string>
+
+    <string name="onboarding_record_title">Every handover, on record</string>
+    <string name="onboarding_record_body">Record who gave what to whom, when, and in what condition. Nothing changes hands without a record.</string>
+    <string name="onboarding_scan_title">Scan to start</string>
+    <string name="onboarding_scan_body">Scan an asset’s QR code to see its history and hand it over in seconds.</string>
+    <string name="onboarding_confirm_title">Both sides confirm</string>
+    <string name="onboarding_confirm_body">The receiver confirms what they got, and both of you get a receipt that can’t be changed.</string>
+
+    <string name="onboarding_page_indicator">Page %1$d of %2$d</string>
+</resources>
