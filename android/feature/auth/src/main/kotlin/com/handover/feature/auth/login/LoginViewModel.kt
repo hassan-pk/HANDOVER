@@ -6,6 +6,7 @@ import androidx.lifecycle.viewModelScope
 import com.handover.core.common.result.AppError
 import com.handover.core.common.result.Outcome
 import com.handover.core.data.auth.AuthRepository
+import com.handover.feature.auth.common.FieldEdits
 import com.handover.feature.auth.common.FieldError
 import com.handover.feature.auth.common.validateEmail
 import com.handover.feature.auth.google.GoogleSignInError
@@ -45,12 +46,18 @@ class LoginViewModel @Inject constructor(
     private val _uiState = MutableStateFlow(LoginUiState(googleServerClientId = authRepository.googleServerClientId))
     val uiState: StateFlow<LoginUiState> = _uiState.asStateFlow()
 
+    private val edits = FieldEdits(viewModelScope).apply {
+        watch(email) { _uiState.update { it.copy(emailError = null) } }
+        watch(password) { _uiState.update { it.copy(passwordError = null) } }
+    }
+
     fun signIn() {
         if (_uiState.value.isBusy) return
         val email = email.text.toString().trim()
         val password = password.text.toString()
         val emailError = validateEmail(email)
         val passwordError = if (password.isEmpty()) FieldError.Required else null
+        edits.validated(this.email, this.password)
         _uiState.update { it.copy(emailError = emailError, passwordError = passwordError, error = null, googleError = null) }
         if (emailError != null || passwordError != null) return
 

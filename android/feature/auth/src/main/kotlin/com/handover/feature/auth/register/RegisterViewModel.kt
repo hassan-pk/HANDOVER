@@ -8,6 +8,7 @@ import com.handover.core.common.result.Outcome
 import com.handover.core.common.validation.Validation
 import com.handover.core.data.auth.AuthRepository
 import com.handover.core.data.auth.SignUpResult
+import com.handover.feature.auth.common.FieldEdits
 import com.handover.feature.auth.common.FieldError
 import com.handover.feature.auth.common.validateConfirmation
 import com.handover.feature.auth.common.validateEmail
@@ -44,6 +45,13 @@ class RegisterViewModel @Inject constructor(
     private val _uiState = MutableStateFlow(RegisterUiState())
     val uiState: StateFlow<RegisterUiState> = _uiState.asStateFlow()
 
+    private val edits = FieldEdits(viewModelScope).apply {
+        watch(fullName) { _uiState.update { it.copy(fullNameError = null) } }
+        watch(email) { _uiState.update { it.copy(emailError = null) } }
+        watch(password) { _uiState.update { it.copy(passwordError = null) } }
+        watch(confirmPassword) { _uiState.update { it.copy(confirmPasswordError = null) } }
+    }
+
     fun register() {
         if (_uiState.value.isSubmitting) return
         val fullName = fullName.text.toString().trim()
@@ -59,6 +67,7 @@ class RegisterViewModel @Inject constructor(
             passwordError = validateNewPassword(password),
             confirmPasswordError = validateConfirmation(password, confirmPassword.text.toString()),
         )
+        edits.validated(this.fullName, this.email, this.password, confirmPassword)
         _uiState.value = errors
         if (listOfNotNull(errors.fullNameError, errors.emailError, errors.passwordError, errors.confirmPasswordError).isNotEmpty()) return
 
