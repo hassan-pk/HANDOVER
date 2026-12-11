@@ -98,13 +98,13 @@ set local request.jwt.claims = '{"role":"authenticated"}';
 select throws_ok($$select public.update_member('06000000-0000-0000-0000-000000000005', 'manager')$$,
   'P0001', 'NOT_AUTHORIZED', 'caller without a user id cannot edit members');
 
--- ══ Asset holdings before M3 ══
+-- ══ Asset holdings with no assignments ══
 reset role;
-select is(to_regclass('public.asset_assignments'), null, 'asset_assignments does not exist yet (arrives with M3)');
+select isnt(to_regclass('public.asset_assignments'), null, 'asset_assignments exists (M3)');
 select is(private.member_holds_assets('06000000-0000-0000-0000-000000000005'), false,
-  'without asset_assignments nobody holds assets');
+  'a member without open assignments holds no assets');
 select is(private.assets_held_by_members(array['06000000-0000-0000-0000-000000000005'::uuid]), '{}'::jsonb,
-  'without asset_assignments held counts are empty');
+  'held counts are empty without open assignments');
 
 -- ══ team_overview ══
 set local role authenticated;
@@ -312,21 +312,45 @@ select is(
    where action = 'rpc:set_member_status' and organization_id = '06a00000-0000-0000-0000-000000000000'),
   6, 'every status change (not no-ops) is recorded in the audit trail');
 
--- ══ Asset holdings once asset_assignments exists (minimal stand-in for the M3 table) ══
-create table public.asset_assignments (member_id uuid, ended_at timestamptz);
-insert into public.asset_assignments (member_id, ended_at) values
-  ('06000000-0000-0000-0000-000000000005', null),
-  ('06000000-0000-0000-0000-000000000005', null),
-  ('06000000-0000-0000-0000-000000000006', now());   -- returned: no longer held
+-- ══ Asset holdings with open assignments ══
+-- Two real handovers through the M3 RPCs: the owner issues two laptops to Max, Max accepts both.
+do $$
+declare
+  asset_id uuid;
+  ho jsonb;
+  i int;
+begin
+  for i in 1..2 loop
+    perform set_config('request.jwt.claims', '{"sub":"00000000-0000-0000-0000-000000000601","role":"authenticated"}', true);
+    set local role authenticated;
+    asset_id := (public.create_asset(jsonb_build_object(
+      'client_id', format('06c00000-0000-0000-0000-00000000000%s', i),
+      'organization_id', '06a00000-0000-0000-0000-000000000000',
+      'name', 'Laptop ' || i, 'category', 'Laptops')) ->> 'id')::uuid;
+    ho := public.submit_handover(jsonb_build_object(
+      'client_id', format('06c10000-0000-0000-0000-00000000000%s', i),
+      'organization_id', '06a00000-0000-0000-0000-000000000000',
+      'type', 'issue', 'asset_id', asset_id,
+      'sender_member_id', '06000000-0000-0000-0000-000000000001',
+      'receiver_member_id', '06000000-0000-0000-0000-000000000005',
+      'sender_ack', jsonb_build_object('client_id', format('06c20000-0000-0000-0000-00000000000%s', i), 'condition', 'good')));
+    perform set_config('request.jwt.claims', '{"sub":"00000000-0000-0000-0000-000000000605","role":"authenticated"}', true);
+    perform public.respond_to_handover(jsonb_build_object(
+      'handover_id', ho ->> 'id',
+      'client_id', format('06c30000-0000-0000-0000-00000000000%s', i),
+      'decision', 'confirmed', 'condition', 'good'));
+    reset role;
+  end loop;
+end $$;
 
 select is(private.member_holds_assets('06000000-0000-0000-0000-000000000005'), true,
   'a member with an open assignment holds assets');
 select is(private.member_holds_assets('06000000-0000-0000-0000-000000000006'), false,
-  'ended assignments do not count');
+  'a member without assignments holds no assets');
 select is(
   private.assets_held_by_members(array['06000000-0000-0000-0000-000000000005', '06000000-0000-0000-0000-000000000006']::uuid[]),
   '{"06000000-0000-0000-0000-000000000005": 2}'::jsonb,
-  'held counts include only open assignments');
+  'held counts include only members with open assignments');
 
 set local role authenticated;
 set local request.jwt.claims = '{"sub":"00000000-0000-0000-0000-000000000601","role":"authenticated"}';
@@ -343,7 +367,6 @@ select throws_ok($$select public.leave_organization('06a00000-0000-0000-0000-000
   'P0001', 'MEMBER_HOLDS_ASSETS', 'a member holding assets cannot leave');
 
 reset role;
-drop table public.asset_assignments;
 
 -- ══ transfer_ownership ══
 set local role authenticated;

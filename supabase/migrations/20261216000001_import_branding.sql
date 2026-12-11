@@ -85,9 +85,9 @@ declare
   v_client     uuid;
   existing_id  uuid;
   first_index  int;
-  seen_tags    jsonb := '{}';
+  seen_tags    jsonb := '{}'::jsonb;
   -- One entry per row: {index, status, errors, asset_id?} plus the resolved values for creation.
-  results      jsonb := '[]';
+  results      jsonb := '[]'::jsonb;
   n_valid      int := 0;
   n_invalid    int := 0;
   n_created    int := 0;
