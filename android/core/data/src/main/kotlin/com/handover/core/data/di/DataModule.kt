@@ -8,6 +8,16 @@ import androidx.datastore.preferences.preferencesDataStoreFile
 import com.handover.core.common.dispatchers.ApplicationScope
 import com.handover.core.common.dispatchers.IoDispatcher
 import com.handover.core.data.DefaultLocalSessionData
+import com.handover.core.data.account.AccountRepository
+import com.handover.core.data.account.DefaultAccountRepository
+import com.handover.core.data.asset.AppPhotoFileStore
+import com.handover.core.data.asset.AssetOutboxHandler
+import com.handover.core.data.asset.AssetRepository
+import com.handover.core.data.asset.DefaultAssetRepository
+import com.handover.core.data.asset.PhotoFileStore
+import com.handover.core.data.sync.OutboxHandler
+import com.handover.core.data.sync.SyncScheduler
+import com.handover.core.data.sync.WorkManagerSyncScheduler
 import com.handover.core.data.LocalSessionData
 import com.handover.core.data.auth.AuthRepository
 import com.handover.core.data.auth.DefaultAuthRepository
@@ -38,6 +48,22 @@ internal abstract class DataModule {
     @Binds
     @Singleton
     abstract fun bindOrganizationRepository(impl: DefaultOrganizationRepository): OrganizationRepository
+
+    @Binds
+    @Singleton
+    abstract fun bindAssetRepository(impl: DefaultAssetRepository): AssetRepository
+
+    @Binds
+    abstract fun bindAccountRepository(impl: DefaultAccountRepository): AccountRepository
+
+    @Binds
+    abstract fun bindPhotoFileStore(impl: AppPhotoFileStore): PhotoFileStore
+
+    @Binds
+    abstract fun bindSyncScheduler(impl: WorkManagerSyncScheduler): SyncScheduler
+
+    @Binds
+    abstract fun bindOutboxHandler(impl: AssetOutboxHandler): OutboxHandler
 
     @Binds
     abstract fun bindActiveOrganizationStore(impl: DataStorePreferences): ActiveOrganizationStore
