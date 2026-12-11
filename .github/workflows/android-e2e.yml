@@ -64,8 +64,11 @@ jobs:
         run: |
           git fetch -q --depth=1 origin claude/m4-android
           echo "E2E_APP_REF=claude/m4-android@$(git rev-parse --short FETCH_HEAD)" >> "$GITHUB_ENV"
-          # Only android/ changes; the harness (scripts, flows, debug network config) stays.
+          # Replace android/ entirely (files deleted on that branch must go too), then put back the
+          # harness's debug-only network config. Scripts, flows and supabase/ stay as in this commit.
+          git rm -rq android
           git checkout FETCH_HEAD -- android
+          git checkout HEAD -- android/app/src/debug
           git status --short | head -20
 
       - name: Free disk space (Docker images + emulator + Gradle)

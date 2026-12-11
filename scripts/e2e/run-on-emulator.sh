@@ -32,6 +32,15 @@ adb install -r -t "$APK" 2>&1 | tee "$OUT/install.log"
 echo "${PIPESTATUS[0]}" > "$OUT/install.rc"
 echo "::endgroup::"
 
+echo "::group::Quiet the emulator"
+# A freshly booted CI emulator is slow; system "isn't responding" dialogs (e.g. Pixel Launcher)
+# would cover the app. Hide them (they are still logged) and go to the home screen.
+adb shell settings put global hide_error_dialogs 1 || true
+adb shell settings put secure anr_show_background 0 || true
+adb shell am broadcast -a android.intent.action.CLOSE_SYSTEM_DIALOGS >/dev/null 2>&1 || true
+adb shell input keyevent KEYCODE_HOME || true
+echo "::endgroup::"
+
 echo "::group::Maestro flows"
 if [[ "$(cat "$OUT/install.rc")" == 0 ]]; then
   scripts/e2e/run-maestro.sh 2>&1 | tee "$OUT/maestro.log"
