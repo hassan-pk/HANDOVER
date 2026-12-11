@@ -77,6 +77,14 @@
 
     <string name="error_network">You appear to be offline. Check your connection and try again.</string>
     <string name="error_unauthenticated">Your session has ended. Please sign in again.</string>
+    <string name="error_rule_asset_not_found">This asset isn’t in your organization, or it no longer exists.</string>
+    <string name="error_rule_asset_tag_taken">Another asset in your organization already uses this tag.</string>
+    <string name="error_rule_asset_status_managed">An asset’s “assigned” status changes only through a handover.</string>
+    <string name="error_rule_asset_assigned">This asset is assigned to someone. It must be returned before it can be archived.</string>
+    <string name="error_rule_member_holds_assets">You still have items assigned to you. Return them first.</string>
+    <string name="error_rule_owner_must_transfer">You own an organization with other members. Make someone else the owner first.</string>
+    <string name="error_rule_account_deleted">This account has been deleted.</string>
+    <string name="error_sync_unexpected">The change couldn’t be saved on the server.</string>
     <string name="error_unexpected">Something went wrong. Please try again.</string>
 
     <string name="error_auth_invalid_credentials">The email or password is incorrect.</string>
@@ -93,7 +101,7 @@
     <string name="error_rule_not_authorized">You don’t have permission to do this.</string>
     <string name="error_rule_validation_failed">Some details aren’t valid. Check them and try again.</string>
     <string name="error_rule_already_member">This person is already a member of the organization.</string>
-    <string name="error_rule_plan_limit_reached">Your plan’s member limit has been reached.</string>
+    <string name="error_rule_plan_limit_reached">Your plan’s limit has been reached (members or active assets). Upgrade the plan, or remove or archive something first.</string>
     <string name="error_rule_invitation_invalid">This invitation is not valid. It may have been revoked or already used.</string>
     <string name="error_rule_invitation_expired">This invitation has expired. Ask for a new one.</string>
     <string name="error_rule_invitation_email_mismatch">This invitation was sent to a different email address. Sign in with that address to accept it.</string>

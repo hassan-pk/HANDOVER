@@ -40,7 +40,24 @@ private fun RuleCode.messageRes(): Int = when (this) {
     RuleCode.InvitationInvalid -> R.string.error_rule_invitation_invalid
     RuleCode.InvitationExpired -> R.string.error_rule_invitation_expired
     RuleCode.InvitationEmailMismatch -> R.string.error_rule_invitation_email_mismatch
+    RuleCode.AssetNotFound -> R.string.error_rule_asset_not_found
+    RuleCode.AssetTagTaken -> R.string.error_rule_asset_tag_taken
+    RuleCode.AssetStatusManaged -> R.string.error_rule_asset_status_managed
+    RuleCode.AssetAssigned -> R.string.error_rule_asset_assigned
+    RuleCode.MemberHoldsAssets -> R.string.error_rule_member_holds_assets
+    RuleCode.OwnerMustTransfer -> R.string.error_rule_owner_must_transfer
+    RuleCode.AccountDeleted -> R.string.error_rule_account_deleted
     else -> R.string.error_unexpected
+}
+
+/**
+ * A user-facing explanation of an error code stored with a failed sync (a server rule code such
+ * as `ASSET_TAG_TAKEN`, or a client code such as `UNEXPECTED`).
+ */
+@StringRes
+fun syncErrorMessageRes(code: String?): Int {
+    val rule = RuleCode.fromWire(code)
+    return if (rule == RuleCode.Unknown) R.string.error_sync_unexpected else rule.messageRes()
 }
 
 @Composable
