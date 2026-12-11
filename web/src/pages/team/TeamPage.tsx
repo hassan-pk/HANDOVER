@@ -1,36 +1,50 @@
 import { useState } from 'react';
 import { useOrg } from '../../org/OrgContext';
-import {
-  useDepartments,
-  useInvitations,
-  useMembers,
-  useRevokeInvitation,
-} from '../../data/organization';
+import { useDepartments, useInvitations, useRevokeInvitation } from '../../data/organization';
+import { useTeamOverview } from '../../data/team';
 import { can, ROLE_LABEL } from '../../lib/roles';
 import { formatDate, formatDateTime } from '../../lib/format';
 import { Card, EmptyState, PageHeader } from '../../components/Card';
 import { Badge, RoleBadge } from '../../components/Badge';
-import { ErrorAlert } from '../../components/Alert';
+import { Alert, ErrorAlert } from '../../components/Alert';
+import { CheckboxField } from '../../components/Field';
+import { Table, TD, TH } from '../../components/Table';
+import { MemberDialog } from './MemberDialog';
 import { Button } from '../../components/Button';
 import { ConfirmDialog } from '../../components/ConfirmDialog';
 import { Spinner } from '../../components/Spinner';
 import { InviteForm } from './InviteForm';
-import type { OrganizationInvitationRow } from '../../lib/database.types';
+import type {
+  MemberStatus,
+  OrganizationInvitationRow,
+  TeamOverview,
+  TeamOverviewMember,
+} from '../../lib/database.types';
 
 export default function TeamPage() {
   const { current } = useOrg();
   const orgId = current.organization.id;
   const canManageTeam = can.manageTeam(current.role);
-  const members = useMembers(orgId);
+  const team = useTeamOverview(orgId);
   const departments = useDepartments(orgId);
   const invitations = useInvitations(orgId, canManageTeam);
   const [inviting, setInviting] = useState(false);
+  const [showRemoved, setShowRemoved] = useState(false);
+  const [selected, setSelected] = useState<TeamOverviewMember | null>(null);
+  const [notice, setNotice] = useState<string | null>(null);
+
+  const members = (team.data?.members ?? []).filter((m) => showRemoved || m.status !== 'removed');
+  const removedCount = (team.data?.members ?? []).filter((m) => m.status === 'removed').length;
 
   return (
     <>
       <PageHeader
         title="Team"
-        description="People in your organization and their roles. Change roles and departments in the Handover app."
+        description={
+          canManageTeam
+            ? 'People in your organization, their roles and what they hold.'
+            : 'People in your organization. Owners and admins manage roles and access.'
+        }
         actions={
           canManageTeam &&
           !inviting && <Button onClick={() => setInviting(true)}>Invite someone</Button>
@@ -38,104 +52,139 @@ export default function TeamPage() {
       />
 
       <div className="space-y-6">
+        {notice && (
+          <Alert
+            tone="success"
+            action={
+              <Button
+                size="sm"
+                variant="ghost"
+                onClick={() => setNotice(null)}
+                aria-label="Dismiss"
+              >
+                ✕
+              </Button>
+            }
+          >
+            {notice}
+          </Alert>
+        )}
         {inviting && (
           <InviteForm departments={departments.data ?? []} onClose={() => setInviting(false)} />
         )}
 
+        {team.data && <PlanUsage overview={team.data} />}
+
         <Card
           title="Members"
-          description={
-            members.data
-              ? `${members.data.filter((m) => m.status === 'active').length} active`
-              : undefined
+          description={team.data ? `${team.data.plan.members_active} active` : undefined}
+          actions={
+            removedCount > 0 && (
+              <CheckboxField
+                label={`Show removed (${removedCount})`}
+                checked={showRemoved}
+                onChange={(e) => setShowRemoved(e.target.checked)}
+              />
+            )
           }
           padded={false}
         >
-          {members.isPending ? (
+          {team.isPending ? (
             <div className="flex justify-center py-12 text-brand-600">
               <Spinner label="Loading members" />
             </div>
-          ) : members.isError ? (
+          ) : team.isError ? (
             <div className="p-5">
-              <ErrorAlert error={members.error} />
+              <ErrorAlert error={team.error} />
             </div>
-          ) : members.data.length === 0 ? (
+          ) : members.length === 0 ? (
             <EmptyState title="No members" />
           ) : (
-            <div className="overflow-x-auto">
-              <table className="w-full min-w-[40rem] text-left text-sm">
-                <caption className="sr-only">Members</caption>
-                <thead className="border-b border-outline-variant bg-surface-variant/60 text-xs font-semibold tracking-wide text-ink-muted uppercase">
-                  <tr>
-                    <th scope="col" className="px-5 py-2.5">
-                      Name
+            <Table
+              caption="Members"
+              minWidth="48rem"
+              head={
+                <>
+                  <th scope="col" className={TH}>
+                    Name
+                  </th>
+                  <th scope="col" className={TH}>
+                    Role
+                  </th>
+                  <th scope="col" className={TH}>
+                    Department
+                  </th>
+                  <th scope="col" className={`${TH} text-right`}>
+                    Holds
+                  </th>
+                  <th scope="col" className={TH}>
+                    Status
+                  </th>
+                  <th scope="col" className={TH}>
+                    Joined
+                  </th>
+                  {canManageTeam && (
+                    <th scope="col" className={TH}>
+                      <span className="sr-only">Actions</span>
                     </th>
-                    <th scope="col" className="px-5 py-2.5">
-                      Role
-                    </th>
-                    <th scope="col" className="px-5 py-2.5">
-                      Department
-                    </th>
-                    <th scope="col" className="px-5 py-2.5">
-                      Status
-                    </th>
-                    <th scope="col" className="px-5 py-2.5">
-                      Joined
-                    </th>
-                  </tr>
-                </thead>
-                <tbody className="divide-y divide-outline-variant">
-                  {members.data.map((m) => (
-                    <tr key={m.id}>
-                      <td className="px-5 py-3">
-                        <div className="flex items-center gap-3">
-                          <span
-                            className="flex size-8 shrink-0 items-center justify-center rounded-full bg-navy-100 text-xs font-semibold text-navy-900"
-                            aria-hidden="true"
-                          >
-                            {initials(m.fullName)}
-                          </span>
-                          <div className="min-w-0">
-                            <p className="font-medium text-ink">
-                              {m.fullName}
-                              {m.id === current.memberId && (
-                                <span className="ml-1 text-xs font-normal text-ink-muted">
-                                  (you)
-                                </span>
-                              )}
-                            </p>
-                            <p className="truncate text-xs text-ink-muted">
-                              {m.email}
-                              {m.jobTitle && ` · ${m.jobTitle}`}
-                            </p>
-                          </div>
-                        </div>
-                      </td>
-                      <td className="px-5 py-3">
-                        <RoleBadge role={m.role} />
-                      </td>
-                      <td className="px-5 py-3 text-ink">
-                        {m.departmentName ?? <span className="text-ink-muted">—</span>}
-                      </td>
-                      <td className="px-5 py-3">
-                        {m.status === 'active' ? (
-                          <Badge tone="success" dot>
-                            Active
-                          </Badge>
-                        ) : (
-                          <Badge tone="warning" dot>
-                            Suspended
-                          </Badge>
-                        )}
-                      </td>
-                      <td className="px-5 py-3 whitespace-nowrap text-ink-muted">
-                        {formatDate(m.joinedAt)}
-                      </td>
-                    </tr>
-                  ))}
-                </tbody>
-              </table>
-            </div>
+                  )}
+                </>
+              }
+            >
+              {members.map((m) => (
+                <tr key={m.member_id} className={m.status === 'removed' ? 'text-ink-muted' : ''}>
+                  <td className={TD}>
+                    <div className="flex items-center gap-3">
+                      <span
+                        className="flex size-8 shrink-0 items-center justify-center rounded-full bg-navy-100 text-xs font-semibold text-navy-900"
+                        aria-hidden="true"
+                      >
+                        {initials(m.full_name)}
+                      </span>
+                      <div className="min-w-0">
+                        <p className="font-medium text-ink">
+                          {m.full_name}
+                          {m.member_id === current.memberId && (
+                            <span className="ml-1 text-xs font-normal text-ink-muted">(you)</span>
+                          )}
+                        </p>
+                        <p className="truncate text-xs text-ink-muted">
+                          {[m.email, m.job_title, m.employee_code].filter(Boolean).join(' · ')}
+                        </p>
+                      </div>
+                    </div>
+                  </td>
+                  <td className={TD}>
+                    <RoleBadge role={m.role} />
+                  </td>
+                  <td className={`${TD} text-ink`}>
+                    {m.department_name ?? <span className="text-ink-muted">—</span>}
+                  </td>
+                  <td className={`${TD} text-right tabular-nums`}>{m.assets_held}</td>
+                  <td className={TD}>
+                    <MemberStatusBadge status={m.status} />
+                  </td>
+                  <td className={`${TD} whitespace-nowrap text-ink-muted`}>
+                    {formatDate(m.joined_at)}
+                  </td>
+                  {canManageTeam && (
+                    <td className={`${TD} text-right`}>
+                      <Button
+                        size="sm"
+                        variant="ghost"
+                        onClick={() => {
+                          setNotice(null);
+                          setSelected(m);
+                        }}
+                        aria-label={`Manage ${m.full_name}`}
+                      >
+                        Manage
+                      </Button>
+                    </td>
+                  )}
+                </tr>
+              ))}
+            </Table>
           )}
         </Card>
 
@@ -148,7 +197,90 @@ export default function TeamPage() {
           />
         )}
       </div>
+      <MemberDialog
+        member={selected}
+        departments={departments.data ?? []}
+        onClose={() => setSelected(null)}
+        onDone={(message) => {
+          setSelected(null);
+          setNotice(message);
+        }}
+      />
     </>
+  );
+}
+
+function MemberStatusBadge({ status }: { status: MemberStatus }) {
+  if (status === 'active')
+    return (
+      <Badge tone="success" dot>
+        Active
+      </Badge>
+    );
+  if (status === 'suspended')
+    return (
+      <Badge tone="warning" dot>
+        Suspended
+      </Badge>
+    );
+  return (
+    <Badge tone="neutral" dot>
+      Removed
+    </Badge>
+  );
+}
+
+function PlanUsage({ overview }: { overview: TeamOverview }) {
+  const { plan, counts_by_role: roles } = overview;
+  const limit = plan.members_limit;
+  const used = plan.members_active + plan.invitations_pending;
+  const share = limit ? Math.min(100, Math.round((plan.members_active / limit) * 100)) : 0;
+  return (
+    <Card title="Seats">
+      <div className="grid gap-6 md:grid-cols-[minmax(0,1fr)_auto]">
+        <div>
+          <p className="text-sm text-ink">
+            <span className="text-2xl font-semibold tabular-nums">{plan.members_active}</span>{' '}
+            {limit === null ? 'active members (unlimited plan)' : `of ${limit} active members`}
+            {plan.invitations_pending > 0 && (
+              <span className="text-ink-muted">
+                {' '}
+                · {plan.invitations_pending} invitation{plan.invitations_pending === 1 ? '' : 's'}{' '}
+                pending
+              </span>
+            )}
+          </p>
+          {limit !== null && (
+            <div
+              className="mt-3 h-2 overflow-hidden rounded-full bg-surface-variant"
+              role="meter"
+              aria-label="Members used"
+              aria-valuemin={0}
+              aria-valuemax={limit}
+              aria-valuenow={plan.members_active}
+            >
+              <div
+                className={`h-full rounded-full ${used >= limit ? 'bg-warning-700' : 'bg-brand-700'}`}
+                style={{ width: `${share}%` }}
+              />
+            </div>
+          )}
+          {limit !== null && used >= limit && (
+            <p className="mt-2 text-xs text-warning-700">
+              Your plan is full. Upgrade in the Handover app to add more people.
+            </p>
+          )}
+        </div>
+        <dl className="flex flex-wrap gap-4 text-sm">
+          {(['owner', 'admin', 'manager', 'member'] as const).map((r) => (
+            <div key={r}>
+              <dt className="text-xs text-ink-muted">{ROLE_LABEL[r]}s</dt>
+              <dd className="text-lg font-semibold text-ink tabular-nums">{roles[r] ?? 0}</dd>
+            </div>
+          ))}
+        </dl>
+      </div>
+    </Card>
   );
 }
 

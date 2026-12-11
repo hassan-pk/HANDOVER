@@ -140,7 +140,11 @@ export function useCreateInvitation(orgId: string) {
           p_department_id: input.departmentId,
         }),
       ),
-    onSuccess: () => void queryClient.invalidateQueries({ queryKey: orgKeys.invitations(orgId) }),
+    onSuccess: () => {
+      void queryClient.invalidateQueries({ queryKey: orgKeys.invitations(orgId) });
+      // Pending invitations count toward the seat usage shown by team_overview.
+      void queryClient.invalidateQueries({ queryKey: ['org', orgId, 'teamOverview'] });
+    },
   });
 }
 
@@ -153,7 +157,11 @@ export function useRevokeInvitation(orgId: string) {
       });
       if (error) throw new AppError(error);
     },
-    onSuccess: () => void queryClient.invalidateQueries({ queryKey: orgKeys.invitations(orgId) }),
+    onSuccess: () => {
+      void queryClient.invalidateQueries({ queryKey: orgKeys.invitations(orgId) });
+      // Pending invitations count toward the seat usage shown by team_overview.
+      void queryClient.invalidateQueries({ queryKey: ['org', orgId, 'teamOverview'] });
+    },
   });
 }
 

@@ -1,13 +1,18 @@
-import { useState, type ReactNode } from 'react';
+import { useRef, useState, type ReactNode } from 'react';
 import { Link, useParams } from 'react-router';
 import { useOrg } from '../../org/OrgContext';
 import {
   useAsset,
   useAssetHistory,
   useAssetPhotos,
+  useRemoveAssetPhoto,
   useRotateQrToken,
   useSetArchived,
+  useSetPrimaryPhoto,
+  useUploadAssetPhoto,
+  type PhotoWithUrl,
 } from '../../data/assets';
+import { ACCEPTED_IMAGE_TYPES, MAX_ASSET_PHOTOS, validatePhotoFile } from '../../lib/uploads';
 import { useDepartments, useLocations, useMembers } from '../../data/organization';
 import {
   CONDITION_LABEL,
@@ -124,20 +129,26 @@ function AssetDetail({ asset }: { asset: AssetRow }) {
           </>
         }
         actions={
-          canManage && (
-            <>
-              {!archived && (
-                <Link to={`/assets/${asset.id}/edit`} className={buttonClasses('secondary')}>
-                  <Icon name="edit" className="size-4" />
-                  Edit
-                </Link>
-              )}
-              <Button variant="secondary" onClick={() => setConfirm('archive')}>
-                <Icon name="archive" className="size-4" />
-                {archived ? 'Restore' : 'Archive'}
-              </Button>
-            </>
-          )
+          <>
+            <Link to={`/handovers?asset=${asset.id}`} className={buttonClasses('secondary')}>
+              <Icon name="handover" className="size-4" />
+              Handovers
+            </Link>
+            {canManage && (
+              <>
+                {!archived && (
+                  <Link to={`/assets/${asset.id}/edit`} className={buttonClasses('secondary')}>
+                    <Icon name="edit" className="size-4" />
+                    Edit
+                  </Link>
+                )}
+                <Button variant="secondary" onClick={() => setConfirm('archive')}>
+                  <Icon name="archive" className="size-4" />
+                  {archived ? 'Restore' : 'Archive'}
+                </Button>
+              </>
+            )}
+          </>
         }
       />
 
@@ -201,7 +212,7 @@ function AssetDetail({ asset }: { asset: AssetRow }) {
             </dl>
           </Card>
 
-          <Photos assetId={asset.id} />
+          <Photos assetId={asset.id} archived={archived} />
 
           <History assetId={asset.id} />
         </div>
@@ -335,11 +346,67 @@ function Detail({
   );
 }
 
-function Photos({ assetId }: { assetId: string }) {
+function Photos({ assetId, archived }: { assetId: string; archived: boolean }) {
   const { current } = useOrg();
-  const photos = useAssetPhotos(current.organization.id, assetId);
+  const orgId = current.organization.id;
+  const canManage = can.manageAssets(current.role) && !archived;
+  const photos = useAssetPhotos(orgId, assetId);
+  const upload = useUploadAssetPhoto(orgId);
+  const remove = useRemoveAssetPhoto(orgId);
+  const setPrimary = useSetPrimaryPhoto(orgId);
+  const fileRef = useRef<HTMLInputElement>(null);
+  const [fileError, setFileError] = useState<string | undefined>();
+  const [removeTarget, setRemoveTarget] = useState<PhotoWithUrl | null>(null);
+  const count = photos.data?.length ?? 0;
+  const error = upload.error ?? remove.error ?? setPrimary.error;
+
   return (
-    <Card title="Photos" description="Photos are added in the Handover app.">
+    <Card
+      title="Photos"
+      description={
+        canManage
+          ? `${count} of ${MAX_ASSET_PHOTOS}. Photos are resized and location data is removed before upload.`
+          : 'Managers add photos here or in the Handover app.'
+      }
+      actions={
+        canManage && (
+          <>
+            <input
+              ref={fileRef}
+              type="file"
+              accept={ACCEPTED_IMAGE_TYPES}
+              className="sr-only"
+              tabIndex={-1}
+              aria-hidden="true"
+              onChange={(e) => {
+                const file = e.target.files?.[0];
+                e.target.value = '';
+                if (!file) return;
+                const found = validatePhotoFile(file, count);
+                setFileError(found);
+                if (found) return;
+                upload.mutate({ assetId, file, makePrimary: count === 0 });
+              }}
+            />
+            <Button
+              size="sm"
+              variant="secondary"
+              loading={upload.isPending}
+              disabled={count >= MAX_ASSET_PHOTOS}
+              onClick={() => fileRef.current?.click()}
+            >
+              <Icon name="upload" className="size-4" />
+              Add photo
+            </Button>
+          </>
+        )
+      }
+    >
+      {(fileError || error) && (
+        <div className="mb-4">
+          {fileError ? <Alert tone="error">{fileError}</Alert> : <ErrorAlert error={error} />}
+        </div>
+      )}
       {photos.isPending ? (
         <div className="flex justify-center py-6 text-brand-600">
           <Spinner label="Loading photos" />
@@ -351,38 +418,84 @@ function Photos({ assetId }: { assetId: string }) {
       ) : (
         <ul className="grid grid-cols-2 gap-3 sm:grid-cols-3 xl:grid-cols-4">
           {photos.data.map((photo, index) => (
-            <li
-              key={photo.id}
-              className="relative aspect-square overflow-hidden rounded-lg border border-outline-variant bg-surface-variant"
-            >
-              {photo.url ? (
-                <a
-                  href={photo.url}
-                  target="_blank"
-                  rel="noreferrer noopener"
-                  className="block size-full"
-                >
-                  <img
-                    src={photo.url}
-                    alt={`Photo ${index + 1}${photo.isPrimary ? ' (main photo)' : ''}`}
-                    loading="lazy"
-                    className="size-full object-cover"
-                  />
-                </a>
-              ) : (
-                <div className="flex size-full items-center justify-center text-xs text-ink-muted">
-                  Unavailable
+            <li key={photo.id} className="space-y-1.5">
+              <div className="relative aspect-square overflow-hidden rounded-lg border border-outline-variant bg-surface-variant">
+                {photo.url ? (
+                  <a
+                    href={photo.url}
+                    target="_blank"
+                    rel="noreferrer noopener"
+                    className="block size-full"
+                  >
+                    <img
+                      src={photo.url}
+                      alt={`Photo ${index + 1}${photo.isPrimary ? ' (main photo)' : ''}`}
+                      loading="lazy"
+                      className="size-full object-cover"
+                    />
+                  </a>
+                ) : (
+                  <div className="flex size-full items-center justify-center text-xs text-ink-muted">
+                    Unavailable
+                  </div>
+                )}
+                {photo.isPrimary && (
+                  <span className="absolute top-2 left-2">
+                    <Badge tone="navy">Main</Badge>
+                  </span>
+                )}
+              </div>
+              {canManage && (
+                <div className="flex flex-wrap gap-1">
+                  {!photo.isPrimary && (
+                    <Button
+                      size="sm"
+                      variant="ghost"
+                      className="h-7 px-2 text-xs"
+                      loading={setPrimary.isPending && setPrimary.variables.photoId === photo.id}
+                      onClick={() => setPrimary.mutate({ assetId, photoId: photo.id })}
+                      aria-label={`Make photo ${index + 1} the main photo`}
+                    >
+                      <Icon name="star" className="size-3.5" />
+                      Make main
+                    </Button>
+                  )}
+                  <Button
+                    size="sm"
+                    variant="ghost"
+                    className="h-7 px-2 text-xs"
+                    onClick={() => setRemoveTarget(photo)}
+                    aria-label={`Remove photo ${index + 1}`}
+                  >
+                    <Icon name="trash" className="size-3.5" />
+                    Remove
+                  </Button>
                 </div>
-              )}
-              {photo.isPrimary && (
-                <span className="absolute top-2 left-2">
-                  <Badge tone="navy">Main</Badge>
-                </span>
               )}
             </li>
           ))}
         </ul>
       )}
+      <ConfirmDialog
+        open={removeTarget !== null}
+        title="Remove this photo?"
+        confirmLabel="Remove photo"
+        tone="danger"
+        busy={remove.isPending}
+        onClose={() => setRemoveTarget(null)}
+        onConfirm={() => {
+          if (removeTarget)
+            remove.mutate(
+              { assetId, photo: removeTarget },
+              { onSettled: () => setRemoveTarget(null) },
+            );
+        }}
+      >
+        <p>
+          The asset’s history records that a photo was removed. Photos taken during handovers are
+          not affected.
+        </p>
+      </ConfirmDialog>
     </Card>
   );
 }
@@ -434,6 +547,18 @@ function History({ assetId }: { assetId: string }) {
                 </time>
                 {row.actor_member_id && <> · {names.get(row.actor_member_id) ?? 'A team member'}</>}
                 {!row.actor_member_id && <> · System</>}
+                {row.handover_id &&
+                (row.event.startsWith('handover_') || row.event === 'returned') ? (
+                  <>
+                    {' · '}
+                    <Link
+                      to={`/handovers/${row.handover_id}`}
+                      className="font-medium text-brand-700 hover:underline"
+                    >
+                      View handover
+                    </Link>
+                  </>
+                ) : null}
               </p>
             </li>
           ))}

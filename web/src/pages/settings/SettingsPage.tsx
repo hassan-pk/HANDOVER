@@ -1,6 +1,6 @@
 import { useMemo, useState, type SubmitEvent } from 'react';
 import { useOrg } from '../../org/OrgContext';
-import { useSubscription, useUpdateOrganization } from '../../data/organization';
+import { useUpdateOrganization } from '../../data/organization';
 import { can } from '../../lib/roles';
 import {
   orgSettingsFrom,
@@ -14,8 +14,8 @@ import { Card, PageHeader } from '../../components/Card';
 import { CheckboxField, SelectField, TextField } from '../../components/Field';
 import { Alert, ErrorAlert } from '../../components/Alert';
 import { Button } from '../../components/Button';
-import { Badge } from '../../components/Badge';
 import { NamedList } from './NamedList';
+import { BrandingCard, PlanCard } from './BrandingCard';
 
 export default function SettingsPage() {
   const { current } = useOrg();
@@ -26,6 +26,7 @@ export default function SettingsPage() {
       <div className="space-y-6">
         <OrganizationSettings key={`${org.id}:${org.updated_at}`} />
         <PlanCard />
+        <BrandingCard />
         <div className="grid gap-6 xl:grid-cols-2">
           <NamedList
             kind="departments"
@@ -148,33 +149,6 @@ function OrganizationSettings() {
           </div>
         )}
       </form>
-    </Card>
-  );
-}
-
-const TIER_LABEL = {
-  free: 'Free',
-  pro: 'Pro',
-  business: 'Business',
-  enterprise: 'Enterprise',
-} as const;
-
-function PlanCard() {
-  const { current } = useOrg();
-  const subscription = useSubscription(current.organization.id);
-  if (!subscription.data) return null;
-  const s = subscription.data;
-  const active = s.status === 'active' || s.status === 'grace_period';
-  return (
-    <Card title="Plan" description="Plans are managed in the Handover Android app.">
-      <div className="flex flex-wrap items-center gap-3 text-sm text-ink">
-        <span className="text-lg font-semibold">{active ? TIER_LABEL[s.tier] : 'Free'}</span>
-        {active ? (
-          <Badge tone="success">Active</Badge>
-        ) : (
-          <Badge tone="warning">{s.status.replace('_', ' ')} — free limits apply</Badge>
-        )}
-      </div>
     </Card>
   );
 }

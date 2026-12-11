@@ -6,7 +6,11 @@ import {
   useLocations,
   useRenameNamed,
 } from '../../data/organization';
+import { useArchiveNamed, useNamedAll } from '../../data/team';
 import { Card } from '../../components/Card';
+import { Badge } from '../../components/Badge';
+import { CheckboxField } from '../../components/Field';
+import { ConfirmDialog } from '../../components/ConfirmDialog';
 import { TextField } from '../../components/Field';
 import { Button } from '../../components/Button';
 import { ErrorAlert } from '../../components/Alert';
@@ -14,7 +18,7 @@ import { Spinner } from '../../components/Spinner';
 import { ADDRESS_MAX, NAME_MAX, validateName } from '../../lib/validation';
 
 type Kind = 'departments' | 'locations';
-type Item = { id: string; name: string; address?: string | null };
+type Item = { id: string; name: string; address?: string | null; archived_at?: string | null };
 
 export function NamedList({
   kind,
@@ -31,8 +35,14 @@ export function NamedList({
   const orgId = current.organization.id;
   const departments = useDepartments(orgId);
   const locations = useLocations(orgId);
-  const query = kind === 'departments' ? departments : locations;
+  const [showArchived, setShowArchived] = useState(false);
+  const all = useNamedAll(orgId, kind, showArchived);
+  const active = kind === 'departments' ? departments : locations;
+  const query = showArchived ? all : active;
   const items: Item[] = query.data ?? [];
+  const activeItems: Item[] = active.data ?? [];
+  const archive = useArchiveNamed(orgId, kind);
+  const [archiveTarget, setArchiveTarget] = useState<Item | null>(null);
   const create = useCreateNamed(orgId, kind);
   const [name, setName] = useState('');
   const [address, setAddress] = useState('');
@@ -42,7 +52,7 @@ export function NamedList({
 
   function add(event: SubmitEvent) {
     event.preventDefault();
-    const found = validateName(name, items);
+    const found = validateName(name, activeItems);
     setError(found);
     if (found) return;
     create.mutate(
@@ -57,7 +67,23 @@ export function NamedList({
   }
 
   return (
-    <Card title={title} description={description} padded={false}>
+    <Card
+      title={title}
+      description={description}
+      padded={false}
+      actions={
+        <CheckboxField
+          label="Show archived"
+          checked={showArchived}
+          onChange={(e) => setShowArchived(e.target.checked)}
+        />
+      }
+    >
+      {archive.isError && (
+        <div className="p-5 pb-0">
+          <ErrorAlert error={archive.error} />
+        </div>
+      )}
       {query.isPending ? (
         <div className="flex justify-center py-10 text-brand-600">
           <Spinner label={`Loading ${kind}`} />
@@ -76,26 +102,54 @@ export function NamedList({
                 <RenameRow
                   kind={kind}
                   item={item}
-                  items={items}
+                  items={activeItems}
                   onDone={() => setEditingId(null)}
                 />
               </li>
             ) : (
               <li key={item.id} className="flex items-center gap-3 px-5 py-3">
                 <div className="min-w-0 flex-1">
-                  <p className="truncate text-sm font-medium text-ink">{item.name}</p>
+                  <p className="truncate text-sm font-medium text-ink">
+                    {item.name}
+                    {item.archived_at && (
+                      <span className="ml-2">
+                        <Badge>Archived</Badge>
+                      </span>
+                    )}
+                  </p>
                   {item.address && (
                     <p className="truncate text-xs text-ink-muted">{item.address}</p>
                   )}
                 </div>
-                {canEdit && (
+                {canEdit && !item.archived_at && (
+                  <>
+                    <Button
+                      size="sm"
+                      variant="ghost"
+                      onClick={() => setEditingId(item.id)}
+                      aria-label={`Rename ${item.name}`}
+                    >
+                      Rename
+                    </Button>
+                    <Button
+                      size="sm"
+                      variant="ghost"
+                      onClick={() => setArchiveTarget(item)}
+                      aria-label={`Archive ${item.name}`}
+                    >
+                      Archive
+                    </Button>
+                  </>
+                )}
+                {canEdit && item.archived_at && (
                   <Button
                     size="sm"
                     variant="ghost"
-                    onClick={() => setEditingId(item.id)}
-                    aria-label={`Rename ${item.name}`}
+                    loading={archive.isPending && archive.variables.id === item.id}
+                    onClick={() => archive.mutate({ id: item.id, archived: false })}
+                    aria-label={`Restore ${item.name}`}
                   >
-                    Rename
+                    Restore
                   </Button>
                 )}
               </li>
@@ -133,6 +187,33 @@ export function NamedList({
           </div>
         </form>
       )}
+      <ConfirmDialog
+        open={archiveTarget !== null}
+        title={`Archive ${archiveTarget?.name ?? ''}?`}
+        confirmLabel="Archive"
+        tone="danger"
+        busy={archive.isPending}
+        onClose={() => setArchiveTarget(null)}
+        onConfirm={() => {
+          if (archiveTarget)
+            archive.mutate(
+              { id: archiveTarget.id, archived: true },
+              { onSettled: () => setArchiveTarget(null) },
+            );
+        }}
+      >
+        {kind === 'departments' ? (
+          <p>
+            Members and pending invitations in this department will have no department. Reports keep
+            its history. You can restore it later.
+          </p>
+        ) : (
+          <p>
+            It can’t be chosen for new assets or handovers. Assets already there keep it. You can
+            restore it later.
+          </p>
+        )}
+      </ConfirmDialog>
     </Card>
   );
 }
