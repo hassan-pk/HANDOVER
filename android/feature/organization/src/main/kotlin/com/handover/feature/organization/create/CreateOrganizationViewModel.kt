@@ -45,7 +45,7 @@ class CreateOrganizationViewModel @Inject constructor(
 ) : ViewModel() {
 
     val name = TextFieldState()
-    val timezone = TextFieldState(ZoneId.systemDefault().id)
+    val timezone = TextFieldState(TimeZones.defaultFor(ZoneId.systemDefault()))
     val departmentInput = TextFieldState()
 
     private val _uiState = MutableStateFlow(CreateOrganizationUiState())
@@ -118,6 +118,12 @@ internal object TimeZones {
             .filter { it == "UTC" || (it.contains('/') && !it.startsWith("Etc/") && !it.startsWith("SystemV/")) }
             .toSortedSet()
     }
+
+    /**
+     * The pre-filled zone: the device zone when it is in [all], otherwise "UTC". Devices set to
+     * `Etc/UTC`, `GMT` or a fixed offset would otherwise pre-fill a value the form then rejects.
+     */
+    fun defaultFor(zone: ZoneId): String = zone.id.takeIf { it in all } ?: "UTC"
 
     /** Zones whose ID contains [query] (case- and separator-insensitive), best matches first. */
     fun search(query: String, limit: Int = 8): List<String> {

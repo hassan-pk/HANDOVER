@@ -41,6 +41,9 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.semantics.clearAndSetSemantics
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.input.ImeAction
@@ -130,16 +133,22 @@ internal fun AssetsListScreen(uiState: AssetsListUiState, actions: AssetsListAct
                     SmallFloatingActionButton(onClick = actions.onScan) {
                         Icon(Icons.Outlined.QrCodeScanner, contentDescription = stringResource(R.string.assets_scan))
                     }
+                    val fabLabel = stringResource(R.string.assets_add)
                     ExtendedFloatingActionButton(
                         onClick = actions.onAddAsset,
+                        // The label is set on the button itself so TalkBack and UI tests see it.
+                        modifier = Modifier.semantics { contentDescription = fabLabel },
                         icon = { Icon(Icons.Filled.Add, contentDescription = null) },
-                        text = { Text(stringResource(R.string.assets_add)) },
+                        text = { Text(fabLabel, Modifier.clearAndSetSemantics {}) },
                     )
                 } else {
+                    val fabLabel = stringResource(R.string.assets_scan)
                     ExtendedFloatingActionButton(
                         onClick = actions.onScan,
+                        // The label is set on the button itself so TalkBack and UI tests see it.
+                        modifier = Modifier.semantics { contentDescription = fabLabel },
                         icon = { Icon(Icons.Outlined.QrCodeScanner, contentDescription = null) },
-                        text = { Text(stringResource(R.string.assets_scan)) },
+                        text = { Text(fabLabel, Modifier.clearAndSetSemantics {}) },
                     )
                 }
             }

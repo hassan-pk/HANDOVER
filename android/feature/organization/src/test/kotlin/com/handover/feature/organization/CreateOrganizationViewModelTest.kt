@@ -15,6 +15,7 @@ import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Rule
+import com.handover.feature.organization.create.TimeZones
 import org.junit.Test
 
 class CreateOrganizationViewModelTest {
@@ -31,8 +32,9 @@ class CreateOrganizationViewModelTest {
     }
 
     @Test
-    fun `time zone defaults to the device's`() {
-        assertEquals(ZoneId.systemDefault().id, vm.timezone.text.toString())
+    fun `time zone defaults to the device's, or UTC when the form would reject it`() {
+        assertEquals(TimeZones.defaultFor(ZoneId.systemDefault()), vm.timezone.text.toString())
+        assertTrue(vm.timezone.text.toString() in TimeZones.all)
     }
 
     @Test
