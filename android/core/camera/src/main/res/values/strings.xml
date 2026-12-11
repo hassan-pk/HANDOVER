@@ -1,0 +1,24 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- Camera permission -->
+    <string name="camera_permission_title">Camera access</string>
+    <string name="camera_permission_rationale">Handover uses the camera to scan asset QR codes and to photograph an item\'s condition. Photos stay in the app.</string>
+    <string name="camera_permission_denied_permanently">Camera access is turned off for Handover. You can turn it on in the app settings.</string>
+    <string name="camera_permission_allow">Allow camera</string>
+    <string name="camera_permission_open_settings">Open settings</string>
+
+    <!-- QR scanner -->
+    <string name="camera_scanner_hint">Point the camera at an asset\'s QR code</string>
+    <string name="camera_scanner_description">QR code scanner camera view</string>
+    <string name="camera_torch_on">Turn on flashlight</string>
+    <string name="camera_torch_off">Turn off flashlight</string>
+
+    <!-- Photo capture -->
+    <string name="camera_capture">Take photo</string>
+    <string name="camera_flash_auto">Flash: automatic</string>
+    <string name="camera_flash_on">Flash: on</string>
+    <string name="camera_flash_off">Flash: off</string>
+
+    <!-- QR label -->
+    <string name="camera_qr_label_description">QR label for %1$s, tag %2$s</string>
+</resources>

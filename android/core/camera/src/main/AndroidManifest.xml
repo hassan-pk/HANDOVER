@@ -1,0 +1,22 @@
+<?xml version="1.0" encoding="utf-8"?>
+<manifest xmlns:android="http://schemas.android.com/apk/res/android">
+
+    <uses-permission android:name="android.permission.CAMERA" />
+
+    <!-- The camera is optional: the app is fully usable without one (manual asset lookup, gallery
+         photos), so it must stay installable on devices such as Chromebooks without a back camera.
+         CAMERA implies camera + autofocus as required features, so both are declared optional too. -->
+    <uses-feature android:name="android.hardware.camera.any" android:required="false" />
+    <uses-feature android:name="android.hardware.camera" android:required="false" />
+    <uses-feature android:name="android.hardware.camera.autofocus" android:required="false" />
+
+    <application>
+        <!-- Shares exported QR labels (PNG/PDF). A dedicated subclass avoids clashing with other
+             FileProvider declarations; its paths are limited to cache/handover/shared/. -->
+        <provider
+            android:name="com.handover.core.camera.share.HandoverFileProvider"
+            android:authorities="${applicationId}.fileprovider"
+            android:exported="false"
+            android:grantUriPermissions="true" />
+    </application>
+</manifest>
