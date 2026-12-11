@@ -1299,7 +1299,7 @@ security definer
 set search_path = ''
 as $$
 declare
-  marked int;
+  marked bigint;
 begin
   if auth.uid() is null then
     raise exception 'NOT_AUTHORIZED' using errcode = 'P0001', detail = 'Sign in to manage notifications.';
@@ -1310,7 +1310,7 @@ begin
     and n.read_at is null
     and n.recipient_member_id in (select private.my_member_ids());
   get diagnostics marked = row_count;
-  return marked;
+  return marked::int;
 end;
 $$;
 
@@ -1392,14 +1392,19 @@ grant execute on function public.dashboard_summary(uuid) to authenticated;
 -- ── Expiry schedule ───────────────────────────────────────────────────────────
 -- Every 15 minutes where pg_cron is available (hosted Supabase). Local test databases have no
 -- pg_cron; there the function is called directly.
+-- If pg_cron cannot be set up, the migration still succeeds: schedule the job from the dashboard.
 do $$
 begin
   if exists (select 1 from pg_catalog.pg_available_extensions where name = 'pg_cron') then
-    if not exists (select 1 from pg_catalog.pg_extension where extname = 'pg_cron') then
-      create extension pg_cron with schema pg_catalog;
-    end if;
-    execute $cron$select cron.schedule('expire-pending-handovers', '*/15 * * * *',
-                                       'select private.expire_pending_handovers()')$cron$;
+    begin
+      if not exists (select 1 from pg_catalog.pg_extension where extname = 'pg_cron') then
+        create extension pg_cron with schema pg_catalog;
+      end if;
+      execute $cron$select cron.schedule('expire-pending-handovers', '*/15 * * * *',
+                                         'select private.expire_pending_handovers()')$cron$;
+    exception when others then
+      raise warning 'pg_cron job expire-pending-handovers was not scheduled: %', sqlerrm;
+    end;
   end if;
 end;
 $$;
