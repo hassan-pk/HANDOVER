@@ -561,7 +561,7 @@ alter table public.notifications             enable row level security;
 
 revoke all on public.handovers, public.handover_accessories, public.handover_acknowledgements,
   public.handover_photos, public.handover_discrepancies, public.asset_assignments, public.notifications
-  from anon, authenticated;
+  from anon, authenticated, service_role;
 
 grant select on public.handovers, public.handover_accessories, public.handover_acknowledgements,
   public.handover_photos, public.handover_discrepancies, public.asset_assignments, public.notifications
