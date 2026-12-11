@@ -7,5 +7,5 @@ appId: com.handover.app.debug
 - tapOn:
     point: "80%,84%"
 - extendedWaitUntil:
-    visible: "Save asset"
+    visible: "Asset tag.*"   # "Save asset" is below the fold
     timeout: 30000

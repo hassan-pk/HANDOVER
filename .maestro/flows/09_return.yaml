@@ -5,8 +5,10 @@
 # branch: android/feature/handover/src/main/res/values/strings.xml and feature/assets strings.
 # Remove the tag (and the excludeTags entry in .maestro/config.yaml) once M4 is on main.
 # ─────────────────────────────────────────────────────────────────────────────────────────────
-# The holder returns an asset to a manager (Asset details › Return), and the manager accepts the
-# return from the Handovers tab → completed; nobody holds the asset afterwards.
+# The holder returns an asset to a manager, and the manager accepts the return from the Handovers
+# tab → completed; nobody holds the asset afterwards. For a member holder (peer transfers off)
+# the only possible handover is a return, so M4 offers it as "Hand over" and the wizard records
+# it as a Return ("Return" appears as a separate button only when "Hand over" is not a return).
 appId: com.handover.app.debug
 tags: [requires-m4, handovers]
 ---
@@ -25,12 +27,13 @@ tags: [requires-m4, handovers]
     visible: "Return Me ${RUN_ID}"
     timeout: 60000
 - scrollUntilVisible:
-    element: "Return"
-    timeout: 30000
-- tapOn: "Return"
+    element: "Hand over"
+    timeout: 60000
+- tapOn: "Hand over"
 - extendedWaitUntil:
     visible: "Which manager checks it in?"
     timeout: 30000
+- assertVisible: "This will be recorded as: Return"
 - tapOn: "Olivia Owner"
 - tapOn: "Continue"
 - extendedWaitUntil:

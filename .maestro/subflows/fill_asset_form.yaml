@@ -3,7 +3,7 @@
 appId: com.handover.app.debug
 ---
 - extendedWaitUntil:
-    visible: "Save asset"
+    visible: "Asset tag.*"   # "Save asset" is below the fold
     timeout: 30000
 - tapOn: "Name"
 - inputText: ${NAME}

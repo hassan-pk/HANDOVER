@@ -12,8 +12,8 @@ tags: [accessibility]
 - tapOn:
     text: "Assets"
     rightOf: "Home"   # the bottom-navigation tab, not M4's "Assets" section on Home
-- extendedWaitUntil:
-    visible: ${QR_ASSET_NAME}
+- scrollUntilVisible:          # the list is long once other flows have added assets
+    element: ${QR_ASSET_NAME}
     timeout: 60000
 - takeScreenshot: 15_assets_tab
 - assertVisible: "Add asset"

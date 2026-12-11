@@ -14,8 +14,8 @@ onFlowComplete:
 - tapOn:
     text: "Assets"
     rightOf: "Home"   # the bottom-navigation tab, not M4's "Assets" section on Home
-- extendedWaitUntil:
-    visible: ${QR_ASSET_NAME}
+- scrollUntilVisible:          # the list is long once other flows have added assets
+    element: ${QR_ASSET_NAME}
     timeout: 60000
 - setAirplaneMode: enabled
 - runFlow: ../subflows/open_add_asset.yaml
@@ -31,8 +31,9 @@ onFlowComplete:
 - assertVisible: "Tag assigned when recorded"
 - takeScreenshot: 11_offline_saved_locally
 - back
-- extendedWaitUntil:
-    visible: "Offline Laptop ${RUN_ID}"
+- scrollUntilVisible:          # newest first: back at the top of the list
+    element: "Offline Laptop ${RUN_ID}"
+    direction: UP
     timeout: 15000
 - assertVisible: "Not yet recorded"
 - takeScreenshot: 11_offline_list_pending
