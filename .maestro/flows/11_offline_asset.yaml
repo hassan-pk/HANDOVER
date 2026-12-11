@@ -1,0 +1,52 @@
+# Offline-first: with the network off, a new asset is saved on the phone and shown honestly as
+# "Not yet recorded" (and is NOT on the server). When the network returns, the outbox sends it and
+# the app shows it recorded; the server then has exactly one copy.
+appId: com.handover.app.debug
+tags: [assets, offline, robustness]
+# Never leave the emulator offline for the next flow, even when this one fails.
+onFlowComplete:
+  - setAirplaneMode: disabled
+---
+- runFlow:
+    file: ../subflows/login.yaml
+    env:
+      EMAIL: ${OWNER_EMAIL}
+- tapOn: "Assets"
+- extendedWaitUntil:
+    visible: ${QR_ASSET_NAME}
+    timeout: 60000
+- setAirplaneMode: enabled
+- tapOn: "Add asset"
+- runFlow:
+    file: ../subflows/fill_asset_form.yaml
+    env:
+      NAME: "Offline Laptop ${RUN_ID}"
+      SERIAL: "OFF-${RUN_ID}"
+- tapOn: "Save asset"
+- extendedWaitUntil:
+    visible: "Saved on this device.*"
+    timeout: 30000
+- assertVisible: "Tag assigned when recorded"
+- takeScreenshot: 11_offline_saved_locally
+- back
+- extendedWaitUntil:
+    visible: "Offline Laptop ${RUN_ID}"
+    timeout: 15000
+- assertVisible: "Not yet recorded"
+- takeScreenshot: 11_offline_list_pending
+- runScript:
+    file: ../scripts/assert_asset.js
+    env:
+      NAME: "Offline Laptop ${RUN_ID}"
+      COUNT: "0"
+- setAirplaneMode: disabled
+- extendedWaitUntil:
+    notVisible: "Not yet recorded"
+    timeout: 180000
+- takeScreenshot: 11_offline_recorded_after_reconnect
+- runScript:
+    file: ../scripts/assert_asset.js
+    env:
+      NAME: "Offline Laptop ${RUN_ID}"
+      COUNT: "1"
+      SERIAL: "OFF-${RUN_ID}"

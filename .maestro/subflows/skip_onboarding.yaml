@@ -1,0 +1,10 @@
+# Fresh install: wait for the onboarding pager and skip it to reach "Welcome back".
+appId: com.handover.app.debug
+---
+- extendedWaitUntil:
+    visible: "Skip"
+    timeout: 60000
+- tapOn: "Skip"
+- extendedWaitUntil:
+    visible: "Welcome back"
+    timeout: 30000

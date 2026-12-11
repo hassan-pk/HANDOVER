@@ -1,0 +1,41 @@
+# The owner adds an asset with its details. The app shows it recorded (server tag and QR label),
+# it is in the list, and exactly one matching row exists on the server.
+appId: com.handover.app.debug
+tags: [assets]
+---
+- runFlow:
+    file: ../subflows/login.yaml
+    env:
+      EMAIL: ${OWNER_EMAIL}
+- tapOn: "Assets"
+- extendedWaitUntil:
+    visible: ${QR_ASSET_NAME}
+    timeout: 60000
+- tapOn: "Add asset"
+- runFlow:
+    file: ../subflows/fill_asset_form.yaml
+    env:
+      NAME: "E2E Laptop ${RUN_ID}"
+      SERIAL: "SN-${RUN_ID}"
+- takeScreenshot: 04_asset_form
+- tapOn: "Save asset"
+# Asset details: once the outbox has sent it, the server's tag and the QR label appear.
+- extendedWaitUntil:
+    visible: "AST-\\d+"
+    timeout: 90000
+- scrollUntilVisible:
+    element: "Share label"
+    timeout: 30000
+- takeScreenshot: 04_asset_recorded
+- runScript:
+    file: ../scripts/assert_asset.js
+    env:
+      NAME: "E2E Laptop ${RUN_ID}"
+      COUNT: "1"
+      SERIAL: "SN-${RUN_ID}"
+- back
+- extendedWaitUntil:
+    visible: "E2E Laptop ${RUN_ID}"
+    timeout: 30000
+- assertNotVisible: "Not yet recorded"
+- takeScreenshot: 04_asset_in_list

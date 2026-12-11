@@ -1,0 +1,39 @@
+# ─────────────────────────────────────────────────────────────────────────────────────────────
+# REQUIRES M4 (handover screens). Not merged to main: the CI run excludes the `requires-m4` tag
+# and the job summary reports this flow as NOT RUN ("feature not merged").
+# Written against the M4 contract (docs/api/handovers.md, docs/HANDOVER_PROPOSAL.md §5). Button and
+# screen texts below follow the proposal and are PROVISIONAL: when claude/m4-android lands, check
+# them against its strings.xml and remove the tag. The API helpers already work against M3.
+# ─────────────────────────────────────────────────────────────────────────────────────────────
+# After completion the server attaches the PDF receipt (generate-receipt via the pg_net trigger);
+# Handover details shows the receipt number and offers the receipt.
+appId: com.handover.app.debug
+tags: [requires-m4, handovers, receipts]
+---
+- runScript:
+    file: ../scripts/m4_handover_via_api.js
+    env:
+      ASSET_NAME: "Receipt Me ${RUN_ID}"
+      RECEIVER_EMAIL: ${MEMBER2_EMAIL}
+      RESPOND: confirmed
+- retry:
+    maxRetries: 3
+    commands:
+      - runScript:
+          file: ../scripts/m4_assert_handover.js
+          env:
+            ASSET_ID: ${output.assetId}
+            STATUS: completed
+            RECEIPT: "yes"
+- runFlow:
+    file: ../subflows/login.yaml
+    env:
+      EMAIL: ${MEMBER2_EMAIL}
+- tapOn: "Handovers"
+- tapOn: "Completed"
+- tapOn: "Receipt Me ${RUN_ID}"
+- extendedWaitUntil:
+    visible: ${output.receiptNumber}
+    timeout: 60000
+- assertVisible: "Receipt"
+- takeScreenshot: 10_receipt

@@ -1,0 +1,12 @@
+# On "Welcome back": sign in with EMAIL / PASSWORD. Does not wait for the next screen (the caller
+# knows whether the account has an organization).
+appId: com.handover.app.debug
+---
+- assertVisible: "Welcome back"
+- tapOn: "Email"
+- inputText: ${EMAIL}
+- hideKeyboard
+- tapOn: "Password"
+- inputText: ${PASSWORD}
+- hideKeyboard
+- tapOn: "Sign in"

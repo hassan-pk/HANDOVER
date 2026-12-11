@@ -1,0 +1,33 @@
+# ─────────────────────────────────────────────────────────────────────────────────────────────
+# REQUIRES M4 (handover screens). Not merged to main: the CI run excludes the `requires-m4` tag
+# and the job summary reports this flow as NOT RUN ("feature not merged").
+# Written against the M4 contract (docs/api/handovers.md, docs/HANDOVER_PROPOSAL.md §5). Button and
+# screen texts below follow the proposal and are PROVISIONAL: when claude/m4-android lands, check
+# them against its strings.xml and remove the tag. The API helpers already work against M3.
+# ─────────────────────────────────────────────────────────────────────────────────────────────
+# Conflict: an asset already has a pending handover (created through the API). Starting a second
+# one in the app must be refused with the "pending handover" rule, and only one stays pending.
+appId: com.handover.app.debug
+tags: [requires-m4, handovers, robustness]
+---
+- runScript:
+    file: ../scripts/m4_handover_via_api.js
+    env:
+      ASSET_NAME: "Conflict ${RUN_ID}"
+      RECEIVER_EMAIL: ${MEMBER2_EMAIL}
+      RESPOND: submit
+- runFlow:
+    file: ../subflows/login.yaml
+    env:
+      EMAIL: ${OWNER_EMAIL}
+- openLink: "handover://a/${output.assetQrToken}"
+- extendedWaitUntil:
+    visible: ".*waiting for a response.*"
+    timeout: 60000
+- assertNotVisible: "Hand over"
+- takeScreenshot: 14_conflict_blocked
+- runScript:
+    file: ../scripts/m4_assert_handover.js
+    env:
+      ASSET_ID: ${output.assetId}
+      STATUS: pending

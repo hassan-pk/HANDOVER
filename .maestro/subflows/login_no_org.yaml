@@ -1,0 +1,14 @@
+# Fresh app state, skip onboarding, sign in as EMAIL (an account without an organization) and wait
+# for "Set up your workspace".
+appId: com.handover.app.debug
+---
+- launchApp:
+    clearState: true
+- runFlow: skip_onboarding.yaml
+- runFlow:
+    file: sign_in.yaml
+    env:
+      EMAIL: ${EMAIL}
+- extendedWaitUntil:
+    visible: "Set up your workspace"
+    timeout: 60000

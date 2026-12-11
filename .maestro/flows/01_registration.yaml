@@ -1,0 +1,53 @@
+# Sign up through the app → "Check your email" → confirm the address (Auth admin API, the same
+# effect as opening the e-mailed link) → sign in → the new account lands on organization setup.
+appId: com.handover.app.debug
+tags: [auth]
+---
+- launchApp:
+    clearState: true
+- runFlow: ../subflows/skip_onboarding.yaml
+- tapOn: "Create an account"
+- extendedWaitUntil:
+    visible: "Create your account"
+    timeout: 15000
+- tapOn: "Full name"
+- inputText: "Nia Newcomer"
+- hideKeyboard
+- tapOn: "Email"
+- inputText: ${NEW_USER_EMAIL}
+- hideKeyboard
+- tapOn: "Password"
+- inputText: ${PASSWORD}
+- hideKeyboard
+- tapOn: "Confirm password"
+- inputText: ${PASSWORD}
+- hideKeyboard
+- takeScreenshot: 01_registration_form
+- scrollUntilVisible:
+    element: "Create account"
+    centerElement: true
+- tapOn: "Create account"
+- extendedWaitUntil:
+    visible: "Check your email"
+    timeout: 30000
+- assertVisible: "We sent a confirmation link to .*"
+- takeScreenshot: 01_registration_check_email
+# An unconfirmed account must not be able to sign in.
+- tapOn: "Back to sign in"
+- runFlow:
+    file: ../subflows/sign_in.yaml
+    env:
+      EMAIL: ${NEW_USER_EMAIL}
+- extendedWaitUntil:
+    visible: "Confirm your email address first.*"
+    timeout: 30000
+- takeScreenshot: 01_registration_unconfirmed_refused
+- runScript:
+    file: ../scripts/confirm_user.js
+    env:
+      EMAIL: ${NEW_USER_EMAIL}
+- tapOn: "Sign in"
+- extendedWaitUntil:
+    visible: "Set up your workspace"
+    timeout: 60000
+- takeScreenshot: 01_registration_signed_in
