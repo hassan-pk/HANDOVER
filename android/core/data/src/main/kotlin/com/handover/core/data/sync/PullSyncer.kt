@@ -5,13 +5,14 @@ import com.handover.core.common.result.Outcome
 import com.handover.core.common.time.Clock
 import com.handover.core.data.asset.PhotoFileStore
 import com.handover.core.data.asset.toEntity
+import com.handover.core.data.handover.HandoverPullSyncer
+import com.handover.core.data.handover.toEntity
 import com.handover.core.data.organization.parseTimestamp
 import com.handover.core.data.organization.toEntity
 import com.handover.core.database.asset.AssetDao
 import com.handover.core.database.asset.AssetEntity
 import com.handover.core.database.asset.AssetHolderEntity
 import com.handover.core.database.asset.LocationDao
-import com.handover.core.database.asset.OrgMemberEntity
 import com.handover.core.database.organization.OrganizationDao
 import com.handover.core.database.sync.SyncCursorDao
 import com.handover.core.database.sync.SyncCursorEntity
@@ -29,7 +30,8 @@ import kotlinx.coroutines.sync.withLock
  * Each cursored table is read in pages of [PAGE_SIZE] rows ordered by its timestamp and id, after
  * the stored cursor; after each page the cursor moves to the last row stored, so an interrupted
  * sync resumes where it stopped. Archived rows arrive like any change and stay in Room, flagged.
- * Small tables (departments, member names, current holders) are replaced whole.
+ * Small tables (departments, member names, current holders) are replaced whole. The handover
+ * tables follow ([HandoverPullSyncer]).
  *
  * Runs are serialized: a refresh requested while one is running waits for it and then runs.
  */
@@ -42,6 +44,7 @@ class PullSyncer @Inject internal constructor(
     private val organizationDao: OrganizationDao,
     private val cursorDao: SyncCursorDao,
     private val photoFiles: PhotoFileStore,
+    private val handoverSyncer: HandoverPullSyncer,
     private val clock: Clock,
 ) {
     private val mutex = Mutex()
@@ -53,14 +56,16 @@ class PullSyncer @Inject internal constructor(
         syncLocations(organizationId)?.let { return it }
         syncAssets(organizationId)?.let { return it }
         syncHistory(organizationId)?.let { return it }
-        syncHolders(organizationId) ?: Outcome.Success(Unit)
+        syncHolders(organizationId)?.let { return it }
+        // Handovers last: they refer to the assets and people stored above.
+        handoverSyncer.sync(organizationId) ?: Outcome.Success(Unit)
     }
 
     private suspend fun syncMembers(organizationId: String): Outcome.Failure? =
         when (val result = remote.fetchMembers(organizationId)) {
             is Outcome.Failure -> result
             is Outcome.Success -> {
-                assetDao.replaceMembers(organizationId, result.value.map { OrgMemberEntity(it.memberId, organizationId, it.fullName, it.status) })
+                assetDao.replaceMembers(organizationId, result.value.map { it.toEntity(organizationId) })
                 null
             }
         }

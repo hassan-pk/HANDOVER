@@ -11,11 +11,19 @@ import com.handover.core.data.DefaultLocalSessionData
 import com.handover.core.data.account.AccountRepository
 import com.handover.core.data.account.DefaultAccountRepository
 import com.handover.core.data.asset.AppPhotoFileStore
-import com.handover.core.data.asset.AssetOutboxHandler
 import com.handover.core.data.asset.AssetRepository
 import com.handover.core.data.asset.DefaultAssetRepository
 import com.handover.core.data.asset.PhotoFileStore
 import com.handover.core.data.sync.OutboxHandler
+import com.handover.core.data.sync.RoutingOutboxHandler
+import com.handover.core.data.handover.AppHandoverFileStore
+import com.handover.core.data.handover.DefaultHandoverRepository
+import com.handover.core.data.handover.HandoverFileStore
+import com.handover.core.data.handover.HandoverRepository
+import com.handover.core.data.handover.DeviceInfoProvider
+import com.handover.core.data.handover.AndroidDeviceInfoProvider
+import com.handover.core.data.activity.ActivityRepository
+import com.handover.core.data.activity.DefaultActivityRepository
 import com.handover.core.data.sync.SyncScheduler
 import com.handover.core.data.sync.WorkManagerSyncScheduler
 import com.handover.core.data.LocalSessionData
@@ -63,7 +71,21 @@ internal abstract class DataModule {
     abstract fun bindSyncScheduler(impl: WorkManagerSyncScheduler): SyncScheduler
 
     @Binds
-    abstract fun bindOutboxHandler(impl: AssetOutboxHandler): OutboxHandler
+    abstract fun bindOutboxHandler(impl: RoutingOutboxHandler): OutboxHandler
+
+    @Binds
+    @Singleton
+    abstract fun bindHandoverRepository(impl: DefaultHandoverRepository): HandoverRepository
+
+    @Binds
+    @Singleton
+    abstract fun bindActivityRepository(impl: DefaultActivityRepository): ActivityRepository
+
+    @Binds
+    abstract fun bindHandoverFileStore(impl: AppHandoverFileStore): HandoverFileStore
+
+    @Binds
+    abstract fun bindDeviceInfoProvider(impl: AndroidDeviceInfoProvider): DeviceInfoProvider
 
     @Binds
     abstract fun bindActiveOrganizationStore(impl: DataStorePreferences): ActiveOrganizationStore

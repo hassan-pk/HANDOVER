@@ -4,6 +4,7 @@ import com.handover.core.common.result.AppError
 import com.handover.core.common.result.Outcome
 import com.handover.core.common.result.RuleCode
 import com.handover.core.data.FakeAssetDao
+import com.handover.core.data.handoverPullSyncer
 import com.handover.core.data.FakeAssetRemote
 import com.handover.core.data.FakeLocationDao
 import com.handover.core.data.FakeOrganizationDao
@@ -55,7 +56,8 @@ class DefaultAssetRepositoryTest {
     private val scheduler = FakeSyncScheduler()
     private val clock = FakeClock(Instant.parse("2026-12-11T10:00:00Z"))
     private val pullSyncer = PullSyncer(
-        remote, FakeOrganizationRemote(), assetDao, FakeLocationDao(), FakeOrganizationDao(), FakeSyncCursorDao(), files, clock,
+        remote, FakeOrganizationRemote(), assetDao, FakeLocationDao(), FakeOrganizationDao(), FakeSyncCursorDao(), files,
+        handoverPullSyncer(clock = clock), clock,
     )
     private val repository = DefaultAssetRepository(
         organizations, assetDao, FakeLocationDao(), outbox, remote, pullSyncer, scheduler, files, clock, SequentialIdGenerator(), json,

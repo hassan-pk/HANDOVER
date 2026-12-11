@@ -3,6 +3,7 @@ package com.handover.core.data.sync
 import com.handover.core.common.result.AppError
 import com.handover.core.common.result.Outcome
 import com.handover.core.data.FakeAssetDao
+import com.handover.core.data.handoverPullSyncer
 import com.handover.core.data.FakeAssetRemote
 import com.handover.core.data.FakeLocationDao
 import com.handover.core.data.FakeOrganizationDao
@@ -31,7 +32,8 @@ class PullSyncerTest {
     private val cursors = FakeSyncCursorDao()
     private val files = FakePhotoFileStore()
     private val syncer = PullSyncer(
-        remote, FakeOrganizationRemote(), assetDao, FakeLocationDao(), FakeOrganizationDao(), cursors, files, FakeClock(),
+        remote, FakeOrganizationRemote(), assetDao, FakeLocationDao(), FakeOrganizationDao(), cursors, files,
+        handoverPullSyncer(cursors = cursors, clock = FakeClock()), FakeClock(),
     )
 
     private fun timestamp(i: Int) = "2026-12-11T10:%02d:%02d+00:00".format(i / 60, i % 60)
