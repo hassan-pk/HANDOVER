@@ -1,0 +1,75 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- Asset condition -->
+    <string name="ui_condition_new">New</string>
+    <string name="ui_condition_good">Good</string>
+    <string name="ui_condition_fair">Fair</string>
+    <string name="ui_condition_poor">Poor</string>
+    <string name="ui_condition_damaged">Damaged</string>
+    <string name="ui_condition_unusable">Unusable</string>
+    <string name="ui_condition_same_as_before">Same as before: %1$s</string>
+
+    <!-- Asset status -->
+    <string name="ui_asset_status_available">Available</string>
+    <string name="ui_asset_status_assigned">Assigned</string>
+    <string name="ui_asset_status_maintenance">Maintenance</string>
+    <string name="ui_asset_status_retired">Retired</string>
+    <string name="ui_asset_status_lost">Lost</string>
+
+    <!-- Asset summary -->
+    <string name="ui_asset_tag">Tag %1$s</string>
+    <string name="ui_asset_held_by">Held by %1$s</string>
+    <string name="ui_asset_not_assigned">Not assigned</string>
+
+    <!-- Discrepancy types and editor -->
+    <string name="ui_discrepancy_damage">Damage</string>
+    <string name="ui_discrepancy_missing_accessory">Missing accessory</string>
+    <string name="ui_discrepancy_wrong_item">Wrong item</string>
+    <string name="ui_discrepancy_serial_mismatch">Serial number mismatch</string>
+    <string name="ui_discrepancy_other">Other</string>
+    <string name="ui_discrepancy_type_header">What is wrong?</string>
+    <string name="ui_discrepancy_accessory_header">Which accessory? (optional)</string>
+    <string name="ui_discrepancy_description_label">Description</string>
+    <string name="ui_discrepancy_description_placeholder">Describe what you see</string>
+    <string name="ui_discrepancy_add">Add discrepancy</string>
+    <string name="ui_discrepancy_remove">Remove discrepancy: %1$s</string>
+    <string name="ui_discrepancy_title_with_accessory">%1$s · %2$s</string>
+
+    <!-- Accessories -->
+    <string name="ui_accessories_empty">No accessories listed.</string>
+    <string name="ui_accessories_none_sent">The sender listed no accessories.</string>
+    <string name="ui_accessory_add">Add accessory</string>
+    <string name="ui_accessory_add_label">Accessory</string>
+    <string name="ui_accessory_add_placeholder">e.g. Charger</string>
+    <string name="ui_accessory_remove">Remove %1$s</string>
+    <string name="ui_accessory_sent_quantity">Sent: %1$d</string>
+    <string name="ui_accessory_not_included">Not included by sender</string>
+    <string name="ui_accessory_missing">Missing</string>
+    <string name="ui_accessory_short_by">Short by %1$d</string>
+    <string name="ui_quantity_decrease">Decrease quantity of %1$s</string>
+    <string name="ui_quantity_increase">Increase quantity of %1$s</string>
+    <string name="ui_quantity_value">×%1$d</string>
+
+    <!-- Photos -->
+    <string name="ui_photo_add">Add photo</string>
+    <string name="ui_photo_description">Photo %1$d of %2$d</string>
+    <string name="ui_photo_open">View full screen</string>
+    <string name="ui_photo_remove">Remove %1$s</string>
+    <string name="ui_photo_close_viewer">Close photo viewer</string>
+    <string name="ui_photo_position">%1$d / %2$d</string>
+
+    <!-- Signature -->
+    <string name="ui_signature_pad_description">Signature pad. Draw your signature with your finger or a stylus.</string>
+    <string name="ui_signature_hint">Sign here</string>
+    <string name="ui_signature_clear">Clear</string>
+    <string name="ui_signature_state_empty">Not signed</string>
+    <string name="ui_signature_state_signed">Signed</string>
+
+    <!-- Wizard steps -->
+    <string name="ui_step_title">Step %1$d of %2$d · %3$s</string>
+
+    <!-- Receipt sync state (proposal §1.7: be honest about what the server has) -->
+    <string name="ui_receipt_saved_locally">Saved on this device — not yet recorded</string>
+    <string name="ui_receipt_recorded">Recorded</string>
+    <string name="ui_receipt_failed">Failed — needs attention</string>
+</resources>
