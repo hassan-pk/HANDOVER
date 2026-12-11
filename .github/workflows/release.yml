@@ -1,0 +1,151 @@
+name: Release
+
+# Builds the release AAB and APK. Runs on version tags (v1.2.3) and on demand.
+# Versioning: versionName = tag without the leading "v" (or the manual input),
+# versionCode = github.run_number + vars.VERSION_CODE_OFFSET (default 0).
+# Signing uses the HANDOVER_KEYSTORE_* secrets; without them the build is unsigned
+# and every artifact name ends in "-unsigned". See docs/release/RELEASING.md.
+
+on:
+  push:
+    tags: ["v*"]
+  workflow_dispatch:
+    inputs:
+      version_name:
+        description: "versionName override (leave empty to use the value in app/build.gradle.kts)"
+        required: false
+        default: ""
+
+concurrency:
+  group: release-${{ github.ref }}
+  cancel-in-progress: false
+
+permissions:
+  contents: write
+
+jobs:
+  release:
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    defaults:
+      run:
+        working-directory: android
+    env:
+      # Baked into BuildConfig by core:network; the anon key is public by design.
+      SUPABASE_URL: ${{ secrets.SUPABASE_URL }}
+      SUPABASE_ANON_KEY: ${{ secrets.SUPABASE_ANON_KEY }}
+      GOOGLE_WEB_CLIENT_ID: ${{ secrets.GOOGLE_WEB_CLIENT_ID }}
+    steps:
+      # actions/checkout cannot fetch from SHA-256 repositories, so check out with plain git.
+      - name: Check out repository (SHA-256)
+        working-directory: ${{ github.workspace }}
+        env:
+          TOKEN: ${{ github.token }}
+        run: |
+          git init -q --object-format=sha256 .
+          git remote add origin "https://x-access-token:${TOKEN}@github.com/${{ github.repository }}"
+          git fetch -q --depth=1 origin "${{ github.sha }}"
+          git checkout -q --detach FETCH_HEAD
+          git log -1 --oneline
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: 21
+      - uses: gradle/actions/setup-gradle@v4
+
+      - name: Compute version
+        env:
+          INPUT_VERSION_NAME: ${{ github.event.inputs.version_name }}
+          RUN_NUMBER: ${{ github.run_number }}
+          VERSION_CODE_OFFSET: ${{ vars.VERSION_CODE_OFFSET }}
+        run: |
+          if [[ "${GITHUB_REF_TYPE}" == "tag" ]]; then
+            version_name="${GITHUB_REF_NAME#v}"
+          else
+            version_name="${INPUT_VERSION_NAME}"
+          fi
+          version_code=$(( RUN_NUMBER + ${VERSION_CODE_OFFSET:-0} ))
+          echo "HANDOVER_VERSION_CODE=${version_code}" >> "$GITHUB_ENV"
+          if [[ -n "${version_name}" ]]; then
+            echo "HANDOVER_VERSION_NAME=${version_name}" >> "$GITHUB_ENV"
+          fi
+          echo "versionCode=${version_code} versionName=${version_name:-(from build.gradle.kts)}"
+          if [[ -z "${SUPABASE_URL}" || -z "${SUPABASE_ANON_KEY}" ]]; then
+            echo "::warning::SUPABASE_URL / SUPABASE_ANON_KEY secrets are not set; the app will not reach a backend."
+          fi
+
+      - name: Decode upload keystore
+        env:
+          KEYSTORE_BASE64: ${{ secrets.HANDOVER_KEYSTORE_BASE64 }}
+          KEYSTORE_PASSWORD: ${{ secrets.HANDOVER_KEYSTORE_PASSWORD }}
+          KEY_ALIAS: ${{ secrets.HANDOVER_KEY_ALIAS }}
+          KEY_PASSWORD: ${{ secrets.HANDOVER_KEY_PASSWORD }}
+        run: |
+          if [[ -z "${KEYSTORE_BASE64}" || -z "${KEYSTORE_PASSWORD}" || -z "${KEY_ALIAS}" || -z "${KEY_PASSWORD}" ]]; then
+            echo "::warning::Signing secrets are missing; building UNSIGNED artifacts."
+            echo "ARTIFACT_SUFFIX=-unsigned" >> "$GITHUB_ENV"
+            exit 0
+          fi
+          keystore="${RUNNER_TEMP}/upload.keystore"
+          echo "${KEYSTORE_BASE64}" | base64 --decode > "${keystore}"
+          {
+            echo "HANDOVER_KEYSTORE_FILE=${keystore}"
+            echo "HANDOVER_KEYSTORE_PASSWORD=${KEYSTORE_PASSWORD}"
+            echo "HANDOVER_KEY_ALIAS=${KEY_ALIAS}"
+            echo "HANDOVER_KEY_PASSWORD=${KEY_PASSWORD}"
+            echo "ARTIFACT_SUFFIX="
+          } >> "$GITHUB_ENV"
+
+      - name: Unit tests
+        run: ./gradlew testDebugUnitTest :core:model:test
+
+      - name: Build release bundle and APK
+        run: ./gradlew bundleRelease assembleRelease
+
+      - name: Collect outputs
+        id: collect
+        run: |
+          name="handover-${HANDOVER_VERSION_NAME:-dev}-${HANDOVER_VERSION_CODE}${ARTIFACT_SUFFIX}"
+          out="${RUNNER_TEMP}/dist"
+          mkdir -p "${out}"
+          cp app/build/outputs/bundle/release/*.aab "${out}/${name}.aab"
+          cp "$(ls app/build/outputs/apk/release/*.apk | head -n 1)" "${out}/${name}.apk"
+          cp app/build/outputs/mapping/release/mapping.txt "${out}/${name}-mapping.txt"
+          if [[ -z "${ARTIFACT_SUFFIX}" ]]; then
+            "${ANDROID_HOME}/build-tools/$(ls "${ANDROID_HOME}/build-tools" | sort -V | tail -n 1)/apksigner" verify --print-certs "${out}/${name}.apk" | grep -i "SHA-256 digest"
+          fi
+          ls -l "${out}"
+          echo "name=${name}" >> "$GITHUB_OUTPUT"
+          echo "dir=${out}" >> "$GITHUB_OUTPUT"
+
+      - name: Upload artifacts
+        uses: actions/upload-artifact@v4
+        with:
+          name: ${{ steps.collect.outputs.name }}
+          path: ${{ steps.collect.outputs.dir }}/
+          if-no-files-found: error
+
+      - name: Create GitHub release
+        if: github.ref_type == 'tag'
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+          DIST: ${{ steps.collect.outputs.dir }}
+          NAME: ${{ steps.collect.outputs.name }}
+        run: |
+          prerelease=""
+          if [[ "${GITHUB_REF_NAME}" == *-* ]]; then prerelease="--prerelease"; fi
+          gh release create "${GITHUB_REF_NAME}" "${DIST}/${NAME}.apk" \
+            --title "Handover ${GITHUB_REF_NAME}" \
+            --generate-notes ${prerelease}
+
+      - name: Remove keystore
+        if: always()
+        run: rm -f "${RUNNER_TEMP}/upload.keystore"
+
+      - name: Upload reports on failure
+        if: failure()
+        uses: actions/upload-artifact@v4
+        with:
+          name: release-reports
+          path: android/**/build/reports/
