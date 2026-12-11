@@ -1,0 +1,15 @@
+<resources>
+    <string name="scanner_title">Scan an asset</string>
+    <string name="scanner_close">Close scanner</string>
+    <string name="scanner_resolving">Looking up the asset…</string>
+    <string name="scanner_not_asset_title">Not a Handover code</string>
+    <string name="scanner_not_asset_message">This QR code doesn’t belong to a Handover asset. Scan the label on the item.</string>
+    <string name="scanner_not_found_title">Not in your organization</string>
+    <string name="scanner_not_found_message">This asset isn’t registered in any organization you belong to, or its label was replaced. Ask a manager for the current label.</string>
+    <string name="scanner_offline_title">You’re offline</string>
+    <string name="scanner_offline_message">This asset isn’t saved on this phone, so it can’t be checked without a connection. Try again when you’re online.</string>
+    <string name="scanner_failed_title">Couldn’t look up the code</string>
+    <string name="scanner_scan_again">Scan again</string>
+    <string name="scanner_try_again">Try again</string>
+    <string name="scanner_camera_failed">The camera couldn’t start. Close the scanner and try again.</string>
+</resources>

@@ -39,6 +39,7 @@ import java.util.UUID
 fun HandoverRoot(viewModel: AppViewModel) {
     val state by viewModel.uiState.collectAsStateWithLifecycle()
     val pendingInviteToken by viewModel.pendingInviteToken.collectAsStateWithLifecycle()
+    val pendingAssetToken by viewModel.pendingAssetToken.collectAsStateWithLifecycle()
     val authLinkError by viewModel.authLinkError.collectAsStateWithLifecycle()
 
     // Screens shown outside a NavHost get activity-scoped ViewModels; a key per visit gives each
@@ -68,6 +69,8 @@ fun HandoverRoot(viewModel: AppViewModel) {
             is RootState.Ready -> HandoverApp(
                 pendingInviteToken = pendingInviteToken,
                 onInviteTokenConsumed = viewModel::onInviteTokenConsumed,
+                pendingAssetToken = pendingAssetToken,
+                onAssetTokenConsumed = viewModel::onAssetTokenConsumed,
             )
         }
     }

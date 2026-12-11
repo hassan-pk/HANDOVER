@@ -40,10 +40,13 @@ dependencies {
     implementation(projects.core.network)
     implementation(projects.core.data)
     implementation(projects.core.ui)
+    implementation(projects.core.camera)
     implementation(projects.feature.onboarding)
     implementation(projects.feature.auth)
     implementation(projects.feature.organization)
     implementation(projects.feature.profile)
+    implementation(projects.feature.assets)
+    implementation(projects.feature.scanner)
 
     implementation(libs.androidx.core.ktx)
     implementation(libs.androidx.core.splashscreen)
@@ -53,6 +56,7 @@ dependencies {
     implementation(libs.androidx.hilt.navigation.compose)
     implementation(libs.androidx.navigation.compose)
     implementation(libs.kotlinx.serialization.json)
+    implementation(libs.androidx.work.runtime.ktx)
 
     testImplementation(projects.core.testing)
     androidTestImplementation(platform(libs.androidx.compose.bom))

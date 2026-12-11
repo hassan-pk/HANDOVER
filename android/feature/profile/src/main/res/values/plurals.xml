@@ -1,0 +1,10 @@
+<resources>
+    <plurals name="delete_effect_cancel">
+        <item quantity="one">%1$d handover you started and that is still pending will be cancelled.</item>
+        <item quantity="other">%1$d handovers you started and that are still pending will be cancelled.</item>
+    </plurals>
+    <plurals name="delete_effect_reject">
+        <item quantity="one">%1$d handover waiting for you will be rejected.</item>
+        <item quantity="other">%1$d handovers waiting for you will be rejected.</item>
+    </plurals>
+</resources>

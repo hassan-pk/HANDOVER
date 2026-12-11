@@ -14,6 +14,7 @@ import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.KeyboardArrowRight
 import androidx.compose.material.icons.automirrored.outlined.Logout
+import androidx.compose.material.icons.outlined.DeleteForever
 import androidx.compose.material.icons.outlined.GroupAdd
 import androidx.compose.material.icons.outlined.SwapHoriz
 import androidx.compose.material3.AlertDialog
@@ -54,6 +55,7 @@ import java.time.Instant
 fun ProfileTab(
     onInvitePeople: (organizationId: String, organizationName: String) -> Unit,
     onJoinOrganization: () -> Unit,
+    onDeleteAccount: () -> Unit,
     viewModel: ProfileViewModel = hiltViewModel(),
 ) {
     val uiState by viewModel.uiState.collectAsStateWithLifecycle()
@@ -63,6 +65,7 @@ fun ProfileTab(
         onJoinOrganization = onJoinOrganization,
         onSwitchOrganization = viewModel::switchOrganization,
         onSignOut = viewModel::signOut,
+        onDeleteAccount = onDeleteAccount,
     )
 }
 
@@ -73,6 +76,7 @@ internal fun ProfileScreen(
     onJoinOrganization: () -> Unit,
     onSwitchOrganization: (String) -> Unit,
     onSignOut: () -> Unit,
+    onDeleteAccount: () -> Unit,
 ) {
     if (uiState.isLoading) {
         LoadingState()
@@ -121,6 +125,12 @@ internal fun ProfileScreen(
             leadingIcon = Icons.AutoMirrored.Outlined.Logout,
             loading = uiState.isSigningOut,
             modifier = Modifier.padding(top = Spacing.xl),
+        )
+        HoButton(
+            text = stringResource(R.string.profile_delete_account),
+            onClick = onDeleteAccount,
+            style = HoButtonStyle.Text,
+            leadingIcon = Icons.Outlined.DeleteForever,
         )
     }
 
@@ -190,6 +200,6 @@ private fun ProfilePreview() = HandoverTheme {
             active = acme,
             otherOrganizations = listOf(acme.copy(organizationId = "o2", organizationName = "Beta Co", role = MemberRole.Member)),
         ),
-        onInvitePeople = { _, _ -> }, onJoinOrganization = {}, onSwitchOrganization = {}, onSignOut = {},
+        onInvitePeople = { _, _ -> }, onJoinOrganization = {}, onSwitchOrganization = {}, onSignOut = {}, onDeleteAccount = {},
     )
 }

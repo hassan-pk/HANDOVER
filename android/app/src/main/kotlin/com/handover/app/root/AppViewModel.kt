@@ -11,6 +11,7 @@ import com.handover.core.data.auth.AuthRepository
 import com.handover.core.data.auth.SessionState
 import com.handover.core.data.organization.OrganizationRepository
 import com.handover.core.data.preferences.OnboardingStore
+import com.handover.core.data.sync.SyncScheduler
 import com.handover.core.model.Membership
 import dagger.hilt.android.lifecycle.HiltViewModel
 import javax.inject.Inject
@@ -70,6 +71,7 @@ class AppViewModel @Inject constructor(
     private val authRepository: AuthRepository,
     private val organizationRepository: OrganizationRepository,
     onboardingStore: OnboardingStore,
+    private val syncScheduler: SyncScheduler,
 ) : ViewModel() {
 
     private val membershipSync = MutableStateFlow<MembershipSync>(MembershipSync.Idle)
@@ -77,6 +79,9 @@ class AppViewModel @Inject constructor(
 
     /** An invite token waiting for the user to be signed in (and onboarded). */
     val pendingInviteToken: StateFlow<String?> = savedStateHandle.getStateFlow(KEY_INVITE_TOKEN, null)
+
+    /** An asset QR token from an opened link, waiting for the main screen (after sign-in if needed). */
+    val pendingAssetToken: StateFlow<String?> = savedStateHandle.getStateFlow(KEY_ASSET_TOKEN, null)
 
     private val _authLinkError = MutableStateFlow<AppError?>(null)
 
@@ -100,7 +105,36 @@ class AppViewModel @Inject constructor(
     }
 
     init {
-        if (authRepository.isBackendConfigured) observeSignIns()
+        if (authRepository.isBackendConfigured) {
+            observeSignIns()
+            startSyncWhenReady()
+        }
+    }
+
+    /**
+     * Background sync runs while the user has an organization: on start, on every switch of the
+     * active organization, and every 15 minutes. Sign-out cancels it (LocalSessionData).
+     */
+    private fun startSyncWhenReady() {
+        viewModelScope.launch {
+            uiState
+                .map { (it as? RootState.Ready)?.membership?.organizationId }
+                .distinctUntilChanged()
+                .collect { organizationId ->
+                    if (organizationId != null) {
+                        syncScheduler.startPeriodicSync()
+                        syncScheduler.requestPush()
+                        syncScheduler.requestPull()
+                    }
+                }
+        }
+    }
+
+    /** The app came back to the foreground: pick up changes made elsewhere and send anything queued. */
+    fun onForeground() {
+        if (uiState.value !is RootState.Ready) return
+        syncScheduler.requestPush()
+        syncScheduler.requestPull()
     }
 
     private fun organizationState(): Flow<RootState> =
@@ -153,6 +187,7 @@ class AppViewModel @Inject constructor(
     fun onDeepLink(link: DeepLink) {
         when (link) {
             is DeepLink.Invite -> savedStateHandle[KEY_INVITE_TOKEN] = link.token
+            is DeepLink.Asset -> savedStateHandle[KEY_ASSET_TOKEN] = link.token
             is DeepLink.AuthCallback -> when {
                 link.errorCode != null -> _authLinkError.value = AppError.Auth(AuthFailure.LinkExpired)
                 link.isPasswordRecovery -> savedStateHandle[KEY_PASSWORD_RECOVERY] = true
@@ -162,6 +197,10 @@ class AppViewModel @Inject constructor(
 
     fun onInviteTokenConsumed() {
         savedStateHandle[KEY_INVITE_TOKEN] = null
+    }
+
+    fun onAssetTokenConsumed() {
+        savedStateHandle[KEY_ASSET_TOKEN] = null
     }
 
     fun onPasswordRecoveryFinished() {
@@ -174,6 +213,7 @@ class AppViewModel @Inject constructor(
 
     private companion object {
         const val KEY_INVITE_TOKEN = "pending_invite_token"
+        const val KEY_ASSET_TOKEN = "pending_asset_token"
         const val KEY_PASSWORD_RECOVERY = "password_recovery"
     }
 }

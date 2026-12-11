@@ -3,6 +3,14 @@ package com.handover.core.database
 import androidx.room.AutoMigration
 import androidx.room.Database
 import androidx.room.RoomDatabase
+import com.handover.core.database.asset.AssetDao
+import com.handover.core.database.asset.AssetEntity
+import com.handover.core.database.asset.AssetHistoryEntity
+import com.handover.core.database.asset.AssetHolderEntity
+import com.handover.core.database.asset.AssetPhotoEntity
+import com.handover.core.database.asset.LocationDao
+import com.handover.core.database.asset.LocationEntity
+import com.handover.core.database.asset.OrgMemberEntity
 import com.handover.core.database.organization.DepartmentEntity
 import com.handover.core.database.organization.InvitationEntity
 import com.handover.core.database.organization.MembershipEntity
@@ -27,18 +35,29 @@ import com.handover.core.database.sync.SyncCursorEntity
         ProfileEntity::class,
         DepartmentEntity::class,
         InvitationEntity::class,
+        AssetEntity::class,
+        AssetPhotoEntity::class,
+        AssetHistoryEntity::class,
+        LocationEntity::class,
+        OrgMemberEntity::class,
+        AssetHolderEntity::class,
     ],
-    version = 2,
+    version = 3,
     exportSchema = true,
     autoMigrations = [
         // v2: tenancy tables (organizations, memberships, profiles, departments, invitations).
         AutoMigration(from = 1, to = 2),
+        // v3: assets, asset photos, asset history, locations, member names and holders;
+        // outbox.entity_key; sync cursors keyed by table and organization.
+        AutoMigration(from = 2, to = 3),
     ],
 )
 abstract class HandoverDatabase : RoomDatabase() {
     abstract fun outboxDao(): OutboxDao
     abstract fun syncCursorDao(): SyncCursorDao
     abstract fun organizationDao(): OrganizationDao
+    abstract fun assetDao(): AssetDao
+    abstract fun locationDao(): LocationDao
 
     companion object {
         const val NAME = "handover.db"

@@ -9,8 +9,7 @@
 
     <string name="home_empty_title">Your dashboard</string>
     <string name="home_empty_message">Asset totals, pending handovers and recent activity will appear here.</string>
-    <string name="assets_empty_title">No assets yet</string>
-    <string name="assets_empty_message">Registered assets and their QR codes will appear here.</string>
+    <string name="home_scan">Scan QR code</string>
     <string name="handovers_empty_title">No handovers yet</string>
     <string name="handovers_empty_message">Handovers waiting for you, in progress and completed will appear here.</string>
     <string name="activity_empty_title">No activity yet</string>

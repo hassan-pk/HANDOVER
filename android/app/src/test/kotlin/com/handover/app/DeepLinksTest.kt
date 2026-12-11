@@ -39,6 +39,14 @@ class DeepLinksTest {
     }
 
     @Test
+    fun `asset QR links carry their token, in both accepted forms`() {
+        assertEquals(DeepLink.Asset("Xy7_k2Lm9QpR4tVw8zA1bC"), DeepLinks.parse("handover://a/Xy7_k2Lm9QpR4tVw8zA1bC"))
+        assertEquals(DeepLink.Asset("Xy7_k2Lm9QpR4tVw8zA1bC"), DeepLinks.parse("https://handover.app/a/Xy7_k2Lm9QpR4tVw8zA1bC"))
+        assertNull(DeepLinks.parse("handover://a/short"))
+        assertNull(DeepLinks.parse("handover://a/Xy7_k2Lm9QpR4tVw8zA1bC?x=1"))
+    }
+
+    @Test
     fun `other links are ignored`() {
         assertNull(DeepLinks.parse(null))
         assertNull(DeepLinks.parse("https://example.com/invite/abc"))

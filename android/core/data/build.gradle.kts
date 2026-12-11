@@ -1,6 +1,7 @@
 plugins {
     alias(libs.plugins.handover.android.library)
     alias(libs.plugins.handover.android.hilt)
+    alias(libs.plugins.kotlin.serialization)
 }
 
 dependencies {
@@ -10,6 +11,8 @@ dependencies {
     implementation(projects.core.network)
 
     implementation(libs.androidx.datastore.preferences)
+    implementation(libs.androidx.work.runtime.ktx)
+    implementation(libs.kotlinx.serialization.json)
 
     testImplementation(projects.core.testing)
 }
