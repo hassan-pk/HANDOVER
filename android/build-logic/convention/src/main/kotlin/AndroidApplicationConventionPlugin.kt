@@ -1,5 +1,6 @@
 import com.android.build.api.dsl.ApplicationExtension
 import com.handover.buildlogic.configureKotlinAndroid
+import com.handover.buildlogic.configureRelease
 import com.handover.buildlogic.libs
 import com.handover.buildlogic.version
 import org.gradle.api.Plugin
@@ -13,6 +14,7 @@ class AndroidApplicationConventionPlugin : Plugin<Project> {
             configureKotlinAndroid(this)
             defaultConfig.targetSdk = libs.version("targetSdk").toInt()
             buildFeatures.buildConfig = true
+            configureRelease(this)
         }
     }
 }

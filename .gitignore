@@ -26,3 +26,6 @@ supabase/.env
 
 # Local agent tooling (worktrees, settings)
 .claude/
+
+# Release signing (never commit keystores or their passwords)
+keystore.properties
