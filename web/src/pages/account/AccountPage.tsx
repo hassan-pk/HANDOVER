@@ -80,10 +80,9 @@ function BlockerList({ blockers }: { blockers: DeletionBlocker[] }) {
               ) : undefined
             }
           >
-            {b.detail}{' '}
+            {b.detail}
             {b.code === 'MEMBER_HOLDS_ASSETS' &&
-              'Return them in the Handover app (a return is recorded like any handover).'}
-            {b.code === 'OWNER_MUST_TRANSFER' && 'Make someone else the owner first.'}
+              ' Returns are recorded in the Handover app, like any handover.'}
           </Alert>
         </li>
       ))}
@@ -139,9 +138,7 @@ function DeleteAccount() {
 
           {(p.pending_handovers.to_cancel > 0 || p.pending_handovers.to_reject > 0) && (
             <Alert tone="warning" title="Pending handovers">
-              {p.pending_handovers.to_cancel} handover
-              {p.pending_handovers.to_cancel === 1 ? '' : 's'} you started will be cancelled and{' '}
-              {p.pending_handovers.to_reject} waiting for you will be rejected.
+              {pendingSentence(p.pending_handovers)}
             </Alert>
           )}
           {p.organizations_to_archive.map((o) => (
@@ -198,4 +195,13 @@ function DeleteAccount() {
       )}
     </Card>
   );
+}
+
+function pendingSentence({ to_cancel, to_reject }: { to_cancel: number; to_reject: number }) {
+  const parts: string[] = [];
+  if (to_cancel > 0)
+    parts.push(`${to_cancel} handover${to_cancel === 1 ? '' : 's'} you started will be cancelled`);
+  if (to_reject > 0) parts.push(`${to_reject} waiting for you will be rejected`);
+  const sentence = parts.join(' and ');
+  return `${sentence.charAt(0).toUpperCase()}${sentence.slice(1)}.`;
 }

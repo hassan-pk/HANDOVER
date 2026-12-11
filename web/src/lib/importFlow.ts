@@ -1,5 +1,5 @@
 import type { ImportReport } from './database.types';
-import type { ParsedImport } from './csv';
+import type { ParsedImport } from './csvImport';
 
 /**
  * States of the CSV import page (import-export.md §Flow):

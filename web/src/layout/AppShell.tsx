@@ -2,30 +2,19 @@ import { Suspense, useEffect, useRef, useState } from 'react';
 import { NavLink, Outlet, useLocation } from 'react-router';
 import { useAuth } from '../auth/AuthContext';
 import { useOrg } from '../org/OrgContext';
-import { can, hasRoleAtLeast } from '../lib/roles';
-import type { MemberRole } from '../lib/database.types';
-import { Icon, type IconName } from '../components/Icon';
+import { can } from '../lib/roles';
+import { navItemsFor } from './nav';
+import { Icon } from '../components/Icon';
 import { Logo } from '../components/Logo';
 import { RoleBadge } from '../components/Badge';
 import { Spinner } from '../components/Spinner';
 import { Alert } from '../components/Alert';
 import { UserMenu } from './UserMenu';
 
-const NAV: { to: string; label: string; icon: IconName; end?: boolean; min?: MemberRole }[] = [
-  { to: '/', label: 'Overview', icon: 'overview', end: true },
-  { to: '/assets', label: 'Assets', icon: 'assets' },
-  { to: '/handovers', label: 'Handovers', icon: 'handover' },
-  { to: '/discrepancies', label: 'Discrepancies', icon: 'alert', min: 'manager' },
-  { to: '/reports', label: 'Reports', icon: 'report', min: 'manager' },
-  { to: '/analytics', label: 'Analytics', icon: 'chart', min: 'manager' },
-  { to: '/team', label: 'Team', icon: 'team' },
-  { to: '/settings', label: 'Settings', icon: 'settings' },
-];
-
 function SidebarNav({ onNavigate }: { onNavigate?: () => void }) {
   const { current } = useOrg();
   // Manager-only pages are hidden from members; the routes are guarded as well.
-  const items = NAV.filter((item) => !item.min || hasRoleAtLeast(current.role, item.min));
+  const items = navItemsFor(current.role);
   return (
     <nav aria-label="Main" className="flex flex-col gap-1 px-3">
       {items.map((item) => (

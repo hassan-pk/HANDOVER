@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
-import { csvCell, decodeUtf8, normalizeHeader, parseImportCsv, toCsv } from './csv';
+import { csvCell, toCsv } from './csv';
+import { decodeUtf8, normalizeHeader, parseImportCsv } from './csvImport';
 
 describe('CSV writing', () => {
   it('quotes per RFC 4180 and guards against formulas', () => {

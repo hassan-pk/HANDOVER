@@ -22,6 +22,7 @@ import {
   isRejectedBySystem,
   MOBILE_ONLY_NOTE,
   receiptFileName,
+  receiptOverdue,
   receiptState,
   sha256Hex,
 } from '../../lib/handovers';
@@ -248,7 +249,7 @@ function HandoverView({ detail }: { detail: HandoverDetail }) {
           <Timeline detail={detail} names={names} />
         </div>
 
-        <div className="space-y-6">
+        <div className="order-first space-y-6 lg:order-none">
           <ReceiptCard detail={detail} />
           <Card title="Asset">
             {asset ? (
@@ -582,7 +583,8 @@ function Discrepancies({
   );
 }
 
-type TimelineItem = { at: string; text: string; who?: string; tone: string };
+/** `rank` orders events written in the same transaction: request, inspection, outcome, follow-up. */
+type TimelineItem = { at: string; rank: number; text: string; who?: string; tone: string };
 
 function Timeline({ detail, names }: { detail: HandoverDetail; names: Map<string, string> }) {
   const items = useMemo(() => {
@@ -590,6 +592,7 @@ function Timeline({ detail, names }: { detail: HandoverDetail; names: Map<string
     for (const e of detail.history) {
       list.push({
         at: e.occurred_at,
+        rank: e.event === 'handover_requested' ? 0 : 2,
         text: describeHistoryEvent(e.event, e.details),
         who: e.actor_member_id ? (names.get(e.actor_member_id) ?? 'A team member') : 'System',
         tone:
@@ -603,6 +606,7 @@ function Timeline({ detail, names }: { detail: HandoverDetail; names: Map<string
     for (const a of detail.acknowledgements) {
       list.push({
         at: a.acknowledged_at,
+        rank: 1,
         text: `${partyLabel(a.party)} ${a.party === 'sender' ? 'inspected and confirmed' : DECISION_LABEL[a.decision].toLowerCase()}`,
         who: a.member_id ? (names.get(a.member_id) ?? 'A team member') : undefined,
         tone: 'bg-navy-900',
@@ -612,13 +616,16 @@ function Timeline({ detail, names }: { detail: HandoverDetail; names: Map<string
       if (d.resolved_at) {
         list.push({
           at: d.resolved_at,
+          rank: 3,
           text: `Discrepancy resolved (${DISCREPANCY_TYPE_LABEL[d.type].toLowerCase()})`,
           who: d.resolved_by ? (names.get(d.resolved_by) ?? 'A manager') : undefined,
           tone: 'bg-success-700',
         });
       }
     }
-    return list.sort((a, b) => a.at.localeCompare(b.at));
+    return list.sort(
+      (a, b) => new Date(a.at).getTime() - new Date(b.at).getTime() || a.rank - b.rank,
+    );
   }, [detail, names]);
 
   return (
@@ -697,7 +704,14 @@ function ReceiptCard({ detail }: { detail: HandoverDetail }) {
   return (
     <Card title={title}>
       {state.kind === 'none' && <p className="text-sm text-ink-muted">{state.reason}</p>}
-      {state.kind === 'generating' && (
+      {state.kind === 'generating' && receiptOverdue(h) && (
+        <p className="text-sm text-ink-muted">
+          The PDF hasn’t been generated yet. Receipts normally appear within seconds; if it still
+          isn’t here, ask your Handover administrator to re-run receipt generation. The handover
+          record itself is complete.
+        </p>
+      )}
+      {state.kind === 'generating' && !receiptOverdue(h) && (
         <div className="flex items-start gap-3 text-sm text-ink" role="status">
           <span className="text-brand-600">
             <Spinner />

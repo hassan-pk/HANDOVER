@@ -1,4 +1,4 @@
-import { keepPreviousData, useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
+import { keepPreviousData, useQuery } from '@tanstack/react-query';
 import { getSupabase } from '../lib/supabase';
 import { AppError, unwrap } from '../lib/errors';
 import type {
@@ -12,7 +12,7 @@ import type {
   ReportMemberRow,
 } from '../lib/database.types';
 import type { ReportKind } from '../lib/reportFilters';
-import type { ImportRow } from '../lib/csv';
+import type { ImportRow } from '../lib/csvImport';
 
 /** PostgREST caps responses (Supabase default: 1000 rows), so table RPCs are read in pages. */
 export const RPC_PAGE = 1000;
@@ -129,18 +129,4 @@ export async function runImport(input: {
       p_import_id: input.importId,
     }),
   );
-}
-
-export function useImportAssets(orgId: string) {
-  const queryClient = useQueryClient();
-  return useMutation({
-    mutationFn: (input: { rows: ImportRow[]; dryRun: boolean; importId: string }) =>
-      runImport({ orgId, ...input }),
-    onSuccess: (report) => {
-      if (!report.dry_run && report.summary.created > 0) {
-        void queryClient.invalidateQueries({ queryKey: ['assets', orgId] });
-        void queryClient.invalidateQueries({ queryKey: ['handovers', orgId, 'summary'] });
-      }
-    },
-  });
 }

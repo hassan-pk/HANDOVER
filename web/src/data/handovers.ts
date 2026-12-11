@@ -2,6 +2,7 @@ import { keepPreviousData, useMutation, useQuery, useQueryClient } from '@tansta
 import { getSupabase, SIGNED_URL_TTL_SECONDS } from '../lib/supabase';
 import { AppError, unwrap, unwrapMaybe } from '../lib/errors';
 import { applyHandoverListQuery, type HandoverListFilters } from '../lib/handoverQuery';
+import { receiptOverdue, receiptState } from '../lib/handovers';
 import type {
   AssetHistoryRow,
   HandoverAccessoryRow,
@@ -63,11 +64,10 @@ export function useHandover(orgId: string, id: string) {
     queryKey: handoverKeys.detail(orgId, id),
     enabled: Boolean(id),
     // While a finished handover waits for its receipt, check again every 5 seconds.
+    // Stop after 10 minutes: a receipt that late needs an operator, not more polling.
     refetchInterval: (query) => {
       const h = query.state.data?.handover;
-      return h && (h.status === 'completed' || h.status === 'rejected') && !h.receipt_path
-        ? 5000
-        : false;
+      return h && receiptState(h).kind === 'generating' && !receiptOverdue(h) ? 5000 : false;
     },
     queryFn: async (): Promise<HandoverDetail | null> => {
       const supabase = getSupabase();

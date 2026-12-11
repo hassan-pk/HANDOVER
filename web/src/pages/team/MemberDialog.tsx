@@ -16,6 +16,12 @@ import { Button } from '../../components/Button';
 export const JOB_TITLE_MAX = 80;
 export const EMPLOYEE_CODE_MAX = 40;
 
+const STATUS_TEXT: Record<MemberStatus, string> = {
+  active: 'Active',
+  suspended: 'Suspended',
+  removed: 'Removed',
+};
+
 type Step = 'edit' | 'suspend' | 'remove' | 'reactivate' | 'owner';
 
 export function MemberDialog({
@@ -33,7 +39,9 @@ export function MemberDialog({
     <Modal
       open={member !== null}
       title={member ? member.full_name : ''}
-      description={member ? `${ROLE_LABEL[member.role]} · ${member.status}` : undefined}
+      description={
+        member ? `${ROLE_LABEL[member.role]} · ${STATUS_TEXT[member.status]}` : undefined
+      }
       onClose={onClose}
       wide
     >

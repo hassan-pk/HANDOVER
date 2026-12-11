@@ -3,17 +3,15 @@ import { Link } from 'react-router';
 import { useOrg } from '../../org/OrgContext';
 import { fetchAssetExport, runImport } from '../../data/reports';
 import { useQueryClient } from '@tanstack/react-query';
+import { csvBlob, csvFileName, toCsv } from '../../lib/csv';
 import {
-  csvBlob,
-  csvFileName,
   decodeUtf8,
   IMPORT_COLUMNS,
   IMPORT_MAX_BYTES,
   IMPORT_MAX_ROWS,
   parseImportCsv,
-  toCsv,
   type ParsedImport,
-} from '../../lib/csv';
+} from '../../lib/csvImport';
 import { canConfirm, importReducer, INITIAL_IMPORT_STATE } from '../../lib/importFlow';
 import { EXPORT_COLUMNS } from '../../lib/reportFilters';
 import { downloadBlob } from '../../lib/qr';
@@ -180,8 +178,9 @@ function ImportFlow() {
                   loading={state.step === 'importing'}
                   disabled={!canConfirm(state.report)}
                 >
-                  Import {state.report.summary.valid} asset
-                  {state.report.summary.valid === 1 ? '' : 's'}
+                  {canConfirm(state.report)
+                    ? `Import ${state.report.summary.valid} asset${state.report.summary.valid === 1 ? '' : 's'}`
+                    : 'Import'}
                 </Button>
                 <Button
                   variant="secondary"
@@ -251,11 +250,13 @@ function ParsedSummary({ fileName, parsed }: { fileName: string; parsed: ParsedI
       <p className="text-ink">
         <span className="font-medium">{fileName}</span>: {parsed.rows.length} row
         {parsed.rows.length === 1 ? '' : 's'} with columns{' '}
-        {parsed.columns.map((c) => (
-          <Badge key={c} tone="info">
-            {c}
-          </Badge>
-        ))}
+        <span className="inline-flex flex-wrap gap-1 align-middle">
+          {parsed.columns.map((c) => (
+            <Badge key={c} tone="info">
+              {c}
+            </Badge>
+          ))}
+        </span>
       </p>
       {parsed.ignored.length > 0 && (
         <Alert tone="warning" title="Some columns will be ignored">

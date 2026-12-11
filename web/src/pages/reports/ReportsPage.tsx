@@ -283,7 +283,7 @@ function Filters({
   );
 }
 
-type Col<R> = { label: string; cell: (row: R) => ReactNode; numeric?: boolean };
+type Col<R> = { label: string; cell: (row: R) => ReactNode; numeric?: boolean; nowrap?: boolean };
 
 const dash = <span className="text-ink-muted">—</span>;
 const num = (n: number | null) => (n === null ? dash : n);
@@ -318,6 +318,7 @@ const ASSET_COLUMNS: Col<ReportRowMap['assets']>[] = [
   { label: 'Days held', cell: (r) => num(r.days_with_current_holder), numeric: true },
   {
     label: 'Last moved',
+    nowrap: true,
     cell: (r) => (r.last_handover_at ? formatDate(r.last_handover_at) : dash),
   },
   { label: 'Moves in range', cell: (r) => r.handovers_in_range, numeric: true },
@@ -357,6 +358,7 @@ const MEMBER_COLUMNS: Col<ReportRowMap['members']>[] = [
   { label: 'Issues reported', cell: (r) => r.discrepancies_reported, numeric: true },
   {
     label: 'Last activity',
+    nowrap: true,
     cell: (r) => (r.last_activity_at ? formatDate(r.last_activity_at) : dash),
   },
 ];
@@ -395,7 +397,9 @@ const HANDOVER_COLUMNS: Col<ReportRowMap['handovers']>[] = [
         >
           {HANDOVER_TYPE_LABEL[r.type]}
         </Link>
-        <p className="font-mono text-xs text-ink-muted">{r.receipt_number ?? '—'}</p>
+        <p className="font-mono text-xs whitespace-nowrap text-ink-muted">
+          {r.receipt_number ?? '—'}
+        </p>
       </>
     ),
   },
@@ -408,16 +412,25 @@ const HANDOVER_COLUMNS: Col<ReportRowMap['handovers']>[] = [
       </>
     ),
   },
-  { label: 'From → to', cell: (r) => `${r.sender_name} → ${r.receiver_name ?? 'External'}` },
+  {
+    label: 'From → to',
+    nowrap: true,
+    cell: (r) => `${r.sender_name} → ${r.receiver_name ?? 'External'}`,
+  },
   { label: 'Status', cell: (r) => <HandoverStatusBadge status={r.status} /> },
   {
     label: 'Decision',
     cell: (r) => (r.receiver_decision ? DECISION_LABEL[r.receiver_decision] : dash),
   },
-  { label: 'Started', cell: (r) => formatDateTime(r.initiated_at) },
-  { label: 'Time to confirm', cell: (r) => formatMinutes(r.duration_to_confirm_minutes) },
+  { label: 'Started', nowrap: true, cell: (r) => formatDateTime(r.initiated_at) },
+  {
+    label: 'Time to confirm',
+    nowrap: true,
+    cell: (r) => formatMinutes(r.duration_to_confirm_minutes),
+  },
   {
     label: 'Issues',
+    nowrap: true,
     cell: (r) =>
       r.discrepancy_count ? `${r.open_discrepancy_count} open / ${r.discrepancy_count}` : 0,
   },
@@ -443,7 +456,7 @@ function ReportTable({
   return (
     <Table
       caption={`${KIND_LABEL[kind]} report`}
-      minWidth={kind === 'departments' ? '36rem' : '60rem'}
+      minWidth={kind === 'departments' ? '36rem' : '64rem'}
       dimmed={dimmed}
       head={columns.map((c) => (
         <th key={c.label} scope="col" className={`${TH} ${c.numeric ? 'text-right' : ''}`}>
@@ -456,7 +469,7 @@ function ReportTable({
           {columns.map((c) => (
             <td
               key={c.label}
-              className={`${TD} ${c.numeric ? 'text-right tabular-nums' : 'text-ink'}`}
+              className={`${TD} ${c.numeric ? 'text-right tabular-nums' : 'text-ink'} ${c.nowrap ? 'whitespace-nowrap' : ''}`}
             >
               {c.cell(row)}
             </td>

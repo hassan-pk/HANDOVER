@@ -446,24 +446,24 @@ function Photos({ assetId, archived }: { assetId: string; archived: boolean }) {
                 )}
               </div>
               {canManage && (
-                <div className="flex flex-wrap gap-1">
+                <div className="flex flex-wrap gap-0.5">
                   {!photo.isPrimary && (
                     <Button
                       size="sm"
                       variant="ghost"
-                      className="h-7 px-2 text-xs"
+                      className="h-7 px-1.5 text-xs"
                       loading={setPrimary.isPending && setPrimary.variables.photoId === photo.id}
                       onClick={() => setPrimary.mutate({ assetId, photoId: photo.id })}
                       aria-label={`Make photo ${index + 1} the main photo`}
                     >
                       <Icon name="star" className="size-3.5" />
-                      Make main
+                      Set main
                     </Button>
                   )}
                   <Button
                     size="sm"
                     variant="ghost"
-                    className="h-7 px-2 text-xs"
+                    className="h-7 px-1.5 text-xs"
                     onClick={() => setRemoveTarget(photo)}
                     aria-label={`Remove photo ${index + 1}`}
                   >

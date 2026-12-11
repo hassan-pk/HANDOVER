@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { canConfirm, importReducer, INITIAL_IMPORT_STATE, type ImportState } from './importFlow';
 import type { ImportReport } from './database.types';
-import type { ParsedImport } from './csv';
+import type { ParsedImport } from './csvImport';
 
 const parsed: ParsedImport = {
   rows: [{ name: 'A', category: 'B' }],

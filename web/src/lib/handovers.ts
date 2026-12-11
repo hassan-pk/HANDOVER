@@ -104,6 +104,14 @@ export function receiptState(
   };
 }
 
+/** A finalised handover whose receipt still hasn't appeared 10 minutes after its last change. */
+export function receiptOverdue(
+  h: Pick<HandoverRow, 'updated_at'>,
+  now: Date = new Date(),
+): boolean {
+  return now.getTime() - new Date(h.updated_at).getTime() > 10 * 60 * 1000;
+}
+
 /** Hex SHA-256 of some bytes (Web Crypto; secure contexts only). */
 export async function sha256Hex(data: ArrayBuffer): Promise<string> {
   const digest = await crypto.subtle.digest('SHA-256', data);

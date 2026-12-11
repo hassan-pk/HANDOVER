@@ -101,7 +101,7 @@ function HandoverList() {
               type="search"
               value={searchDraft}
               onChange={(e) => setSearchDraft(e.target.value)}
-              placeholder="Receipt number, e.g. HO-2026-000042"
+              placeholder="Search receipt number"
               className="h-9 w-full rounded-lg border border-outline bg-surface pr-3 pl-9 text-sm text-ink placeholder:text-ink-muted focus:border-brand-600 focus:ring-2 focus:ring-brand-600/40 focus:outline-none"
             />
           </label>

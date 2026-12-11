@@ -98,3 +98,12 @@ describe('handover rules', () => {
     );
   });
 });
+
+describe('receipt polling', () => {
+  it('treats receipts missing for over 10 minutes as overdue', async () => {
+    const { receiptOverdue } = await import('./handovers');
+    const now = new Date('2026-12-11T12:00:00Z');
+    expect(receiptOverdue({ updated_at: '2026-12-11T11:55:00Z' }, now)).toBe(false);
+    expect(receiptOverdue({ updated_at: '2026-12-11T11:45:00Z' }, now)).toBe(true);
+  });
+});

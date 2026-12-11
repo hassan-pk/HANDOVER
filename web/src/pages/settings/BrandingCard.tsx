@@ -142,15 +142,17 @@ export function BrandingCard() {
                   );
                 }}
               />
-              <Button
-                variant="secondary"
-                size="sm"
-                disabled={!canChange}
-                loading={upload.isPending}
-                onClick={() => fileRef.current?.click()}
-              >
-                {logoPath ? 'Replace logo' : 'Upload logo'}
-              </Button>
+              {editable && (
+                <Button
+                  variant="secondary"
+                  size="sm"
+                  disabled={!canChange}
+                  loading={upload.isPending}
+                  onClick={() => fileRef.current?.click()}
+                >
+                  {logoPath ? 'Replace logo' : 'Upload logo'}
+                </Button>
+              )}
               {logoPath && editable && (
                 <Button
                   variant="ghost"
@@ -253,7 +255,7 @@ export function BrandingCard() {
               Handover Receipt
             </span>
             <span className="font-mono text-xs" style={{ color: preview }}>
-              HO-2026-000042
+              {current.organization.receipt_prefix}-{new Date().getFullYear()}-000042
             </span>
           </div>
         </section>
