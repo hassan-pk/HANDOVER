@@ -1,7 +1,8 @@
 # Web dashboard (Phase 3)
 
 The web dashboard is for owners, admins and managers who work at a desk. They can browse assets,
-print QR labels, see the team and change organization settings. It is a static single-page app in
+print QR labels, follow handovers and receipts, resolve discrepancies, run reports and analytics,
+import and export assets, manage the team and change organization settings and branding. It is a static single-page app in
 [`web/`](../web). It uses the same Supabase backend as the Android app, under the same
 row-level security (RLS). It never uses the service-role key.
 
@@ -17,6 +18,8 @@ row-level security (RLS). It never uses the service-role key.
 | UI | React 19, React Router 8 (one lazy chunk per route), Tailwind CSS 4 |
 | Data | `@supabase/supabase-js` 2 with a hand-written `Database` type, TanStack Query 5 |
 | QR | `qrcode` (SVG for print, canvas for PNG export) |
+| CSV import | `papaparse` 5.7.1 (parser only, loaded with the import page) |
+| Charts | Hand-rolled SVG (no chart library), with a data table fallback |
 | Quality | Vitest 5 and Testing Library (jsdom), ESLint 10 with `typescript-eslint` strict type-checked rules, Prettier |
 
 Exact versions are pinned in [`web/package.json`](../web/package.json).
@@ -98,7 +101,25 @@ Cloudflare Pages, Vercel, S3 with CloudFront, or nginx.
   Only their hash is stored. The dashboard never selects `organization_invitations.token_hash`, which
   app users have no privilege to read anyway.
 - **Photos** live in the private `asset-photos` bucket and are shown through signed URLs that last
-  one hour. The URLs are refreshed every 45 minutes.
+  one hour. The URLs are refreshed every 45 minutes. Uploads are re-encoded in the browser (JPEG,
+  at most 1600 px, quality 0.8), which also drops EXIF data such as GPS location, then stored at
+  `{org}/{asset}/{uuid}.jpg` before the `asset_photos` row is inserted (the file is removed again if
+  the insert is refused).
+- **Handover evidence** (`handover-photos`, `signatures`) and **receipts** (`receipts`) are only read
+  through short-lived signed URLs (one hour for evidence, five minutes for receipt PDFs). Storage
+  RLS decides who may sign them: Manager+ or the handover's parties.
+- **Receipt verification:** "Download and verify" fetches the PDF, computes its SHA-256 in the
+  browser (Web Crypto) and compares it with `handovers.receipt_sha256`. Any local PDF can be checked
+  the same way. The hash is shown with `sha256sum` instructions.
+- **CSV files the dashboard writes** are UTF-8 with a BOM, RFC 4180 quoted, and text cells that
+  start with `=`, `+`, `-`, `@`, tab or CR are prefixed with `'` so spreadsheets never run them as
+  formulas.
+- **Branding:** logos are validated in the browser (PNG, JPEG or WebP, at most 1 MB; SVG refused)
+  and uploaded with `upsert` to the fixed name `{org}/logo.<ext>`; the old file is removed when the
+  extension changes. The database and storage policies enforce the Pro-plan rule
+  (`PLAN_FEATURE_UNAVAILABLE`); the UI explains it up front.
+- **Account deletion** calls the `delete-account` Edge Function with the user's own session after
+  the preflight and a typed `DELETE`; on success the dashboard signs out.
 - **QR codes** encode `handover://a/<qr_token>`, an opaque random token. "Replace QR code" calls
   `rotate_qr_token` after a confirmation that explains old labels stop working.
 - **Errors:** business-rule violations (`P0001` with a code such as `ASSET_TAG_TAKEN`) are mapped to
@@ -124,20 +145,57 @@ menu, a skip link, visible focus rings, labelled controls, and text plus colour 
 Colours follow the Android theme (`android/core/designsystem/.../Color.kt`). Filled buttons use
 `#2A62B8` for AA contrast with white text.
 
+## Features (M3–M5: handovers, reports, team, import, branding)
+
+| Area | What works |
+|---|---|
+| Overview | `dashboard_summary`: asset counts by status, pending handovers, *waiting for you*, *assets you hold*, and the 20 most recent events with asset names (handover events link to the handover). Managers also see last-30-day tiles from `analytics_overview` (completed, median time to confirm, rejection rate, utilisation) and the open discrepancy count |
+| Handovers | List with type, status, person, asset and date filters (dates are in the organization's time zone), receipt-number search and pagination, all in the URL. Managers see every handover; members see only theirs (RLS). Creating handovers stays in the app, and the UI says so |
+| Handover detail | Parties, both inspections (decision, condition, notes, signatures), accessories sent vs received, discrepancies with **Resolve** for managers, evidence photos, a timeline built from the history events, acknowledgements and resolutions, and **Cancel** for the initiator or a manager while pending. Banners for pending, cancelled, expired, rejected, accepted-with-discrepancies and *rejected automatically* (no receiver acknowledgement: the receiver's account was deleted) |
+| Receipts | Open the PDF, download and verify its SHA-256, copy the fingerprint, check any local file. While a finished handover has no `receipt_path` the card says it is being generated and re-checks every 5 seconds for up to 10 minutes |
+| Discrepancies | The `open_discrepancies` queue, oldest first, with age, evidence photo and resolve (note of 1–1000 characters) |
+| Reports | Assets, members, departments and handovers reports with exactly the filters each RPC supports (unsupported keys are never sent), validated before the call, filters in the URL, a table view and **CSV download** |
+| Analytics | `analytics_overview` with date range (at most 366 days), bucket (day/week/month) and presets: completed, median and p90 time to confirm, rejection and discrepancy rates, a stacked bar chart of issued / transferred / returned per period (focusable bars, tooltip, legend, data table), top categories, idle assets and utilisation |
+| Team | `team_overview`: seats used against the plan limit, pending invitations, counts by role, assets held, removed members on request. A *Manage* dialog follows the role matrix in [team.md](api/team.md): owners and admins edit department, job title and employee code; roles (admins: manager ↔ member only; owners: also admin); suspend, remove and reactivate (with a warning when the person holds assets); owner-only **transfer ownership** confirmed by typing the person's name. Actions the caller may not take are hidden and the reason is shown |
+| Departments and locations | Archive and restore (`archive_*` / `restore_*` RPCs), with a *show archived* toggle |
+| Import / export | Choose a CSV → parsed in the browser (strict UTF-8, BOM stripped, header names matched case-insensitively, unknown columns dropped with a notice, empty lines skipped, at most 1000 rows) → `import_assets` dry run → summary and per-row error table → **Import** with the same `import_id` → result. A new file gets a new `import_id`; re-checking the same file keeps it, so a retry never creates duplicates. Template download. Export via `export_assets`, optionally with archived assets |
+| Settings | Plan and usage from `billing_status` (tier, status, members and assets against the limits) and a Branding card (logo upload/replace/remove, brand colour with preview and contrast hint). On a free plan the card explains that branding needs Pro and keeps stored values |
+| Asset photos | Add (up to 10), remove and set the main photo on the asset detail page (managers) |
+| Account | Profile summary and **Delete account**: `account_deletion_preflight` blockers (with links to fix them), organizations that will be archived and pending handovers that will be cancelled or rejected, typed `DELETE`, then the `delete-account` function and sign-out |
+
+### CSV downloads
+
+Report and export CSVs are written **in the browser from the JSON rows** rather than requested from
+PostgREST with `Accept: text/csv`. The rows are already loaded for the table, the header row uses the
+documented column order (`REPORT_COLUMNS` / `EXPORT_COLUMNS` in `src/lib/reportFilters.ts`), and
+writing it ourselves lets us add the formula-injection guard. Table RPCs are read in pages of 1000
+rows (`Range`) so PostgREST's `max-rows` cap never truncates a report or an export.
+
+### Role gating
+
+Manager-only pages (Discrepancies, Reports, Analytics, Import) are hidden from the navigation for
+members and guarded by `RequireRole`; the RPCs refuse them anyway. Members still see Handovers (their
+own, by RLS), handover details and receipts they are party to, Team (emails hidden by
+`team_overview`), Settings read-only and their Account.
+
 ### Tests
 
-`npm test` runs unit tests for the error mapping, the search and filter query builder (including
-PostgREST escaping), label layout and pagination, role gating, config validation, and form and
-settings validation. It also runs component tests for the login form, the asset form and the
-role guard.
+
+
+`npm test` runs unit tests for the error mapping, the asset and handover query builders (including
+PostgREST escaping and organization-time-zone date ranges), report filter building and validation,
+CSV writing and import parsing, the import flow states, analytics range validation and chart data
+shaping, the team role matrix, navigation gating, upload validation, receipt states, label layout
+and pagination, config validation, and form and settings validation. Component tests cover the
+login form, the asset form, the role guard, the member dialog's role gating, the import flow
+(dry run, row errors, confirm with the same import id) and the chart's accessible labels.
 
 ## Planned
 
-- Handover history, pending handovers and receipts (needs M3 to M5 on the backend). The Overview
-  will gain a handover section then.
-- Photo upload and removal from the web.
-- Member management: role changes, department assignment, suspension (`update_member` RPC).
-- Archiving departments and locations.
-- CSV import and export of assets, and reports.
+- Creating, accepting and returning handovers stays in the Android app (it needs a physical
+  inspection, photos and signatures on the spot). There are no plans to add it to the web.
+- Notifications inbox and realtime updates (`notifications`, `mark_notifications_read`).
+- Export for plain members (the RPC allows it; the import/export page is manager-only for now).
+- Profile editing (name, phone, avatar) on the web.
 - Dark theme (tokens already exist in the Android theme).
 - `https://<domain>/a/<token>` deep-link resolution page once the domain is chosen.
