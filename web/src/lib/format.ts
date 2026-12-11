@@ -1,4 +1,5 @@
 import type { AssetCondition, AssetStatus, Json } from './database.types';
+import { HANDOVER_EVENT_LABEL } from './handovers';
 
 export const STATUS_LABEL: Record<AssetStatus, string> = {
   available: 'Available',
@@ -102,6 +103,23 @@ export function describeHistoryEvent(event: string, details: Json): string {
       const names = changes.map((c) => FIELD_LABEL[c] ?? c.replace(/_/g, ' '));
       return `Updated ${names.join(', ')}`;
     }
+    case 'handover_completed':
+    case 'returned': {
+      const label = HANDOVER_EVENT_LABEL[event] ?? event;
+      return typeof d.receipt_number === 'string' ? `${label} · ${d.receipt_number}` : label;
+    }
+    case 'handover_rejected':
+      return d.system === true
+        ? 'Handover rejected automatically (receiver’s account deleted)'
+        : 'Handover rejected';
+    case 'handover_cancelled':
+      if (d.system === true) return 'Handover cancelled automatically (sender’s account deleted)';
+      return typeof d.reason === 'string' && d.reason
+        ? `Handover cancelled: ${d.reason}`
+        : 'Handover cancelled';
+    case 'handover_requested':
+    case 'handover_expired':
+      return HANDOVER_EVENT_LABEL[event] ?? event;
     default:
       return event.replace(/_/g, ' ').replace(/^./, (c) => c.toUpperCase());
   }

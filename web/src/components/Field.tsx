@@ -208,3 +208,32 @@ export function InlineSelect({
     </label>
   );
 }
+
+/** Compact date input for toolbars, with a visible label. */
+export function InlineDate({
+  label,
+  value,
+  onChange,
+  min,
+  max,
+}: {
+  label: string;
+  value: string;
+  onChange: (value: string) => void;
+  min?: string;
+  max?: string;
+}) {
+  return (
+    <label className="inline-flex items-center gap-1.5 text-sm text-ink-muted">
+      {label}
+      <input
+        type="date"
+        value={value}
+        min={min}
+        max={max}
+        onChange={(e) => onChange(e.target.value)}
+        className={controlClass(false, 'h-9 px-2')}
+      />
+    </label>
+  );
+}

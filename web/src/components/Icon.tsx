@@ -26,6 +26,16 @@ const PATHS: Record<string, ReactNode> = {
   archive: <path d="M3 5h18v4H3zM5 9v10h14V9M10 13h4" />,
   logout: <path d="M15 4h4v16h-4M10 8l-4 4 4 4M6 12h11" />,
   check: <path d="M5 12.5l4.5 4.5L19 7.5" />,
+  handover: <path d="M7 7h11l-3-3M17 17H6l3 3" />,
+  alert: <path d="M12 3l9.5 17h-19L12 3zm0 6v5m0 3h.01" />,
+  chart: <path d="M4 20V10m6 10V4m6 16v-7m4 7H3" />,
+  report: <path d="M7 3h7l5 5v13H7zM14 3v5h5M10 13h6M10 17h6" />,
+  upload: <path d="M12 16V5m0 0l-4 4m4-4l4 4M5 20h14" />,
+  user: <path d="M12 12a4 4 0 100-8 4 4 0 000 8zm-7 8a7 7 0 0114 0" />,
+  star: <path d="M12 4l2.5 5 5.5.8-4 3.9 1 5.5-5-2.7-5 2.7 1-5.5-4-3.9 5.5-.8z" />,
+  trash: <path d="M5 7h14M10 11v6m4-6v6M6 7l1 13h10l1-13M9 7V4h6v3" />,
+  external: <path d="M14 4h6v6M20 4l-9 9M18 14v6H4V6h6" />,
+  shield: <path d="M12 3l8 3v6c0 4.5-3.4 8-8 9-4.6-1-8-4.5-8-9V6l8-3zm-3 9l2 2 4-4" />,
   photo: <path d="M4 5h16v14H4zM4 15l4-4 4 4 3-3 5 5M15 9h.01" />,
 };
 

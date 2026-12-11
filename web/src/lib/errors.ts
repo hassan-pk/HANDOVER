@@ -29,6 +29,16 @@ export const RULE_MESSAGES: Record<string, string> = {
   INVITATION_EXPIRED: 'This invitation has expired.',
   INVITATION_EMAIL_MISMATCH: 'This invitation was sent to a different email address.',
   APPEND_ONLY: 'Records can’t be changed once written.',
+  PLAN_FEATURE_UNAVAILABLE: 'This feature isn’t included in your plan.',
+  HANDOVER_NOT_PENDING: 'This handover is no longer pending.',
+  HANDOVER_EXPIRED: 'This handover has expired.',
+  NOT_HANDOVER_PARTY: 'You’re not a party to this handover.',
+  ASSET_NOT_AVAILABLE: 'This asset isn’t available.',
+  ASSET_HAS_PENDING_HANDOVER: 'This asset already has a pending handover.',
+  SENDER_NOT_HOLDER: 'The sender no longer holds this asset.',
+  MEMBER_HOLDS_ASSETS: 'This person still holds assets.',
+  OWNER_MUST_TRANSFER: 'Transfer ownership first.',
+  ACCOUNT_DELETED: 'This account has been deleted.',
 };
 
 const RULE_FALLBACK_DETAIL: Record<string, string> = {
@@ -36,6 +46,11 @@ const RULE_FALLBACK_DETAIL: Record<string, string> = {
   PLAN_LIMIT_REACHED: 'Archive something you no longer track, or upgrade your plan in the app.',
   ASSET_STATUS_MANAGED: 'Hand the asset over or take it back in the Handover app instead.',
   ASSET_ASSIGNED: 'Record the return in the Handover app first, then archive it.',
+  PLAN_FEATURE_UNAVAILABLE: 'Custom branding requires the Pro plan. Upgrade in the Handover app.',
+  HANDOVER_NOT_PENDING:
+    'Someone responded to it, cancelled it or it expired. Reload to see its status.',
+  MEMBER_HOLDS_ASSETS: 'Record the return or transfer of their items in the Handover app first.',
+  OWNER_MUST_TRANSFER: 'Make someone else the owner on the Team page first.',
 };
 
 const SQLSTATE_MESSAGES: Record<string, FriendlyError> = {

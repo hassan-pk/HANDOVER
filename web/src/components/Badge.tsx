@@ -1,5 +1,6 @@
 import type { ReactNode } from 'react';
-import type { AssetStatus, MemberRole } from '../lib/database.types';
+import type { AssetStatus, HandoverStatus, MemberRole } from '../lib/database.types';
+import { HANDOVER_STATUS_LABEL, HANDOVER_STATUS_TONE } from '../lib/handovers';
 import { STATUS_LABEL } from '../lib/format';
 import { ROLE_LABEL } from '../lib/roles';
 import { STATUS_TONE, type Tone } from './tones';
@@ -60,4 +61,12 @@ export function RoleBadge({ role }: { role: MemberRole }) {
           ? 'success'
           : 'neutral';
   return <Badge tone={tone}>{ROLE_LABEL[role]}</Badge>;
+}
+
+export function HandoverStatusBadge({ status }: { status: HandoverStatus }) {
+  return (
+    <Badge tone={HANDOVER_STATUS_TONE[status]} dot>
+      {HANDOVER_STATUS_LABEL[status]}
+    </Badge>
+  );
 }
