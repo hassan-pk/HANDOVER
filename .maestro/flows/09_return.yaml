@@ -1,0 +1,80 @@
+# ─────────────────────────────────────────────────────────────────────────────────────────────
+# REQUIRES M4 (handover screens, branch claude/m4-android; not on main yet). The default CI run
+# excludes the `requires-m4` tag and reports this flow NOT RUN ("feature not merged"); the
+# `m4-preview` job runs it against an APK built from claude/m4-android. Texts are from that
+# branch: android/feature/handover/src/main/res/values/strings.xml and feature/assets strings.
+# Remove the tag (and the excludeTags entry in .maestro/config.yaml) once M4 is on main.
+# ─────────────────────────────────────────────────────────────────────────────────────────────
+# The holder returns an asset to a manager, and the manager accepts the return from the Handovers
+# tab → completed; nobody holds the asset afterwards. For a member holder (peer transfers off)
+# the only possible handover is a return, so M4 offers it as "Hand over" and the wizard records
+# it as a Return ("Return" appears as a separate button only when "Hand over" is not a return).
+appId: com.handover.app.debug
+tags: [requires-m4, handovers]
+---
+- runScript:
+    file: ../scripts/m4_handover_via_api.js
+    env:
+      ASSET_NAME: "Return Me ${RUN_ID}"
+      RECEIVER_EMAIL: ${MEMBER2_EMAIL}
+      RESPOND: confirmed
+- runFlow:
+    file: ../subflows/login.yaml
+    env:
+      EMAIL: ${MEMBER2_EMAIL}
+- openLink: "handover://a/${output.assetQrToken}"
+- extendedWaitUntil:
+    visible: "Return Me ${RUN_ID}"
+    timeout: 60000
+- scrollUntilVisible:
+    element: "Hand over"
+    timeout: 60000
+- tapOn: "Hand over"
+- extendedWaitUntil:
+    visible: "Which manager checks it in?"
+    timeout: 30000
+- assertVisible: "This will be recorded as: Return"
+- tapOn: "Olivia Owner"
+- tapOn: "Continue"
+- extendedWaitUntil:
+    visible: "Inspect the asset"
+    timeout: 15000
+- tapOn: "Continue"
+- extendedWaitUntil:
+    visible: "Review and confirm"
+    timeout: 15000
+- tapOn: "Confirm handover"
+- extendedWaitUntil:
+    visible: "Handover sent"
+    timeout: 60000
+- extendedWaitUntil:
+    visible: "The receiver has been asked to confirm."
+    timeout: 90000
+- takeScreenshot: 09_return_sent
+- runFlow:
+    file: ../subflows/login.yaml
+    env:
+      EMAIL: ${OWNER_EMAIL}
+- tapOn: "Handovers"
+- extendedWaitUntil:
+    visible: "Return Me ${RUN_ID}"
+    timeout: 90000
+- tapOn: "Return Me ${RUN_ID}"
+- extendedWaitUntil:
+    visible: "Inspect and respond"
+    timeout: 30000
+- tapOn: "Inspect and respond"
+- extendedWaitUntil:
+    visible: "What did you receive?"
+    timeout: 30000
+- tapOn: "Continue"
+- tapOn: "Accept"
+- extendedWaitUntil:
+    visible: "Answer sent"
+    timeout: 60000
+- takeScreenshot: 09_return_accepted
+- runScript:
+    file: ../scripts/m4_assert_handover.js
+    env:
+      ASSET_ID: ${output.assetId}
+      STATUS: completed

@@ -1,0 +1,63 @@
+# The owner creates an invitation in the app (Profile › Invite people; the system share sheet is
+# dismissed) and the server records it. A second invitation is created through the API to capture
+# its one-time token, and a user without an organization joins with handover://invite/<token>.
+appId: com.handover.app.debug
+tags: [organization]
+---
+- runFlow:
+    file: ../subflows/login.yaml
+    env:
+      EMAIL: ${OWNER_EMAIL}
+- tapOn: "Profile"
+- extendedWaitUntil:
+    visible: "Invite people"
+    timeout: 30000
+- tapOn: "Invite people"
+- extendedWaitUntil:
+    visible: "Their email"
+    timeout: 15000
+- tapOn: "Their email"
+- inputText: ${UI_INVITEE_EMAIL}
+- hideKeyboard
+- tapOn: "Create invitation"
+# The app opens the Android share sheet with the invitation message; close it. (The chooser title
+# is not shown for ACTION_SEND since Android 10, so wait for the message preview instead.)
+- extendedWaitUntil:
+    visible: "(?s).*invited to join.*"
+    timeout: 30000
+- takeScreenshot: 03_invite_share_sheet
+- back
+- extendedWaitUntil:
+    visible: ${UI_INVITEE_EMAIL}
+    timeout: 15000
+- takeScreenshot: 03_invite_pending
+- runScript:
+    file: ../scripts/assert_invitation.js
+    env:
+      EMAIL: ${UI_INVITEE_EMAIL}
+
+# Join with a link, as the invited person.
+- runScript:
+    file: ../scripts/create_invite_token.js
+    env:
+      EMAIL: ${JOINER_EMAIL}
+- runFlow:
+    file: ../subflows/login_no_org.yaml
+    env:
+      EMAIL: ${JOINER_EMAIL}
+- openLink: "handover://invite/${output.inviteToken}"
+- extendedWaitUntil:
+    visible: "You.re invited"
+    timeout: 30000
+- assertVisible: "Join ${ORG_NAME} as Member"
+- takeScreenshot: 03_join_preview
+- tapOn: "Accept invitation"
+- extendedWaitUntil:
+    visible: "Profile"
+    timeout: 60000
+- takeScreenshot: 03_join_main_shell
+- runScript:
+    file: ../scripts/assert_member.js
+    env:
+      EMAIL: ${JOINER_EMAIL}
+      ROLE: member

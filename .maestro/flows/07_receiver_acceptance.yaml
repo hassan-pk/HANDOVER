@@ -1,0 +1,53 @@
+# ─────────────────────────────────────────────────────────────────────────────────────────────
+# REQUIRES M4 (handover screens, branch claude/m4-android; not on main yet). The default CI run
+# excludes the `requires-m4` tag and reports this flow NOT RUN ("feature not merged"); the
+# `m4-preview` job runs it against an APK built from claude/m4-android. Texts are from that
+# branch: android/feature/handover/src/main/res/values/strings.xml and feature/assets strings.
+# Remove the tag (and the excludeTags entry in .maestro/config.yaml) once M4 is on main.
+# ─────────────────────────────────────────────────────────────────────────────────────────────
+# The receiver opens a pending issue from the Handovers tab, inspects (condition prefilled) and
+# accepts → "Answer sent"; the server shows it completed.
+appId: com.handover.app.debug
+tags: [requires-m4, handovers]
+---
+- runScript:
+    file: ../scripts/m4_handover_via_api.js
+    env:
+      ASSET_NAME: "Accept Me ${RUN_ID}"
+      RECEIVER_EMAIL: ${MEMBER2_EMAIL}
+      RESPOND: submit
+- runFlow:
+    file: ../subflows/login.yaml
+    env:
+      EMAIL: ${MEMBER2_EMAIL}
+- tapOn: "Handovers"
+- extendedWaitUntil:
+    visible: "Accept Me ${RUN_ID}"
+    timeout: 90000
+- takeScreenshot: 07_needs_my_action
+- tapOn: "Accept Me ${RUN_ID}"
+- extendedWaitUntil:
+    visible: "Inspect and respond"
+    timeout: 30000
+- tapOn: "Inspect and respond"
+- extendedWaitUntil:
+    visible: "What did you receive?"
+    timeout: 30000
+- tapOn: "Continue"
+- extendedWaitUntil:
+    visible: "Your answer"
+    timeout: 15000
+- takeScreenshot: 07_decide
+- tapOn: "Accept"
+- extendedWaitUntil:
+    visible: "Answer sent"
+    timeout: 60000
+- extendedWaitUntil:
+    visible: "Your answer is part of the record."
+    timeout: 90000
+- takeScreenshot: 07_accepted
+- runScript:
+    file: ../scripts/m4_assert_handover.js
+    env:
+      ASSET_ID: ${output.assetId}
+      STATUS: completed

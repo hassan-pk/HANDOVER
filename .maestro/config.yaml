@@ -1,0 +1,21 @@
+# Maestro workspace configuration. Run from the repository root:
+#   maestro test .maestro -e KEY=VALUE ...      (this file is picked up as the workspace config)
+# (scripts/e2e/run-maestro.sh passes the seeded values from build/e2e/seed.env.)
+flows:
+  - "flows/*"
+# Flows for screens that are not on main yet. The CI run excludes them and reports them NOT RUN.
+excludeTags:
+  - requires-m4
+executionOrder:
+  continueOnFailure: true
+  flowsOrder:
+    - 01_registration
+    - 02_organization_setup
+    - 03_invite_join
+    - 04_asset_creation
+    - 05_qr_deep_link
+    - 11_offline_asset
+    - 12_duplicate_submission
+    - 13_member_permissions
+    - 15_accessibility_labels
+    - 16_timezone_default

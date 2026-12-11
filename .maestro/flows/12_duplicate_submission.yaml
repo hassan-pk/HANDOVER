@@ -1,0 +1,41 @@
+# Duplicate submissions: "Save asset" is tapped twice in quick succession. The app must create one
+# asset, and the server must hold exactly one row (client_id idempotency).
+appId: com.handover.app.debug
+tags: [assets, robustness]
+---
+- runFlow:
+    file: ../subflows/login.yaml
+    env:
+      EMAIL: ${OWNER_EMAIL}
+- tapOn:
+    text: "Assets"
+    rightOf: "Home"   # the bottom-navigation tab, not M4's "Assets" section on Home
+- scrollUntilVisible:          # the list is long once other flows have added assets
+    element: ${QR_ASSET_NAME}
+    timeout: 60000
+- runFlow: ../subflows/open_add_asset.yaml
+- runFlow:
+    file: ../subflows/fill_asset_form.yaml
+    env:
+      NAME: "Double Tap ${RUN_ID}"
+      SERIAL: "DBL-${RUN_ID}"
+- tapOn:
+    text: "Save asset"
+    repeat: 2
+    delay: 50
+- extendedWaitUntil:
+    visible: "AST-\\d+"
+    timeout: 90000
+- takeScreenshot: 12_duplicate_recorded
+- runScript:
+    file: ../scripts/assert_asset.js
+    env:
+      NAME: "Double Tap ${RUN_ID}"
+      COUNT: "1"
+      SERIAL: "DBL-${RUN_ID}"
+- back
+- scrollUntilVisible:          # newest first: back at the top of the list
+    element: "Double Tap ${RUN_ID}"
+    direction: UP
+    timeout: 30000
+- takeScreenshot: 12_duplicate_list

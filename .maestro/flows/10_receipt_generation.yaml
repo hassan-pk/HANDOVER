@@ -1,0 +1,39 @@
+# ─────────────────────────────────────────────────────────────────────────────────────────────
+# REQUIRES M4 (handover screens, branch claude/m4-android; not on main yet). The default CI run
+# excludes the `requires-m4` tag and reports this flow NOT RUN ("feature not merged"); the
+# `m4-preview` job runs it against an APK built from claude/m4-android. Texts are from that
+# branch: android/feature/handover/src/main/res/values/strings.xml and feature/assets strings.
+# Remove the tag (and the excludeTags entry in .maestro/config.yaml) once M4 is on main.
+# ─────────────────────────────────────────────────────────────────────────────────────────────
+# After a completed handover the server attaches the PDF receipt (generate-receipt, called by the
+# pg_net trigger). The receiver opens handover://h/<id> and sees the receipt number and the PDF.
+appId: com.handover.app.debug
+tags: [requires-m4, handovers, receipts]
+---
+- runScript:
+    file: ../scripts/m4_handover_via_api.js
+    env:
+      ASSET_NAME: "Receipt Me ${RUN_ID}"
+      RECEIVER_EMAIL: ${MEMBER2_EMAIL}
+      RESPOND: confirmed
+- runFlow:
+    file: ../subflows/login.yaml
+    env:
+      EMAIL: ${MEMBER2_EMAIL}
+- retry:
+    maxRetries: 3
+    commands:
+      - runScript:
+          file: ../scripts/m4_assert_handover.js
+          env:
+            ASSET_ID: ${output.assetId}
+            STATUS: completed
+            RECEIPT: "yes"
+- openLink: "handover://h/${output.handoverId}"
+- extendedWaitUntil:
+    visible: "Receipt ${output.receiptNumber}"
+    timeout: 90000
+- scrollUntilVisible:
+    element: "Open PDF"
+    timeout: 60000
+- takeScreenshot: 10_receipt

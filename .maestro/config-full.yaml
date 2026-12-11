@@ -1,0 +1,24 @@
+# Full suite INCLUDING the requires-m4 flows, for an APK built from claude/m4-android
+# (the m4-preview job of .github/workflows/android-e2e.yml):
+#   MAESTRO_CONFIG=.maestro/config-full.yaml scripts/e2e/run-maestro.sh
+flows:
+  - "flows/*"
+executionOrder:
+  continueOnFailure: true
+  flowsOrder:
+    - 01_registration
+    - 02_organization_setup
+    - 03_invite_join
+    - 04_asset_creation
+    - 05_qr_deep_link
+    - 06_handover_initiation
+    - 07_receiver_acceptance
+    - 08_rejection
+    - 09_return
+    - 10_receipt_generation
+    - 11_offline_asset
+    - 12_duplicate_submission
+    - 13_member_permissions
+    - 14_conflicting_handovers
+    - 15_accessibility_labels
+    - 16_timezone_default

@@ -1,0 +1,13 @@
+# Fresh app state, skip onboarding, sign in as EMAIL and wait for the main shell (the bottom
+# navigation's "Profile" tab: present before and after M4 replaced the Home screen).
+# For accounts that already belong to an organization.
+appId: com.handover.app.debug
+---
+- runFlow: fresh_start.yaml
+- runFlow:
+    file: sign_in.yaml
+    env:
+      EMAIL: ${EMAIL}
+- extendedWaitUntil:
+    visible: "Profile"
+    timeout: 60000

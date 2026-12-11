@@ -1,0 +1,11 @@
+# On the Assets tab (manager): open "Add asset".
+# The "Add asset" extended FAB is tapped by position: in CI (API 34) its accessibility node has
+# no text or content description, so it cannot be selected by its label. That is an app
+# accessibility defect, checked on its own by flows/15_accessibility_labels.yaml.
+appId: com.handover.app.debug
+---
+- tapOn:
+    point: "80%,84%"
+- extendedWaitUntil:
+    visible: "Asset tag.*"   # "Save asset" is below the fold
+    timeout: 30000

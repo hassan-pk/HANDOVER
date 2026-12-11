@@ -1,0 +1,66 @@
+# A confirmed user without an organization creates one with two departments, goes through the
+# "Invite your team" step, finishes, and lands in the main shell. Verified on the server.
+appId: com.handover.app.debug
+tags: [organization]
+---
+- runFlow:
+    file: ../subflows/login_no_org.yaml
+    env:
+      EMAIL: ${FOUNDER_EMAIL}
+- tapOn: "Create an organization"
+- extendedWaitUntil:
+    visible: "Create your organization"
+    timeout: 15000
+- tapOn: "Organization name"
+- inputText: ${NEW_ORG_NAME}
+- hideKeyboard
+# Time zone: replace the pre-filled device zone. The field is tapped at its right end so the
+# cursor lands after the text (a tap on the label puts it at the start, and eraseText then
+# removes nothing). The pre-filled value itself is checked by 16_timezone_default.
+- tapOn:
+    point: "90%,35%"
+- eraseText: 60
+- inputText: "Europe/London"
+- hideKeyboard
+- tapOn: "Department"
+- inputText: "IT"
+- hideKeyboard
+- tapOn: "Add department"
+- tapOn: "Department"
+- inputText: "Finance"
+- hideKeyboard
+- tapOn: "Add department"
+- assertVisible: "Remove IT"
+- assertVisible: "Remove Finance"
+- assertNotVisible: "Choose a time zone from the list."
+- takeScreenshot: 02_org_form
+- scrollUntilVisible:
+    element: "Create organization"
+    centerElement: true
+- tapOn: "Create organization"
+- extendedWaitUntil:
+    visible: "${NEW_ORG_NAME} is ready"
+    timeout: 30000
+- takeScreenshot: 02_org_created
+- tapOn: "Invite your team"
+- extendedWaitUntil:
+    visible: "Invite people"
+    timeout: 15000
+- takeScreenshot: 02_org_invite_step
+- scrollUntilVisible:
+    element: "Done"
+    centerElement: true
+- tapOn: "Done"
+- extendedWaitUntil:
+    visible: "Profile"
+    timeout: 60000
+- assertVisible: "Home"
+- assertVisible: "Assets"
+- assertVisible: "Profile"
+- takeScreenshot: 02_org_main_shell
+- runScript:
+    file: ../scripts/assert_org_created.js
+    env:
+      NAME: ${NEW_ORG_NAME}
+      EMAIL: ${FOUNDER_EMAIL}
+      DEPARTMENTS: "Finance,IT"

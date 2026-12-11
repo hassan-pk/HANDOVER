@@ -1,0 +1,35 @@
+# Role restrictions: a plain member sees the organization's assets but no manager actions (no
+# "Add asset", no Edit on an asset, no "Invite people"), and the API refuses the same writes.
+appId: com.handover.app.debug
+tags: [permissions, robustness]
+---
+- runFlow:
+    file: ../subflows/login.yaml
+    env:
+      EMAIL: ${MEMBER_EMAIL}
+- tapOn:
+    text: "Assets"
+    rightOf: "Home"   # the bottom-navigation tab, not M4's "Assets" section on Home
+- scrollUntilVisible:          # the list is long once other flows have added assets
+    element: ${QR_ASSET_NAME}
+    timeout: 60000
+- assertVisible: "Scan QR code"
+# NOTE: the manager's "Add asset" FAB exposes no accessibility label (see 15_accessibility_labels),
+# so this assertion alone cannot tell it apart; the screenshot and the API checks below can.
+- assertNotVisible: "Add asset"
+- takeScreenshot: 13_member_assets
+- tapOn: ${QR_ASSET_NAME}
+- extendedWaitUntil:
+    visible: "Details"
+    timeout: 30000
+- assertNotVisible: "Edit"
+- assertNotVisible: "More actions"
+- takeScreenshot: 13_member_asset_details
+- back
+- tapOn: "Profile"
+- scrollUntilVisible:
+    element: "Sign out"
+    timeout: 30000
+- assertNotVisible: "Invite people"
+- takeScreenshot: 13_member_profile
+- runScript: ../scripts/assert_member_cannot_write.js

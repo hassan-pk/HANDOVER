@@ -1,0 +1,44 @@
+# The owner adds an asset with its details. The app shows it recorded (server tag and QR label),
+# it is in the list, and exactly one matching row exists on the server.
+appId: com.handover.app.debug
+tags: [assets]
+---
+- runFlow:
+    file: ../subflows/login.yaml
+    env:
+      EMAIL: ${OWNER_EMAIL}
+- tapOn:
+    text: "Assets"
+    rightOf: "Home"   # the bottom-navigation tab, not M4's "Assets" section on Home
+- scrollUntilVisible:          # the list is long once other flows have added assets
+    element: ${QR_ASSET_NAME}
+    timeout: 60000
+- runFlow: ../subflows/open_add_asset.yaml
+- runFlow:
+    file: ../subflows/fill_asset_form.yaml
+    env:
+      NAME: "E2E Laptop ${RUN_ID}"
+      SERIAL: "SN-${RUN_ID}"
+- takeScreenshot: 04_asset_form
+- tapOn: "Save asset"
+# Asset details: once the outbox has sent it, the server's tag and the QR label appear.
+- extendedWaitUntil:
+    visible: "AST-\\d+"
+    timeout: 90000
+- scrollUntilVisible:
+    element: "Share label"
+    timeout: 30000
+- takeScreenshot: 04_asset_recorded
+- runScript:
+    file: ../scripts/assert_asset.js
+    env:
+      NAME: "E2E Laptop ${RUN_ID}"
+      COUNT: "1"
+      SERIAL: "SN-${RUN_ID}"
+- back
+- scrollUntilVisible:          # newest first: back at the top of the list
+    element: "E2E Laptop ${RUN_ID}"
+    direction: UP
+    timeout: 30000
+- assertNotVisible: "Not yet recorded"
+- takeScreenshot: 04_asset_in_list

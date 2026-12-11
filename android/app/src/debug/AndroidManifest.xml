@@ -1,0 +1,7 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Debug builds only: lets the app reach a local Supabase stack over plain HTTP (emulator host
+     alias 10.0.2.2, or localhost through `adb reverse`). Used by the E2E pipeline
+     (.github/workflows/android-e2e.yml). Release builds keep the platform default: HTTPS only. -->
+<manifest xmlns:android="http://schemas.android.com/apk/res/android">
+    <application android:networkSecurityConfig="@xml/network_security_config_debug" />
+</manifest>

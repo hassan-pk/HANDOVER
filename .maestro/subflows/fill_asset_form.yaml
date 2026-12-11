@@ -1,0 +1,34 @@
+# On "Add asset": fill name, category, brand, model and serial number. Leaves the tag empty so the
+# server assigns the next AST-#### number. Inputs: NAME, SERIAL.
+appId: com.handover.app.debug
+---
+- extendedWaitUntil:
+    visible: "Asset tag.*"   # "Save asset" is below the fold
+    timeout: 30000
+- tapOn: "Name"
+- inputText: ${NAME}
+- hideKeyboard
+- tapOn: "Category"
+- inputText: "Laptop"
+- hideKeyboard
+- scrollUntilVisible:
+    element: "Brand"
+    centerElement: true
+- tapOn: "Brand"
+- inputText: "Dell"
+- hideKeyboard
+- scrollUntilVisible:
+    element: "Model"
+    centerElement: true
+- tapOn: "Model"
+- inputText: "Latitude 7450"
+- hideKeyboard
+- scrollUntilVisible:
+    element: "Serial number"
+    centerElement: true
+- tapOn: "Serial number"
+- inputText: ${SERIAL}
+- hideKeyboard
+- scrollUntilVisible:
+    element: "Save asset"
+    centerElement: true

@@ -1,0 +1,92 @@
+#!/usr/bin/env bash
+# Seeds the LOCAL Supabase stack with the accounts and data the Maestro flows use, and writes them
+# to build/e2e/seed.env (KEY=VALUE, one per line) for scripts/e2e/run-maestro.sh.
+#
+# Everything goes through the real public interfaces, so seeded state passes every business rule:
+#   - users: Auth admin API (confirmed, like a user who clicked the email link)
+#   - organization, invitations, memberships, assets: the app's RPCs, called AS those users
+# The only service-role write is the plan upgrade of the seeded organization (a manual grant, as
+# sales would do), so member/asset limits of the free plan do not interfere with the flows.
+#
+# Every run uses fresh e-mail addresses (RUN_ID suffix), so it can run again on the same stack.
+#
+# Usage: scripts/e2e/seed.sh            (needs `supabase start` running, curl and jq)
+
+source "$(dirname "${BASH_SOURCE[0]}")/lib.sh"
+load_supabase_env
+
+RUN_ID="${RUN_ID:-$(date +%s)}"
+PASSWORD="${E2E_PASSWORD:-E2ePassw0rd2026}"
+email_for() { printf 'e2e-%s-%s@example.com' "$1" "$RUN_ID"; }
+
+OWNER_EMAIL="$(email_for owner)"
+MEMBER_EMAIL="$(email_for member)"
+MEMBER2_EMAIL="$(email_for member2)"
+FOUNDER_EMAIL="$(email_for founder)"
+JOINER_EMAIL="$(email_for joiner)"
+TZ_USER_EMAIL="$(email_for tz)"
+UI_INVITEE_EMAIL="$(email_for invitee)"
+NEW_USER_EMAIL="$(email_for new)"
+ORG_NAME="E2E Org $RUN_ID"
+NEW_ORG_NAME="Founder Org $RUN_ID"
+QR_ASSET_NAME="QR Laptop $RUN_ID"
+
+log "Run $RUN_ID: creating users"
+create_user "$OWNER_EMAIL" "$PASSWORD" "Olivia Owner" >/dev/null
+create_user "$MEMBER_EMAIL" "$PASSWORD" "Mo Member" >/dev/null
+create_user "$MEMBER2_EMAIL" "$PASSWORD" "Mia Member" >/dev/null
+create_user "$FOUNDER_EMAIL" "$PASSWORD" "Fred Founder" >/dev/null
+create_user "$JOINER_EMAIL" "$PASSWORD" "Jo Joiner" >/dev/null
+create_user "$TZ_USER_EMAIL" "$PASSWORD" "Tia Zone" >/dev/null
+# NEW_USER_EMAIL is NOT created: the registration flow signs it up through the app.
+
+OWNER_TOKEN="$(sign_in "$OWNER_EMAIL" "$PASSWORD")"
+MEMBER_TOKEN="$(sign_in "$MEMBER_EMAIL" "$PASSWORD")"
+MEMBER2_TOKEN="$(sign_in "$MEMBER2_EMAIL" "$PASSWORD")"
+
+log "Creating organization '$ORG_NAME' as the owner"
+ORG_ID="$(rpc "$OWNER_TOKEN" create_organization \
+  "$(jq -nc --arg n "$ORG_NAME" '{p_name:$n, p_timezone:"Europe/London", p_department_names:["IT","Operations"]}')" \
+  | jq -r .organization_id)"
+[[ "$ORG_ID" =~ ^[0-9a-f-]{36}$ ]] || die "create_organization returned no id"
+
+# Manual plan grant (service role), as sales would do: the free plan allows only 3 members.
+http PATCH "/rest/v1/subscriptions?organization_id=eq.$ORG_ID" '{"tier":"business","provider":"manual","status":"active"}' >/dev/null
+
+log "Inviting and adding the members"
+for pair in "$MEMBER_EMAIL:$MEMBER_TOKEN" "$MEMBER2_EMAIL:$MEMBER2_TOKEN"; do
+  email="${pair%%:*}" token="${pair#*:}"
+  invite="$(rpc "$OWNER_TOKEN" create_invitation \
+    "$(jq -nc --arg o "$ORG_ID" --arg e "$email" '{p_organization_id:$o, p_email:$e, p_role:"member"}')" | jq -r .token)"
+  rpc "$token" accept_invitation "$(jq -nc --arg t "$invite" '{p_token:$t}')" >/dev/null
+done
+
+log "Creating the asset used by the QR flow"
+QR_TOKEN="$(rpc "$OWNER_TOKEN" create_asset "$(jq -nc --arg c "$(uuid)" --arg o "$ORG_ID" --arg n "$QR_ASSET_NAME" \
+  '{p:{client_id:$c, organization_id:$o, name:$n, category:"Laptop", brand:"Lenovo", serial_number:"QR-SERIAL-1"}}')" \
+  | jq -r .qr_token)"
+[[ -n "$QR_TOKEN" && "$QR_TOKEN" != null ]] || die "create_asset returned no qr_token"
+
+# Values for the flows. API_URL is the HOST view of the stack (Maestro's JavaScript runs on the
+# host, not on the device); the app itself is built with http://10.0.2.2:54321.
+cat > "$E2E_OUT/seed.env" <<ENV
+RUN_ID=$RUN_ID
+PASSWORD=$PASSWORD
+OWNER_EMAIL=$OWNER_EMAIL
+MEMBER_EMAIL=$MEMBER_EMAIL
+MEMBER2_EMAIL=$MEMBER2_EMAIL
+FOUNDER_EMAIL=$FOUNDER_EMAIL
+JOINER_EMAIL=$JOINER_EMAIL
+TZ_USER_EMAIL=$TZ_USER_EMAIL
+UI_INVITEE_EMAIL=$UI_INVITEE_EMAIL
+NEW_USER_EMAIL=$NEW_USER_EMAIL
+ORG_NAME=$ORG_NAME
+ORG_ID=$ORG_ID
+NEW_ORG_NAME=$NEW_ORG_NAME
+QR_ASSET_NAME=$QR_ASSET_NAME
+QR_TOKEN=$QR_TOKEN
+API_URL=$API_URL
+ANON_KEY=$ANON_KEY
+SERVICE_ROLE_KEY=$SERVICE_ROLE_KEY
+ENV
+log "Seed written to $E2E_OUT/seed.env (org $ORG_ID)"

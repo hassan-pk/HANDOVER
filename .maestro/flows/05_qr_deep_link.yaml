@@ -1,0 +1,25 @@
+# QR resolution. The emulator camera cannot see a printed label, so the scan itself is NOT tested
+# here (reported as NOT RUN). This flow drives the same resolution path the scanner uses, through
+# the QR payload as a link: handover://a/<qr_token> → resolve_qr → Asset details. An unknown token
+# must be refused.
+appId: com.handover.app.debug
+tags: [assets, qr]
+---
+- runFlow:
+    file: ../subflows/login.yaml
+    env:
+      EMAIL: ${OWNER_EMAIL}
+- openLink: "handover://a/${QR_TOKEN}"
+- extendedWaitUntil:
+    visible: ${QR_ASSET_NAME}
+    timeout: 60000
+- scrollUntilVisible:
+    element: "QR-SERIAL-1"
+    timeout: 30000
+- takeScreenshot: 05_qr_resolved_asset
+- back
+- openLink: "handover://a/AAAAAAAAAAAAAAAAAAAAAA"
+- extendedWaitUntil:
+    visible: "Not in your organization"
+    timeout: 60000
+- takeScreenshot: 05_qr_unknown_token

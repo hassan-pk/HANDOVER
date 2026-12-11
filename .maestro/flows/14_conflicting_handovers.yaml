@@ -1,0 +1,35 @@
+# ─────────────────────────────────────────────────────────────────────────────────────────────
+# REQUIRES M4 (handover screens, branch claude/m4-android; not on main yet). The default CI run
+# excludes the `requires-m4` tag and reports this flow NOT RUN ("feature not merged"); the
+# `m4-preview` job runs it against an APK built from claude/m4-android. Texts are from that
+# branch: android/feature/handover/src/main/res/values/strings.xml and feature/assets strings.
+# Remove the tag (and the excludeTags entry in .maestro/config.yaml) once M4 is on main.
+# ─────────────────────────────────────────────────────────────────────────────────────────────
+# Conflict: the asset already has a pending handover (submitted through the API). Its details
+# must say so instead of offering a second handover, and the server keeps exactly that one.
+appId: com.handover.app.debug
+tags: [requires-m4, handovers, robustness]
+---
+- runScript:
+    file: ../scripts/m4_handover_via_api.js
+    env:
+      ASSET_NAME: "Conflict ${RUN_ID}"
+      RECEIVER_EMAIL: ${MEMBER2_EMAIL}
+      RESPOND: submit
+- runFlow:
+    file: ../subflows/login.yaml
+    env:
+      EMAIL: ${OWNER_EMAIL}
+- openLink: "handover://a/${output.assetQrToken}"
+- extendedWaitUntil:
+    visible: "Conflict ${RUN_ID}"
+    timeout: 60000
+- scrollUntilVisible:
+    element: "A handover of this asset is waiting for a response."
+    timeout: 90000
+- takeScreenshot: 14_conflict_blocked
+- runScript:
+    file: ../scripts/m4_assert_handover.js
+    env:
+      ASSET_ID: ${output.assetId}
+      STATUS: pending
