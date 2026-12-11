@@ -80,6 +80,7 @@
     <string name="error_rule_asset_not_found">This asset isn’t in your organization, or it no longer exists.</string>
     <string name="error_rule_asset_tag_taken">Another asset in your organization already uses this tag.</string>
     <string name="error_rule_asset_status_managed">An asset’s “assigned” status changes only through a handover.</string>
+    <string name="error_rule_asset_has_pending_handover">This asset already has a handover waiting for a response. Wait for it to be answered, or cancel it first.</string>
     <string name="error_rule_asset_assigned">This asset is assigned to someone. It must be returned before it can be archived.</string>
     <string name="error_rule_member_holds_assets">You still have items assigned to you. Return them first.</string>
     <string name="error_rule_owner_must_transfer">You own an organization with other members. Make someone else the owner first.</string>

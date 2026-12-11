@@ -4,6 +4,7 @@
 plugins {
     alias(libs.plugins.handover.android.library)
     alias(libs.plugins.handover.android.compose)
+    alias(libs.plugins.handover.android.robolectric)
 }
 
 dependencies {
