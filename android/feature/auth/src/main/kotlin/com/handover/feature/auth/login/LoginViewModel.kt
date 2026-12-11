@@ -1,0 +1,85 @@
+package com.handover.feature.auth.login
+
+import androidx.compose.foundation.text.input.TextFieldState
+import androidx.lifecycle.ViewModel
+import androidx.lifecycle.viewModelScope
+import com.handover.core.common.result.AppError
+import com.handover.core.common.result.Outcome
+import com.handover.core.data.auth.AuthRepository
+import com.handover.feature.auth.common.FieldError
+import com.handover.feature.auth.common.validateEmail
+import com.handover.feature.auth.google.GoogleSignInError
+import dagger.hilt.android.lifecycle.HiltViewModel
+import javax.inject.Inject
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.flow.update
+import kotlinx.coroutines.launch
+
+data class LoginUiState(
+    val emailError: FieldError? = null,
+    val passwordError: FieldError? = null,
+    val isSigningIn: Boolean = false,
+    val isGoogleSigningIn: Boolean = false,
+    /** Null hides the Google button (no web client ID in this build). */
+    val googleServerClientId: String? = null,
+    val error: AppError? = null,
+    val googleError: GoogleSignInError? = null,
+) {
+    val isBusy: Boolean get() = isSigningIn || isGoogleSigningIn
+}
+
+/**
+ * Email and Google sign-in. On success nothing navigates from here: the app's root state moves
+ * on when the session changes, so the loading state is kept until this screen is replaced.
+ */
+@HiltViewModel
+class LoginViewModel @Inject constructor(
+    private val authRepository: AuthRepository,
+) : ViewModel() {
+
+    val email = TextFieldState()
+    val password = TextFieldState()
+
+    private val _uiState = MutableStateFlow(LoginUiState(googleServerClientId = authRepository.googleServerClientId))
+    val uiState: StateFlow<LoginUiState> = _uiState.asStateFlow()
+
+    fun signIn() {
+        if (_uiState.value.isBusy) return
+        val email = email.text.toString().trim()
+        val password = password.text.toString()
+        val emailError = validateEmail(email)
+        val passwordError = if (password.isEmpty()) FieldError.Required else null
+        _uiState.update { it.copy(emailError = emailError, passwordError = passwordError, error = null, googleError = null) }
+        if (emailError != null || passwordError != null) return
+
+        _uiState.update { it.copy(isSigningIn = true) }
+        viewModelScope.launch {
+            val result = authRepository.signIn(email, password)
+            _uiState.update { it.copy(isSigningIn = result is Outcome.Success, error = (result as? Outcome.Failure)?.error) }
+        }
+    }
+
+    /** The Google account picker is about to be shown. Returns false if another sign-in is running. */
+    fun onGoogleSignInStarted(): Boolean {
+        if (_uiState.value.isBusy || _uiState.value.googleServerClientId == null) return false
+        _uiState.update { it.copy(isGoogleSigningIn = true, error = null, googleError = null) }
+        return true
+    }
+
+    fun onGoogleIdToken(idToken: String, rawNonce: String) {
+        viewModelScope.launch {
+            val result = authRepository.signInWithGoogle(idToken, rawNonce)
+            _uiState.update { it.copy(isGoogleSigningIn = result is Outcome.Success, error = (result as? Outcome.Failure)?.error) }
+        }
+    }
+
+    fun onGoogleSignInCancelled() {
+        _uiState.update { it.copy(isGoogleSigningIn = false) }
+    }
+
+    fun onGoogleSignInFailed(error: GoogleSignInError) {
+        _uiState.update { it.copy(isGoogleSigningIn = false, googleError = error) }
+    }
+}
