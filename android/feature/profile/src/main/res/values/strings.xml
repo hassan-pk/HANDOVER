@@ -8,4 +8,28 @@
     <string name="profile_sign_out_title">Sign out?</string>
     <string name="profile_sign_out_message">Data stored on this phone will be removed. Your records stay safe on the server.</string>
     <string name="profile_cancel">Cancel</string>
+    <string name="profile_delete_account">Delete account</string>
+
+    <!-- Delete account (docs/api/account-deletion.md) -->
+    <string name="delete_title">Delete your account</string>
+    <string name="delete_checking">Checking what deletion would change…</string>
+    <string name="delete_load_failed">Couldn’t check your account.</string>
+    <string name="delete_try_again">Try again</string>
+    <string name="delete_blocked_title">You can’t delete your account yet</string>
+    <string name="delete_blocker_holds_assets">You still have items assigned to you in %1$s. Return them (a return is recorded like any handover) before deleting your account.</string>
+    <string name="delete_blocker_owner">You own %1$s, which has other active members. Make someone else the owner first.</string>
+    <string name="delete_blocker_race">Something changed while you were deleting. Check again.</string>
+    <string name="delete_check_again">Check again</string>
+    <string name="delete_what_happens">What happens</string>
+    <string name="delete_effect_sign_in">You can no longer sign in, on any device.</string>
+    <string name="delete_effect_profile">Your name is replaced with “Deleted user” and your email address, phone number and profile picture are removed.</string>
+    <string name="delete_effect_memberships">You leave every organization you belong to.</string>
+    <string name="delete_effect_archive">%1$s has no other members. It will be archived.</string>
+    <string name="delete_what_is_kept">What is kept</string>
+    <string name="delete_kept_records">Completed handover records you took part in, including confirmations, photos, signatures and receipts, stay with each organization as its records and show you as “Deleted user”.</string>
+    <string name="delete_confirm_label">Type DELETE to confirm</string>
+    <string name="delete_confirm_hint">This can’t be undone.</string>
+    <string name="delete_confirm_button">Delete my account</string>
+    <string name="delete_incomplete">Your data was deleted, but the last step didn’t finish. Try again to complete it.</string>
+    <string name="delete_finish">Finish deleting</string>
 </resources>

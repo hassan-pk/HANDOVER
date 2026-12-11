@@ -24,8 +24,6 @@ import androidx.navigation.compose.composable
 import androidx.navigation.compose.currentBackStackEntryAsState
 import androidx.navigation.compose.rememberNavController
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.outlined.Home
-import androidx.compose.material.icons.outlined.Inventory2
 import androidx.compose.material.icons.outlined.Notifications
 import androidx.compose.material.icons.outlined.SwapHoriz
 import com.handover.app.R
@@ -40,7 +38,16 @@ import com.handover.feature.organization.navigation.InviteMembersRoute
 import com.handover.feature.organization.navigation.JoinOrganizationRoute
 import com.handover.feature.organization.navigation.inviteMembersScreen
 import com.handover.feature.organization.navigation.joinOrganizationScreen
+import com.handover.feature.assets.list.AssetsTab
+import com.handover.feature.assets.navigation.AssetDetailsRoute
+import com.handover.feature.assets.navigation.AssetEditRoute
+import com.handover.feature.assets.navigation.assetDetailsScreen
+import com.handover.feature.assets.navigation.assetEditScreen
 import com.handover.feature.profile.ProfileTab
+import com.handover.feature.profile.delete.DeleteAccountRoute
+import com.handover.feature.profile.delete.deleteAccountScreen
+import com.handover.feature.scanner.ScannerRoute
+import com.handover.feature.scanner.scannerScreen
 
 /**
  * App shell for a user with an organization: bottom navigation across the five top-level
@@ -53,6 +60,8 @@ import com.handover.feature.profile.ProfileTab
 fun HandoverApp(
     pendingInviteToken: String?,
     onInviteTokenConsumed: () -> Unit,
+    pendingAssetToken: String?,
+    onAssetTokenConsumed: () -> Unit,
     navController: NavHostController = rememberNavController(),
 ) {
     val backStackEntry by navController.currentBackStackEntryAsState()
@@ -64,6 +73,14 @@ fun HandoverApp(
         if (pendingInviteToken != null) {
             navController.navigate(JoinOrganizationRoute(pendingInviteToken))
             onInviteTokenConsumed()
+        }
+    }
+
+    // An asset link (or a QR code read by the system camera): resolve it like a scan.
+    LaunchedEffect(pendingAssetToken) {
+        if (pendingAssetToken != null) {
+            navController.navigate(ScannerRoute(pendingAssetToken))
+            onAssetTokenConsumed()
         }
     }
 
@@ -85,10 +102,14 @@ fun HandoverApp(
             modifier = Modifier.padding(padding).consumeWindowInsets(padding),
         ) {
             composable<HomeRoute> {
-                EmptyState(Icons.Outlined.Home, stringResource(R.string.home_empty_title), stringResource(R.string.home_empty_message))
+                HomeTab(onScan = { navController.navigate(ScannerRoute()) })
             }
             composable<AssetsRoute> {
-                EmptyState(Icons.Outlined.Inventory2, stringResource(R.string.assets_empty_title), stringResource(R.string.assets_empty_message))
+                AssetsTab(
+                    onOpenAsset = { navController.navigate(AssetDetailsRoute(it)) },
+                    onAddAsset = { navController.navigate(AssetEditRoute()) },
+                    onScan = { navController.navigate(ScannerRoute()) },
+                )
             }
             composable<HandoversRoute> {
                 EmptyState(Icons.Outlined.SwapHoriz, stringResource(R.string.handovers_empty_title), stringResource(R.string.handovers_empty_message))
@@ -100,8 +121,32 @@ fun HandoverApp(
                 ProfileTab(
                     onInvitePeople = { id, name -> navController.navigate(InviteMembersRoute(id, name)) },
                     onJoinOrganization = { navController.navigate(JoinOrganizationRoute()) },
+                    onDeleteAccount = { navController.navigate(DeleteAccountRoute) },
                 )
             }
+            scannerScreen(
+                onClose = navController::popBackStack,
+                // The details replace the scanner, so Back returns to where the scan started.
+                onAssetResolved = { key ->
+                    navController.navigate(AssetDetailsRoute(key)) { popUpTo<ScannerRoute> { inclusive = true } }
+                },
+            )
+            assetDetailsScreen(
+                onBack = navController::popBackStack,
+                onEdit = { key -> navController.navigate(AssetEditRoute(key)) },
+            )
+            assetEditScreen(
+                onBack = navController::popBackStack,
+                onSaved = { key, isNew ->
+                    if (isNew) {
+                        // A new asset opens its details (QR label next); Back returns to the list.
+                        navController.navigate(AssetDetailsRoute(key)) { popUpTo<AssetEditRoute> { inclusive = true } }
+                    } else {
+                        navController.popBackStack()
+                    }
+                },
+            )
+            deleteAccountScreen(onBack = navController::popBackStack)
             inviteMembersScreen(onBack = navController::popBackStack, onDone = navController::popBackStack)
             joinOrganizationScreen(
                 onBack = navController::popBackStack,

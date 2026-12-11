@@ -12,6 +12,7 @@ import com.handover.core.testing.MainDispatcherRule
 import com.handover.core.testing.data.FakeAuthRepository
 import com.handover.core.testing.data.FakeOnboardingStore
 import com.handover.core.testing.data.FakeOrganizationRepository
+import com.handover.core.testing.data.FakeSyncScheduler
 import com.handover.core.testing.data.membership
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNull
@@ -28,7 +29,9 @@ class AppViewModelTest {
     private val onboarding = FakeOnboardingStore(initiallyCompleted = true)
     private val savedState = SavedStateHandle()
 
-    private fun viewModel() = AppViewModel(savedState, auth, organizations, onboarding)
+    private val sync = FakeSyncScheduler()
+
+    private fun viewModel() = AppViewModel(savedState, auth, organizations, onboarding, sync)
 
     private val signedIn = SessionState.SignedIn("user-1", "sam@example.com")
 
@@ -125,6 +128,35 @@ class AppViewModelTest {
         assertEquals("token-123", vm.pendingInviteToken.value)
         vm.onInviteTokenConsumed()
         assertNull(vm.pendingInviteToken.value)
+    }
+
+    @Test
+    fun `sync starts once the user is in an organization and again on return to the foreground`() {
+        val vm = viewModel()
+        vm.onForeground()
+        assertEquals(0, sync.pulls)
+
+        organizations.serverMemberships = listOf(membership())
+        auth.session.value = signedIn
+        assertEquals(1, sync.periodicStarts)
+        assertEquals(1, sync.pulls)
+        assertEquals(1, sync.pushes)
+
+        vm.onForeground()
+        assertEquals(2, sync.pulls)
+        assertEquals(2, sync.pushes)
+    }
+
+    @Test
+    fun `an asset link opened while signed out waits for the main screen`() {
+        val vm = viewModel()
+        auth.session.value = SessionState.SignedOut
+        vm.onDeepLink(DeepLink.Asset("Xy7_k2Lm9QpR4tVw8zA1bC"))
+        assertEquals("Xy7_k2Lm9QpR4tVw8zA1bC", vm.pendingAssetToken.value)
+        // It survives process death like an invite.
+        assertEquals("Xy7_k2Lm9QpR4tVw8zA1bC", viewModel().pendingAssetToken.value)
+        vm.onAssetTokenConsumed()
+        assertNull(vm.pendingAssetToken.value)
     }
 
     @Test
