@@ -29,6 +29,7 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.input.KeyboardCapitalization
@@ -179,7 +180,11 @@ private fun CreateOrganizationError.message(): String = when (this) {
     CreateOrganizationError.DepartmentTooLong -> stringResource(R.string.create_org_error_department_too_long)
     CreateOrganizationError.DepartmentDuplicate -> stringResource(R.string.create_org_error_department_duplicate)
     CreateOrganizationError.TooManyDepartments ->
-        stringResource(R.string.create_org_error_too_many_departments, CreateOrganizationViewModel.MAX_DEPARTMENTS)
+        pluralStringResource(
+            R.plurals.create_org_error_too_many_departments,
+            CreateOrganizationViewModel.MAX_DEPARTMENTS,
+            CreateOrganizationViewModel.MAX_DEPARTMENTS,
+        )
 }
 
 @Preview

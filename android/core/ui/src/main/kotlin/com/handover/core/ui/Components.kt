@@ -61,7 +61,8 @@ fun HoTopAppBar(title: String, onBack: (() -> Unit)?, modifier: Modifier = Modif
 
 /**
  * A full-screen form: top bar, then a scrolling column that stays above the keyboard.
- * The top bar (with [topBarTitle]) is shown only when [onBack] is set; [heading] is the large title in the content.
+ * The top bar (with [topBarTitle]) is shown only when [onBack] is set; [heading] is the large title in the
+ * content and is omitted when empty.
  */
 @Composable
 fun FormScreen(
@@ -88,10 +89,14 @@ fun FormScreen(
                 .padding(horizontal = Spacing.screen, vertical = Spacing.xl),
             verticalArrangement = Arrangement.spacedBy(Spacing.lg),
         ) {
-            Column(verticalArrangement = Arrangement.spacedBy(Spacing.sm)) {
-                Text(heading, style = MaterialTheme.typography.headlineMedium, color = MaterialTheme.colorScheme.onBackground)
-                if (subtitle != null) {
-                    Text(subtitle, style = MaterialTheme.typography.bodyLarge, color = MaterialTheme.colorScheme.onSurfaceVariant)
+            if (heading.isNotEmpty() || subtitle != null) {
+                Column(verticalArrangement = Arrangement.spacedBy(Spacing.sm)) {
+                    if (heading.isNotEmpty()) {
+                        Text(heading, style = MaterialTheme.typography.headlineMedium, color = MaterialTheme.colorScheme.onBackground)
+                    }
+                    if (subtitle != null) {
+                        Text(subtitle, style = MaterialTheme.typography.bodyLarge, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                    }
                 }
             }
             content()

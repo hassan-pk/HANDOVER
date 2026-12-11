@@ -7,6 +7,7 @@ import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.autofill.ContentType
+import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.contentType
 import androidx.compose.ui.semantics.semantics
@@ -87,7 +88,7 @@ internal fun RegisterScreen(
         HoSecureTextField(
             state = password,
             label = stringResource(R.string.auth_password),
-            supportingText = stringResource(R.string.register_password_hint, Validation.MIN_PASSWORD_LENGTH),
+            supportingText = pluralStringResource(R.plurals.register_password_hint, Validation.MIN_PASSWORD_LENGTH, Validation.MIN_PASSWORD_LENGTH),
             error = uiState.passwordError?.message(),
             enabled = enabled,
             keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Password, imeAction = ImeAction.Next),

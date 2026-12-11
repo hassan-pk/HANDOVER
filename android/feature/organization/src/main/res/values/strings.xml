@@ -27,7 +27,10 @@
     <string name="create_org_error_timezone">Choose a time zone from the list.</string>
     <string name="create_org_error_department_too_long">Use at most 80 characters.</string>
     <string name="create_org_error_department_duplicate">This department is already in the list.</string>
-    <string name="create_org_error_too_many_departments">You can add up to %1$d departments now and more later.</string>
+    <plurals name="create_org_error_too_many_departments">
+        <item quantity="one">You can add up to %1$d department now and more later.</item>
+        <item quantity="other">You can add up to %1$d departments now and more later.</item>
+    </plurals>
 
     <string name="created_title">%1$s is ready</string>
     <string name="created_body">Invite your team so you can hand assets over to them. You can also do this later from your profile.</string>

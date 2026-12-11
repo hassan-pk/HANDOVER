@@ -83,7 +83,6 @@ internal class SupabaseAuthRemoteDataSource @Inject constructor(
 
     override suspend fun updatePassword(newPassword: String): Outcome<Unit> = safeCall {
         auth.updateUser { password = newPassword }
-        Unit
     }
 
     override suspend fun signOut(): Outcome<Unit> {

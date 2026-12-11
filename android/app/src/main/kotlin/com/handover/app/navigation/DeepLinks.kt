@@ -40,7 +40,7 @@ object DeepLinks {
             .filter { '=' in it }
             .associate { pair ->
                 val (key, value) = pair.split('=', limit = 2)
-                key to java.net.URLDecoder.decode(value, Charsets.UTF_8)
+                key to java.net.URLDecoder.decode(value, "UTF-8")
             }
     }
 }

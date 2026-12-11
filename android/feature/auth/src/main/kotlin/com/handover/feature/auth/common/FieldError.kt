@@ -1,6 +1,7 @@
 package com.handover.feature.auth.common
 
 import androidx.compose.runtime.Composable
+import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
 import com.handover.core.common.validation.Validation
 import com.handover.feature.auth.R
@@ -18,7 +19,7 @@ enum class FieldError {
 internal fun FieldError.message(): String = when (this) {
     FieldError.Required -> stringResource(R.string.auth_error_required)
     FieldError.InvalidEmail -> stringResource(R.string.auth_error_invalid_email)
-    FieldError.PasswordTooShort -> stringResource(R.string.auth_error_password_too_short, Validation.MIN_PASSWORD_LENGTH)
+    FieldError.PasswordTooShort -> pluralStringResource(R.plurals.auth_error_password_too_short, Validation.MIN_PASSWORD_LENGTH, Validation.MIN_PASSWORD_LENGTH)
     FieldError.PasswordsDoNotMatch -> stringResource(R.string.auth_error_passwords_do_not_match)
     FieldError.TooLong -> stringResource(R.string.auth_error_too_long)
 }

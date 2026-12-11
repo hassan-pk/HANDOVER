@@ -100,7 +100,6 @@ internal class SupabaseOrganizationRemoteDataSource @Inject constructor(
 
     override suspend fun revokeInvitation(invitationId: String): Outcome<Unit> = safeCall {
         postgrest.rpc("revoke_invitation", buildJsonObject { put("p_invitation_id", invitationId) })
-        Unit
     }
 
     private suspend inline fun <reified T> rpc(

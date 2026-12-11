@@ -6,7 +6,10 @@
 
     <string name="auth_error_required">This field is required.</string>
     <string name="auth_error_invalid_email">Enter a valid email address.</string>
-    <string name="auth_error_password_too_short">Use at least %1$d characters.</string>
+    <plurals name="auth_error_password_too_short">
+        <item quantity="one">Use at least %1$d character.</item>
+        <item quantity="other">Use at least %1$d characters.</item>
+    </plurals>
     <string name="auth_error_passwords_do_not_match">The passwords don’t match.</string>
     <string name="auth_error_too_long">This is too long.</string>
 
@@ -24,7 +27,10 @@
     <string name="register_title">Create your account</string>
     <string name="register_subtitle">You’ll use it to send, receive and confirm handovers.</string>
     <string name="register_full_name">Full name</string>
-    <string name="register_password_hint">At least %1$d characters.</string>
+    <plurals name="register_password_hint">
+        <item quantity="one">At least %1$d character.</item>
+        <item quantity="other">At least %1$d characters.</item>
+    </plurals>
     <string name="register_confirm_password">Confirm password</string>
     <string name="register_create_account">Create account</string>
     <string name="register_have_account">I already have an account</string>
