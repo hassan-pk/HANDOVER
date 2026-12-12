@@ -442,7 +442,7 @@ select is(
   (select count(*)::int from public.audit_logs
    where entity_id = ((select r from inv)->>'invitation_id')::uuid
      and coalesce(after ->> 'email_sha256', before ->> 'email_sha256') = private.sha256_hex('new.person@example.com')),
-  4, 'insert, update and both RPC entries carry sha256(lower(email)) instead');
+  5, 'insert, both updates (email status, revoke) and both RPC entries carry sha256(lower(email)) instead');
 select is(private.audit_redact('{"email":" A@B.co ","purchase_token":"x","token_hash":"y","k":1}'::jsonb),
   jsonb_build_object('k', 1, 'email_sha256', private.sha256_hex('a@b.co')),
   'audit_redact hashes email and drops secrets');
