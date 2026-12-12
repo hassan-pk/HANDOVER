@@ -135,7 +135,10 @@ jobs:
         run: |
           prerelease=""
           if [[ "${GITHUB_REF_NAME}" == *-* ]]; then prerelease="--prerelease"; fi
-          gh release create "${GITHUB_REF_NAME}" "${DIST}/${NAME}.apk" \
+          # Also attached as handover.apk: the stable name behind
+          # releases/latest/download/handover.apk, the invitation page's "Download the app" link.
+          cp "${DIST}/${NAME}.apk" "${DIST}/handover.apk"
+          gh release create "${GITHUB_REF_NAME}" "${DIST}/${NAME}.apk" "${DIST}/handover.apk" \
             --title "Handover ${GITHUB_REF_NAME}" \
             --generate-notes ${prerelease}
 

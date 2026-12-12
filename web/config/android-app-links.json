@@ -1,0 +1,15 @@
+{
+  "$comment": "Android App Links for https://<web>/invite/* (served as /.well-known/assetlinks.json by vite.config.ts). List the SHA-256 fingerprint of every certificate that signs an APK users install: the release upload key, the Google Play app signing key (Play Console > Setup > App signing) and any debug keystore used for testing. See docs/ops/email.md#android-app-links.",
+  "apps": [
+    {
+      "package": "com.handover.app",
+      "sha256_cert_fingerprints": []
+    },
+    {
+      "package": "com.handover.app.debug",
+      "sha256_cert_fingerprints": [
+        "59:B4:82:52:84:07:8E:09:69:54:11:63:87:5B:D4:9A:B3:78:EF:A4:99:9C:D3:24:71:5F:EA:C0:FA:04:75:5B"
+      ]
+    }
+  ]
+}

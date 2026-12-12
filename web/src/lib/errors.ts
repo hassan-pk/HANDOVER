@@ -39,6 +39,7 @@ export const RULE_MESSAGES: Record<string, string> = {
   MEMBER_HOLDS_ASSETS: 'This person still holds assets.',
   OWNER_MUST_TRANSFER: 'Transfer ownership first.',
   ACCOUNT_DELETED: 'This account has been deleted.',
+  RATE_LIMITED: 'Please wait a moment and try again.',
 };
 
 const RULE_FALLBACK_DETAIL: Record<string, string> = {

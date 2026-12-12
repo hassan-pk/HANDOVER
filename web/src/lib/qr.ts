@@ -6,8 +6,12 @@ export function assetQrPayload(qrToken: string): string {
   return `handover://a/${qrToken}`;
 }
 
-export function inviteLink(token: string): string {
-  return `handover://invite/${token}`;
+/**
+ * The shareable invitation link: the public landing page `/invite/<token>` on this web app, which
+ * opens the Android app (or explains how to install it). Same link as in the invitation email.
+ */
+export function inviteLink(token: string, origin: string = window.location.origin): string {
+  return `${origin.replace(/\/+$/, '')}/invite/${encodeURIComponent(token)}`;
 }
 
 /** SVG data URL: crisp at any print size. */

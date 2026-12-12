@@ -59,7 +59,8 @@ describe('readSupabaseConfig', () => {
 describe('links', () => {
   it('builds the QR and invitation payloads', () => {
     expect(assetQrPayload('abc_DEF-123')).toBe('handover://a/abc_DEF-123');
-    expect(inviteLink('tok')).toBe('handover://invite/tok');
+    expect(inviteLink('tok', 'https://web.example/')).toBe('https://web.example/invite/tok');
+    expect(inviteLink('tok')).toBe(`${window.location.origin}/invite/tok`);
     expect(labelFileName('AST/0001 x')).toBe('label-AST-0001-x.png');
     expect(labelFileName('///')).toBe('label-asset.png');
   });

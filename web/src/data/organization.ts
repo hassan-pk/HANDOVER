@@ -106,12 +106,15 @@ export function useMembers(orgId: string) {
 
 /** Columns app users may read; `token_hash` is not granted and must never be requested. */
 const INVITATION_COLUMNS =
-  'id, organization_id, email, role, department_id, status, invited_by, expires_at, accepted_member_id, created_at, updated_at';
+  'id, organization_id, email, role, department_id, status, invited_by, expires_at, accepted_member_id, created_at, updated_at, email_status, email_error, email_queued_at, email_sent_at, email_send_count';
 
 export function useInvitations(orgId: string, enabled: boolean) {
   return useQuery({
     queryKey: orgKeys.invitations(orgId),
     enabled,
+    // While an email is being sent, follow it until it is delivered or fails.
+    refetchInterval: (query) =>
+      query.state.data?.some((i) => i.email_status === 'queued') ? 4000 : false,
     queryFn: async (): Promise<OrganizationInvitationRow[]> =>
       unwrap(
         await getSupabase()
@@ -144,6 +147,21 @@ export function useCreateInvitation(orgId: string) {
       void queryClient.invalidateQueries({ queryKey: orgKeys.invitations(orgId) });
       // Pending invitations count toward the seat usage shown by team_overview.
       void queryClient.invalidateQueries({ queryKey: ['org', orgId, 'teamOverview'] });
+    },
+  });
+}
+
+/**
+ * Sends a pending invitation again (at most once a minute). The server issues a new link, so the
+ * previous one stops working; the new token is returned for the share-link fallback.
+ */
+export function useResendInvitation(orgId: string) {
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: async (invitationId: string) =>
+      unwrap(await getSupabase().rpc('resend_invitation', { p_invitation_id: invitationId })),
+    onSuccess: () => {
+      void queryClient.invalidateQueries({ queryKey: orgKeys.invitations(orgId) });
     },
   });
 }

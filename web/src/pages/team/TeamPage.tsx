@@ -1,6 +1,14 @@
 import { useState } from 'react';
 import { useOrg } from '../../org/OrgContext';
-import { useDepartments, useInvitations, useRevokeInvitation } from '../../data/organization';
+import {
+  useDepartments,
+  useInvitations,
+  useResendInvitation,
+  useRevokeInvitation,
+} from '../../data/organization';
+import { canResendAt, emailStatusView } from '../../lib/invitationEmail';
+import { inviteLink } from '../../lib/qr';
+import { CopyLink } from './CopyLink';
 import { useTeamOverview } from '../../data/team';
 import { can, ROLE_LABEL } from '../../lib/roles';
 import { formatDate, formatDateTime } from '../../lib/format';
@@ -297,7 +305,9 @@ function PendingInvitations({
 }) {
   const { current } = useOrg();
   const revoke = useRevokeInvitation(current.organization.id);
+  const resend = useResendInvitation(current.organization.id);
   const [target, setTarget] = useState<OrganizationInvitationRow | null>(null);
+  const [resent, setResent] = useState<{ email: string; link: string } | null>(null);
   const [now] = useState(() => Date.now());
 
   return (
@@ -306,9 +316,17 @@ function PendingInvitations({
       description="Invitations that haven’t been accepted yet. Only owners and admins see these."
       padded={false}
     >
-      {revoke.isError && (
+      {(revoke.isError || resend.isError) && (
         <div className="p-5 pb-0">
-          <ErrorAlert error={revoke.error} />
+          <ErrorAlert error={revoke.isError ? revoke.error : resend.error} />
+        </div>
+      )}
+      {resent && (
+        <div className="space-y-3 p-5 pb-0">
+          <Alert tone="success" title={`Invitation sent again to ${resent.email}`}>
+            The previous link no longer works. You can also share the new link yourself.
+          </Alert>
+          <CopyLink label={`New invitation link for ${resent.email}`} link={resent.link} />
         </div>
       )}
       {loading ? (
@@ -325,6 +343,8 @@ function PendingInvitations({
         <ul className="divide-y divide-outline-variant">
           {invitations.map((inv) => {
             const expired = new Date(inv.expires_at).getTime() <= now;
+            const email = emailStatusView(inv.email_status, inv.email_error);
+            const tooSoon = canResendAt(inv.email_queued_at) > now;
             return (
               <li key={inv.id} className="flex flex-wrap items-center gap-x-4 gap-y-2 px-5 py-3">
                 <div className="min-w-0 flex-1">
@@ -337,6 +357,9 @@ function PendingInvitations({
                     · sent {formatDate(inv.created_at)}
                   </p>
                 </div>
+                <span title={email.hint}>
+                  <Badge tone={email.tone}>{email.label}</Badge>
+                </span>
                 {expired ? (
                   <Badge tone="warning">Expired</Badge>
                 ) : (
@@ -344,6 +367,22 @@ function PendingInvitations({
                     Expires {formatDateTime(inv.expires_at)}
                   </span>
                 )}
+                <Button
+                  size="sm"
+                  variant="ghost"
+                  disabled={tooSoon}
+                  title={tooSoon ? 'Sent less than a minute ago' : undefined}
+                  loading={resend.isPending && resend.variables === inv.id}
+                  onClick={() =>
+                    resend.mutate(inv.id, {
+                      onSuccess: (data) => {
+                        setResent({ email: inv.email, link: inviteLink(data.token) });
+                      },
+                    })
+                  }
+                >
+                  Resend
+                </Button>
                 <Button size="sm" variant="ghost" onClick={() => setTarget(inv)}>
                   Revoke
                 </Button>

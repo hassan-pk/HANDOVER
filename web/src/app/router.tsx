@@ -24,10 +24,13 @@ const AnalyticsPage = lazy(() => import('../pages/analytics/AnalyticsPage'));
 const ImportPage = lazy(() => import('../pages/assets/ImportPage'));
 const AccountPage = lazy(() => import('../pages/account/AccountPage'));
 const NotFoundPage = lazy(() => import('../pages/NotFoundPage'));
+const InvitePage = lazy(() => import('../pages/invite/InvitePage'));
 
 export function createAppRouter() {
   return createBrowserRouter([
     { path: '/login', element: <LoginPage />, errorElement: <RouteError /> },
+    // Public: the landing page of invitation emails (no sign-in).
+    { path: '/invite/:token', element: <InvitePage />, errorElement: <RouteError /> },
     { path: '/reset-password', element: <ResetPasswordPage />, errorElement: <RouteError /> },
     {
       path: '/reset-password/update',

@@ -106,7 +106,36 @@ export type OrganizationInvitationRow = {
   accepted_member_id: string | null;
   created_at: string;
   updated_at: string;
+  /** Delivery of the invitation email; null for invitations created before emails existed. */
+  email_status: InvitationEmailStatus | null;
+  /** Machine-readable reason of the last email failure, e.g. RESEND_NOT_CONFIGURED. */
+  email_error: string | null;
+  email_queued_at: string | null;
+  email_sent_at: string | null;
+  email_send_count: number;
 };
+
+export type InvitationEmailStatus = 'queued' | 'sent' | 'failed' | 'not_configured';
+
+/** create_invitation / resend_invitation. `token` is returned once and never stored. */
+export type InvitationIssued = {
+  invitation_id: string;
+  token: string;
+  expires_at: string;
+  email_status?: InvitationEmailStatus;
+};
+
+/** invitation_public_preview: callable without signing in; details only while pending. */
+export type InvitationPublicPreview =
+  | {
+      status: 'pending';
+      organization_name: string;
+      invited_by_name: string | null;
+      role: MemberRole;
+      email_masked: string | null;
+      expires_at: string;
+    }
+  | { status: 'invalid' | 'expired' | 'accepted' | 'revoked' };
 
 export type SubscriptionRow = {
   id: string;
@@ -744,9 +773,11 @@ export type Database = {
           p_role?: MemberRole;
           p_department_id?: string | null;
         };
-        Returns: { invitation_id: string; token: string; expires_at: string };
+        Returns: InvitationIssued;
       };
+      resend_invitation: { Args: { p_invitation_id: string }; Returns: InvitationIssued };
       revoke_invitation: { Args: { p_invitation_id: string }; Returns: undefined };
+      invitation_public_preview: { Args: { p_token: string }; Returns: InvitationPublicPreview };
       cancel_handover: {
         Args: { p_handover_id: string; p_reason?: string | null };
         Returns: HandoverObject;

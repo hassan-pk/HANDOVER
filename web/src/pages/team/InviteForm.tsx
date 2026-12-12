@@ -4,12 +4,12 @@ import { useCreateInvitation } from '../../data/organization';
 import { INVITABLE_ROLES, ROLE_LABEL } from '../../lib/roles';
 import { inviteLink } from '../../lib/qr';
 import { formatDateTime } from '../../lib/format';
-import type { DepartmentRow, MemberRole } from '../../lib/database.types';
+import type { DepartmentRow, InvitationEmailStatus, MemberRole } from '../../lib/database.types';
+import { CopyLink } from './CopyLink';
 import { Card } from '../../components/Card';
 import { SelectField, TextField } from '../../components/Field';
 import { Button } from '../../components/Button';
 import { Alert, ErrorAlert } from '../../components/Alert';
-import { Icon } from '../../components/Icon';
 import { EMAIL_RE } from '../../lib/validation';
 
 const ROLE_HINT: Record<Exclude<MemberRole, 'owner'>, string> = {
@@ -31,10 +31,12 @@ export function InviteForm({
   const [role, setRole] = useState<Exclude<MemberRole, 'owner'>>('member');
   const [departmentId, setDepartmentId] = useState('');
   const [emailError, setEmailError] = useState<string | undefined>();
-  const [result, setResult] = useState<{ link: string; email: string; expiresAt: string } | null>(
-    null,
-  );
-  const [copied, setCopied] = useState(false);
+  const [result, setResult] = useState<{
+    link: string;
+    email: string;
+    expiresAt: string;
+    emailStatus: InvitationEmailStatus | undefined;
+  } | null>(null);
 
   function submit(event: SubmitEvent) {
     event.preventDefault();
@@ -54,53 +56,36 @@ export function InviteForm({
             link: inviteLink(data.token),
             email: trimmed.toLowerCase(),
             expiresAt: data.expires_at,
+            emailStatus: data.email_status,
           });
-          setCopied(false);
         },
       },
     );
-  }
-
-  async function copy() {
-    if (!result) return;
-    try {
-      await navigator.clipboard.writeText(result.link);
-      setCopied(true);
-    } catch {
-      setCopied(false);
-    }
   }
 
   if (result) {
     return (
       <Card title="Invitation created">
         <div className="space-y-4">
-          <Alert tone="warning" title="Copy this link now — it’s shown only once">
-            Handover stores only a fingerprint of the link, so it can’t be shown again. If you lose
-            it, invite {result.email} again (the old link stops working).
-          </Alert>
-          <div>
-            <label htmlFor="invite-link" className="mb-1.5 block text-sm font-medium text-ink">
-              Invitation link for {result.email}
-            </label>
-            <div className="flex gap-2">
-              <input
-                id="invite-link"
-                readOnly
-                value={result.link}
-                onFocus={(e) => e.target.select()}
-                className="h-10 min-w-0 flex-1 rounded-lg border border-outline bg-surface-variant px-3 font-mono text-sm text-ink"
-              />
-              <Button variant="secondary" onClick={() => void copy()}>
-                <Icon name={copied ? 'check' : 'copy'} className="size-4" />
-                {copied ? 'Copied' : 'Copy'}
-              </Button>
-            </div>
-            <p className="mt-1.5 text-xs text-ink-muted" aria-live="polite">
-              {copied ? 'Link copied to the clipboard. ' : ''}Send it to them privately; it opens
-              the Handover app and expires {formatDateTime(result.expiresAt)}.
-            </p>
-          </div>
+          {result.emailStatus === 'queued' || result.emailStatus === 'sent' ? (
+            <Alert tone="success" title={`We’re emailing the invitation to ${result.email}`}>
+              They’ll get a link that opens the Handover app (or shows them how to install it) and
+              lets them set a password. You can follow the email’s delivery under Pending
+              invitations.
+            </Alert>
+          ) : (
+            <Alert tone="warning" title="The invitation couldn’t be emailed">
+              {result.emailStatus === 'not_configured'
+                ? 'Invitation emails aren’t set up for Handover yet.'
+                : 'Sending the email failed.'}{' '}
+              Copy the link below and send it to {result.email} yourself.
+            </Alert>
+          )}
+          <CopyLink
+            label={`Or share the invitation link with ${result.email}`}
+            link={result.link}
+            hint={`Shown only once: Handover keeps only a fingerprint of it. It expires ${formatDateTime(result.expiresAt)}.`}
+          />
           <div className="flex justify-end gap-2">
             <Button
               variant="secondary"
@@ -122,7 +107,7 @@ export function InviteForm({
   return (
     <Card
       title="Invite someone"
-      description="They’ll join with the role you choose once they accept in the Handover app."
+      description="We’ll email them a link to join with the role you choose. They accept in the Handover app."
     >
       <form noValidate onSubmit={submit} className="space-y-5">
         {create.isError && <ErrorAlert error={create.error} />}
