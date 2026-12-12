@@ -3,6 +3,7 @@
 | Document | Contents |
 |---|---|
 | [ARCHITECTURE.md](ARCHITECTURE.md) | Concise architecture overview: principles, system diagram, Android layers, sync, handover lifecycle, security model |
+| [ops/email.md](ops/email.md) | Owner setup for email: Resend (invitation emails), Supabase Auth SMTP, Vault and function secrets, Android App Links |
 | [HANDOVER_PROPOSAL.md](HANDOVER_PROPOSAL.md) | Full technical design: architecture, database schema, RLS, API (RPC, PostgREST, Edge Functions, Storage), navigation, roadmap M0 to M6, open questions |
 
 ## Proposal quick links
