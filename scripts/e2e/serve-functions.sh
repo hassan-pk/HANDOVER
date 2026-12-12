@@ -51,14 +51,22 @@ for i in $(seq 1 60); do
 done
 [[ "$code" == 401 ]] || { tail -n 50 "$E2E_OUT/functions-serve.log" >&2; die "generate-receipt not reachable (last HTTP $code)"; }
 log "Edge Functions are up (generate-receipt answered 401 without a secret, as expected)"
-for fn in send-invitation-email; do
-  code="$(curl -s -o /dev/null -w '%{http_code}' -X POST "$API_URL/functions/v1/$fn" \
-    -H 'Content-Type: application/json' -d '{}' || true)"
-  [[ "$code" == 401 ]] || die "$fn not reachable or not protected (HTTP $code, expected 401 without a secret)"
-done
-code="$(curl -s -o /dev/null -w '%{http_code}' -X POST "$API_URL/functions/v1/accept-invitation-signup" \
-  -H 'Content-Type: application/json' -d '{}' || true)"
-[[ "$code" == 400 ]] || die "accept-invitation-signup not reachable (HTTP $code, expected 400 for an empty body)"
+# Each function boots on its first request (a cold start can answer 502 for a while): retry.
+wait_for() { # function expected-status body
+  local fn="$1" want="$2" body="$3" code=""
+  for _ in $(seq 1 40); do
+    code="$(curl -s -o /dev/null -w '%{http_code}' -X POST "$API_URL/functions/v1/$fn" \
+      -H 'Content-Type: application/json' -d "$body" || true)"
+    [[ "$code" == "$want" ]] && return 0
+    sleep 3
+  done
+  tail -n 50 "$E2E_OUT/functions-serve.log" >&2
+  die "$fn not ready (last HTTP $code, expected $want)"
+}
+# Without the webhook secret send-invitation-email must refuse (401); an empty body is a 400 for
+# accept-invitation-signup (no token).
+wait_for send-invitation-email 401 '{}'
+wait_for accept-invitation-signup 400 '{}'
 log "Invitation functions are up"
 
 log "Writing Vault secrets in $DB_CONTAINER"
