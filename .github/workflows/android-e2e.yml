@@ -67,16 +67,16 @@ jobs:
           sudo udevadm control --reload-rules
           sudo udevadm trigger --name-match=kvm
 
-      - uses: actions/setup-java@v4
+      - uses: actions/setup-java@v6
         with:
           distribution: temurin
           java-version: 21
-      - uses: gradle/actions/setup-gradle@v4
+      - uses: gradle/actions/setup-gradle@v5
       # Resolving "latest" calls the GitHub API, which can be rate limited: retry once.
       - name: Set up Supabase CLI
         id: supabase-cli
         continue-on-error: true
-        uses: supabase/setup-cli@v1
+        uses: supabase/setup-cli@v3
         env:
           GITHUB_TOKEN: ${{ github.token }}
         with:
@@ -86,7 +86,7 @@ jobs:
         run: sleep 90
       - name: Set up Supabase CLI (retry)
         if: steps.supabase-cli.outcome == 'failure'
-        uses: supabase/setup-cli@v1
+        uses: supabase/setup-cli@v3
         env:
           GITHUB_TOKEN: ${{ github.token }}
         with:
@@ -124,7 +124,7 @@ jobs:
           "$HOME/.maestro/bin/maestro" --version
 
       - name: Cache AVD
-        uses: actions/cache@v4
+        uses: actions/cache@v6
         with:
           path: |
             ~/.android/avd/*
@@ -164,7 +164,7 @@ jobs:
 
       - name: Upload instrumented test reports
         if: always()
-        uses: actions/upload-artifact@v4
+        uses: actions/upload-artifact@v7
         with:
           name: e2e-${{ matrix.variant }}-instrumented-reports
           path: |
@@ -174,7 +174,7 @@ jobs:
 
       - name: Upload Maestro results (JUnit, screenshots, debug output)
         if: always()
-        uses: actions/upload-artifact@v4
+        uses: actions/upload-artifact@v7
         with:
           name: e2e-${{ matrix.variant }}-maestro
           path: build/maestro/
@@ -182,7 +182,7 @@ jobs:
 
       - name: Upload logs (logcat, Supabase, Edge Functions, stages)
         if: always()
-        uses: actions/upload-artifact@v4
+        uses: actions/upload-artifact@v7
         with:
           name: e2e-${{ matrix.variant }}-logs
           path: |
