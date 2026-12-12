@@ -24,3 +24,12 @@ enabled = false
 client_id = "env(SUPABASE_AUTH_GOOGLE_CLIENT_ID)"
 secret = "env(SUPABASE_AUTH_GOOGLE_SECRET)"
 skip_nonce_check = false
+
+# Invitation emails (docs/ops/email.md). Both authenticate callers themselves: the database calls
+# send-invitation-email with a shared secret, and accept-invitation-signup is used by invitees who
+# have no session yet (the invitation token is the credential).
+[functions.send-invitation-email]
+verify_jwt = false
+
+[functions.accept-invitation-signup]
+verify_jwt = false
