@@ -28,6 +28,9 @@ echo "::endgroup::"
 
 echo "::group::Install app"
 APK="$(ls android/app/build/outputs/apk/debug/*.apk | head -1)"
+# The cached AVD can hold a build from an earlier run signed with another runner's debug key
+# (INSTALL_FAILED_UPDATE_INCOMPATIBLE); every flow clears app data anyway, so start clean.
+adb uninstall com.handover.app.debug >/dev/null 2>&1 || true
 adb install -r -t "$APK" 2>&1 | tee "$OUT/install.log"
 echo "${PIPESTATUS[0]}" > "$OUT/install.rc"
 echo "::endgroup::"
