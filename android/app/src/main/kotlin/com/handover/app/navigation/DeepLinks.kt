@@ -1,5 +1,6 @@
 package com.handover.app.navigation
 
+import com.handover.app.BuildConfig
 import com.handover.core.camera.qr.QrPayload
 import com.handover.core.model.HandoverLinks
 import com.handover.core.model.InviteLinks
@@ -12,7 +13,7 @@ sealed interface DeepLink {
      */
     data class AuthCallback(val isPasswordRecovery: Boolean, val errorCode: String?) : DeepLink
 
-    /** `handover://invite/<token>`. */
+    /** `handover://invite/<token>` or the email's `https://<web host>/invite/<token>`. */
     data class Invite(val token: String) : DeepLink
 
     /** `handover://a/<qr_token>`: an asset QR code opened from outside the app. */
@@ -25,7 +26,8 @@ sealed interface DeepLink {
 object DeepLinks {
     private const val AUTH_CALLBACK_PREFIX = "handover://auth-callback"
 
-    fun parse(uri: String?): DeepLink? {
+    /** [inviteHost] is the web host whose `/invite/<token>` links this build opens (BuildConfig). */
+    fun parse(uri: String?, inviteHost: String = BuildConfig.INVITE_LINK_HOST): DeepLink? {
         if (uri == null) return null
         if (uri.startsWith(AUTH_CALLBACK_PREFIX, ignoreCase = true)) {
             val params = parameters(uri)
@@ -37,6 +39,7 @@ object DeepLinks {
         if (uri.startsWith("${InviteLinks.SCHEME}://${InviteLinks.HOST}/", ignoreCase = true)) {
             return InviteLinks.parseToken(uri)?.let(DeepLink::Invite)
         }
+        InviteLinks.parseWebLink(uri, inviteHost)?.let { return DeepLink.Invite(it) }
         if (uri.startsWith("${HandoverLinks.SCHEME}://${HandoverLinks.HOST}/", ignoreCase = true)) {
             return HandoverLinks.parseHandoverId(uri)?.let(DeepLink::Handover)
         }

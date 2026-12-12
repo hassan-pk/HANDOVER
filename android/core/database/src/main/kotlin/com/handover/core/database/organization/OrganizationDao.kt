@@ -64,6 +64,9 @@ abstract class OrganizationDao {
     @Upsert
     abstract suspend fun upsertInvitations(invitations: List<InvitationEntity>)
 
+    @Query("SELECT * FROM invitations WHERE id = :invitationId")
+    abstract suspend fun findInvitation(invitationId: String): InvitationEntity?
+
     @Query("DELETE FROM invitations WHERE id = :invitationId")
     abstract suspend fun deleteInvitation(invitationId: String)
 

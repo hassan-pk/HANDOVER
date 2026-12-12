@@ -16,3 +16,4 @@ executionOrder:
     - 13_member_permissions
     - 15_accessibility_labels
     - 16_timezone_default
+    - 17_invite_signup

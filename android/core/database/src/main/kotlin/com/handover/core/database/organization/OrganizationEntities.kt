@@ -63,6 +63,10 @@ data class InvitationEntity(
     @ColumnInfo(name = "department_id") val departmentId: String?,
     @ColumnInfo(name = "expires_at") val expiresAt: Long,
     @ColumnInfo(name = "created_at") val createdAt: Long,
+    /** Delivery of the invitation email (v5); null for invitations without one. */
+    @ColumnInfo(name = "email_status") val emailStatus: String? = null,
+    @ColumnInfo(name = "email_error") val emailError: String? = null,
+    @ColumnInfo(name = "email_queued_at") val emailQueuedAt: Long? = null,
 )
 
 /** A membership joined with its organization, for display. */

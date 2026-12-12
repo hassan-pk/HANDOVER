@@ -59,6 +59,9 @@ data class InvitationDto(
     @SerialName("department_id") val departmentId: String? = null,
     @SerialName("expires_at") val expiresAt: String,
     @SerialName("created_at") val createdAt: String,
+    @SerialName("email_status") val emailStatus: String? = null,
+    @SerialName("email_error") val emailError: String? = null,
+    @SerialName("email_queued_at") val emailQueuedAt: String? = null,
 )
 
 // ── RPC results ──────────────────────────────────────────────────────────────
@@ -69,11 +72,44 @@ data class MembershipCreatedDto(
     @SerialName("member_id") val memberId: String,
 )
 
+/** create_invitation and resend_invitation. */
 @Serializable
 data class InvitationCreatedDto(
     @SerialName("invitation_id") val invitationId: String,
     @SerialName("token") val token: String,
     @SerialName("expires_at") val expiresAt: String,
+    @SerialName("email_status") val emailStatus: String? = null,
+)
+
+/** invitation_public_preview: details only while `status` is `pending`. */
+@Serializable
+data class PublicInvitationDto(
+    @SerialName("status") val status: String,
+    @SerialName("organization_name") val organizationName: String? = null,
+    @SerialName("role") val role: String? = null,
+    @SerialName("invited_by_name") val invitedByName: String? = null,
+    @SerialName("email_masked") val emailMasked: String? = null,
+    @SerialName("expires_at") val expiresAt: String? = null,
+)
+
+/** What the `accept-invitation-signup` Edge Function answered (docs/api/team.md). */
+sealed interface InvitationSignupResponse {
+    data class Joined(val email: String, val organizationId: String) : InvitationSignupResponse
+
+    /** 409 ACCOUNT_EXISTS: an account already uses the invited address. */
+    data class AccountExists(val email: String) : InvitationSignupResponse
+
+    /** The account was created but joining failed with [code] (e.g. PLAN_LIMIT_REACHED). */
+    data class AccountCreated(val email: String, val code: String?) : InvitationSignupResponse
+}
+
+@Serializable
+internal data class InvitationSignupBodyDto(
+    @SerialName("status") val status: String? = null,
+    @SerialName("email") val email: String? = null,
+    @SerialName("organization_id") val organizationId: String? = null,
+    @SerialName("account_created") val accountCreated: Boolean = false,
+    @SerialName("error") val error: FunctionErrorDto? = null,
 )
 
 @Serializable

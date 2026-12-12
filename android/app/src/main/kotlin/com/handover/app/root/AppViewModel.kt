@@ -3,6 +3,7 @@ package com.handover.app.root
 import androidx.lifecycle.SavedStateHandle
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
+import com.handover.app.invite.InstallReferrerSource
 import com.handover.app.navigation.DeepLink
 import com.handover.core.common.result.AppError
 import com.handover.core.common.result.AuthFailure
@@ -11,7 +12,9 @@ import com.handover.core.data.auth.AuthRepository
 import com.handover.core.data.auth.SessionState
 import com.handover.core.data.organization.OrganizationRepository
 import com.handover.core.data.preferences.OnboardingStore
+import com.handover.core.data.preferences.PendingInviteStore
 import com.handover.core.data.sync.SyncScheduler
+import com.handover.core.model.InviteLinks
 import com.handover.core.model.Membership
 import dagger.hilt.android.lifecycle.HiltViewModel
 import javax.inject.Inject
@@ -70,15 +73,28 @@ class AppViewModel @Inject constructor(
     private val savedStateHandle: SavedStateHandle,
     private val authRepository: AuthRepository,
     private val organizationRepository: OrganizationRepository,
-    onboardingStore: OnboardingStore,
+    private val onboardingStore: OnboardingStore,
     private val syncScheduler: SyncScheduler,
+    private val pendingInviteStore: PendingInviteStore,
+    private val installReferrer: InstallReferrerSource,
 ) : ViewModel() {
 
     private val membershipSync = MutableStateFlow<MembershipSync>(MembershipSync.Idle)
     private val isPasswordRecovery: StateFlow<Boolean> = savedStateHandle.getStateFlow(KEY_PASSWORD_RECOVERY, false)
 
-    /** An invite token waiting for the user to be signed in (and onboarded). */
-    val pendingInviteToken: StateFlow<String?> = savedStateHandle.getStateFlow(KEY_INVITE_TOKEN, null)
+    /**
+     * An invite token waiting for the user to act on it (sign up, sign in, join). Stored with
+     * DataStore so it survives the sign-in / sign-up detour and app restarts; cleared once used.
+     */
+    val pendingInviteToken: StateFlow<String?> =
+        pendingInviteStore.pendingInviteToken.stateIn(viewModelScope, SharingStarted.Eagerly, null)
+
+    /**
+     * A signed-out invitee chose to sign in instead of creating an account (or already has one);
+     * [inviteSignInEmail] is the invited address when the server told us it has an account.
+     */
+    val isInviteSignInChosen: StateFlow<Boolean> = savedStateHandle.getStateFlow(KEY_INVITE_SIGN_IN, false)
+    val inviteSignInEmail: StateFlow<String?> = savedStateHandle.getStateFlow(KEY_INVITE_SIGN_IN_EMAIL, null)
 
     /** An asset QR token from an opened link, waiting for the main screen (after sign-in if needed). */
     val pendingAssetToken: StateFlow<String?> = savedStateHandle.getStateFlow(KEY_ASSET_TOKEN, null)
@@ -111,6 +127,20 @@ class AppViewModel @Inject constructor(
         if (authRepository.isBackendConfigured) {
             observeSignIns()
             startSyncWhenReady()
+            checkInstallReferrer()
+        }
+    }
+
+    /**
+     * First launch only: an app installed from Google Play through an invitation link carries
+     * `invite=<token>` in its install referrer, so the invitation opens by itself.
+     */
+    private fun checkInstallReferrer() {
+        viewModelScope.launch {
+            if (pendingInviteStore.isInstallReferrerChecked()) return@launch
+            val token = InviteLinks.parseInstallReferrer(installReferrer.referrer())
+            pendingInviteStore.markInstallReferrerChecked()
+            if (token != null && pendingInviteToken.value == null) onDeepLink(DeepLink.Invite(token))
         }
     }
 
@@ -189,7 +219,13 @@ class AppViewModel @Inject constructor(
 
     fun onDeepLink(link: DeepLink) {
         when (link) {
-            is DeepLink.Invite -> savedStateHandle[KEY_INVITE_TOKEN] = link.token
+            is DeepLink.Invite -> viewModelScope.launch {
+                savedStateHandle[KEY_INVITE_SIGN_IN] = false
+                savedStateHandle[KEY_INVITE_SIGN_IN_EMAIL] = null
+                pendingInviteStore.setPendingInviteToken(link.token)
+                // An invited person goes straight to their invitation, not the introduction.
+                onboardingStore.markOnboardingCompleted()
+            }
             is DeepLink.Asset -> savedStateHandle[KEY_ASSET_TOKEN] = link.token
             is DeepLink.Handover -> savedStateHandle[KEY_HANDOVER_ID] = link.handoverId
             is DeepLink.AuthCallback -> when {
@@ -199,8 +235,22 @@ class AppViewModel @Inject constructor(
         }
     }
 
+    /** The invitation was handed to the join screen (signed in), or dropped. */
     fun onInviteTokenConsumed() {
-        savedStateHandle[KEY_INVITE_TOKEN] = null
+        savedStateHandle[KEY_INVITE_SIGN_IN] = false
+        savedStateHandle[KEY_INVITE_SIGN_IN_EMAIL] = null
+        viewModelScope.launch { pendingInviteStore.setPendingInviteToken(null) }
+    }
+
+    /** A signed-out invitee goes to sign-in; the invitation is accepted right after. */
+    fun onInviteSignIn(email: String?) {
+        savedStateHandle[KEY_INVITE_SIGN_IN_EMAIL] = email
+        savedStateHandle[KEY_INVITE_SIGN_IN] = true
+    }
+
+    /** Back from sign-in to the invitation's sign-up. */
+    fun onBackToInviteSignup() {
+        savedStateHandle[KEY_INVITE_SIGN_IN] = false
     }
 
     fun onAssetTokenConsumed() {
@@ -220,7 +270,8 @@ class AppViewModel @Inject constructor(
     }
 
     private companion object {
-        const val KEY_INVITE_TOKEN = "pending_invite_token"
+        const val KEY_INVITE_SIGN_IN = "invite_sign_in"
+        const val KEY_INVITE_SIGN_IN_EMAIL = "invite_sign_in_email"
         const val KEY_ASSET_TOKEN = "pending_asset_token"
         const val KEY_HANDOVER_ID = "pending_handover_id"
         const val KEY_PASSWORD_RECOVERY = "password_recovery"

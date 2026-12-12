@@ -37,6 +37,8 @@ data class JoinOrganizationUiState(
     val needsRefreshOnly: Boolean = false,
     /** The user is now a member and the membership list is up to date. */
     val isJoined: Boolean = false,
+    /** Opened from a link for the signed-in address: accepted without a tap ("Joining…"). */
+    val isAutoJoining: Boolean = false,
 )
 
 /**
@@ -58,7 +60,7 @@ class JoinOrganizationViewModel @Inject constructor(
     init {
         savedStateHandle.get<String>(TOKEN_ARG)?.let { link ->
             val token = InviteLinks.parseToken(link)
-            if (token != null) loadPreview(token) else _uiState.update { it.copy(codeError = InviteCodeError.Invalid) }
+            if (token != null) loadPreview(token, fromLink = true) else _uiState.update { it.copy(codeError = InviteCodeError.Invalid) }
         }
     }
 
@@ -75,22 +77,30 @@ class JoinOrganizationViewModel @Inject constructor(
         if (token != null) loadPreview(token)
     }
 
-    private fun loadPreview(token: String) {
+    /**
+     * Shows what [token] grants. An invitation opened from a link (email, shared link, install
+     * referrer) for the signed-in address is accepted straight away: the user already chose to
+     * join by opening it, so there is nothing left to confirm.
+     */
+    private fun loadPreview(token: String, fromLink: Boolean = false) {
         _uiState.update { it.copy(isLoadingPreview = true, token = token, preview = null, error = null) }
         viewModelScope.launch {
             val result = organizationRepository.invitationPreview(token)
             val accountEmail = (authRepository.sessionState.first() as? SessionState.SignedIn)?.email
+            val matches = result is Outcome.Success && accountEmail != null && result.value.email.equals(accountEmail, ignoreCase = true)
             _uiState.update {
                 when (result) {
                     is Outcome.Success -> it.copy(
                         isLoadingPreview = false,
                         preview = result.value,
                         isForDifferentEmail = accountEmail != null && !result.value.email.equals(accountEmail, ignoreCase = true),
+                        isAutoJoining = fromLink && matches,
                     )
                     // Back to code entry so another code can be tried.
                     is Outcome.Failure -> it.copy(isLoadingPreview = false, token = null, error = result.error)
                 }
             }
+            if (fromLink && matches) accept()
         }
     }
 
@@ -103,7 +113,7 @@ class JoinOrganizationViewModel @Inject constructor(
             // Already a member: nothing to accept, but the user should still land in the organization.
             val alreadyMember = accepted is Outcome.Failure && (accepted.error as? AppError.Rule)?.code == RuleCode.AlreadyMember
             if (accepted is Outcome.Failure && !alreadyMember) {
-                _uiState.update { it.copy(isAccepting = false, error = accepted.error) }
+                _uiState.update { it.copy(isAccepting = false, isAutoJoining = false, error = accepted.error) }
                 return@launch
             }
             finishJoining()

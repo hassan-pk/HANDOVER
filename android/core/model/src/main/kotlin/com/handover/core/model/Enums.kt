@@ -28,6 +28,14 @@ enum class InvitationStatus(override val wireValue: String) : WireEnum {
     Expired("expired"),
 }
 
+/** Delivery of an invitation email (organization_invitations.email_status). */
+enum class InvitationEmailStatus(override val wireValue: String) : WireEnum {
+    Queued("queued"),
+    Sent("sent"),
+    Failed("failed"),
+    NotConfigured("not_configured"),
+}
+
 enum class AssetStatus(override val wireValue: String) : WireEnum {
     Available("available"),
     Assigned("assigned"),

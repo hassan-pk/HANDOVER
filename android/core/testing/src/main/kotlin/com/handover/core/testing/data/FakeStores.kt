@@ -2,6 +2,7 @@ package com.handover.core.testing.data
 
 import com.handover.core.data.preferences.ActiveOrganizationStore
 import com.handover.core.data.preferences.OnboardingStore
+import com.handover.core.data.preferences.PendingInviteStore
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
 
@@ -18,5 +19,19 @@ class FakeActiveOrganizationStore(initial: String? = null) : ActiveOrganizationS
     override val activeOrganizationId: Flow<String?> = value
     override suspend fun setActiveOrganizationId(organizationId: String?) {
         value.value = organizationId
+    }
+}
+
+class FakePendingInviteStore(initial: String? = null, referrerChecked: Boolean = false) : PendingInviteStore {
+    val token = MutableStateFlow(initial)
+    var referrerChecked = referrerChecked
+        private set
+    override val pendingInviteToken: Flow<String?> = token
+    override suspend fun setPendingInviteToken(token: String?) {
+        this.token.value = token
+    }
+    override suspend fun isInstallReferrerChecked(): Boolean = referrerChecked
+    override suspend fun markInstallReferrerChecked() {
+        referrerChecked = true
     }
 }

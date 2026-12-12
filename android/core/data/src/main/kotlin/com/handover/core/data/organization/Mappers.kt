@@ -7,10 +7,12 @@ import com.handover.core.database.organization.MembershipWithOrganization
 import com.handover.core.database.organization.OrganizationEntity
 import com.handover.core.database.organization.ProfileEntity
 import com.handover.core.model.Department
+import com.handover.core.model.InvitationEmailStatus
 import com.handover.core.model.InvitationPreview
 import com.handover.core.model.MemberRole
 import com.handover.core.model.Membership
 import com.handover.core.model.PendingInvitation
+import com.handover.core.model.PublicInvitation
 import com.handover.core.model.UserProfile
 import com.handover.core.model.wireEnumOf
 import com.handover.core.network.model.DepartmentDto
@@ -19,6 +21,7 @@ import com.handover.core.network.model.InvitationPreviewDto
 import com.handover.core.network.model.MembershipDto
 import com.handover.core.network.model.OrganizationDto
 import com.handover.core.network.model.ProfileDto
+import com.handover.core.network.model.PublicInvitationDto
 import java.time.Instant
 import java.time.OffsetDateTime
 
@@ -60,6 +63,9 @@ internal fun InvitationDto.toEntity() = InvitationEntity(
     departmentId = departmentId,
     expiresAt = parseTimestamp(expiresAt).toEpochMilli(),
     createdAt = parseTimestamp(createdAt).toEpochMilli(),
+    emailStatus = emailStatus,
+    emailError = emailError,
+    emailQueuedAt = emailQueuedAt?.let { parseTimestamp(it).toEpochMilli() },
 )
 
 internal fun MembershipWithOrganization.toModel() = Membership(
@@ -84,7 +90,37 @@ internal fun InvitationEntity.toModel() = PendingInvitation(
     departmentId = departmentId,
     expiresAt = Instant.ofEpochMilli(expiresAt),
     createdAt = Instant.ofEpochMilli(createdAt),
+    emailStatus = emailStatusOf(emailStatus),
+    emailError = emailError,
+    emailQueuedAt = emailQueuedAt?.let(Instant::ofEpochMilli),
 )
+
+/** Unknown values (a newer server) read as "no status" rather than failing. */
+internal fun emailStatusOf(wire: String?): InvitationEmailStatus? =
+    InvitationEmailStatus.entries.firstOrNull { it.wireValue == wire }
+
+internal fun PublicInvitationDto.toModel(): PublicInvitation = when (status) {
+    "pending" -> {
+        val name = organizationName
+        val roleWire = role
+        val expires = expiresAt
+        if (name == null || roleWire == null || expires == null) {
+            PublicInvitation.Invalid
+        } else {
+            PublicInvitation.Pending(
+                organizationName = name,
+                role = MemberRole.entries.firstOrNull { it.wireValue == roleWire } ?: MemberRole.Member,
+                invitedByName = invitedByName?.takeIf { it.isNotBlank() },
+                maskedEmail = emailMasked,
+                expiresAt = parseTimestamp(expires),
+            )
+        }
+    }
+    "expired" -> PublicInvitation.Expired
+    "accepted" -> PublicInvitation.Accepted
+    "revoked" -> PublicInvitation.Revoked
+    else -> PublicInvitation.Invalid
+}
 
 internal fun InvitationPreviewDto.toModel() = InvitationPreview(
     organizationName = organizationName,

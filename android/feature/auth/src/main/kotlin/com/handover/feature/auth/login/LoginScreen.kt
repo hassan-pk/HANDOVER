@@ -1,5 +1,6 @@
 package com.handover.feature.auth.login
 
+import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
@@ -10,6 +11,7 @@ import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.ui.Alignment
@@ -45,9 +47,13 @@ internal fun LoginRoute(
     hasPendingInvite: Boolean,
     onRegister: () -> Unit,
     onForgotPassword: () -> Unit,
+    prefillEmail: String? = null,
+    onBackToInvite: (() -> Unit)? = null,
     viewModel: LoginViewModel = hiltViewModel(),
 ) {
     val uiState by viewModel.uiState.collectAsStateWithLifecycle()
+    LaunchedEffect(prefillEmail) { prefillEmail?.let(viewModel::prefillEmail) }
+    if (onBackToInvite != null) BackHandler(onBack = onBackToInvite)
     val context = LocalContext.current
     val scope = rememberCoroutineScope()
     LoginScreen(

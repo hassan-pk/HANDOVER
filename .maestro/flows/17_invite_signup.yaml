@@ -1,0 +1,54 @@
+# One-step onboarding of an invited person WITHOUT an account: the app is opened with the
+# invitation link while signed out (fresh install state), shows the invitation with the invited
+# address, takes a name and a password, and lands in the organization. No confirmation email:
+# accept-invitation-signup creates the account already confirmed and joins it in one request.
+# (The email's https://<web>/invite/<token> App Link opens the same screen as handover://invite;
+# the emulator cannot verify the App Link, so the flow opens the app's own scheme.)
+appId: com.handover.app.debug
+tags: [organization, invite]
+---
+- runScript:
+    file: ../scripts/create_invite_token.js
+    env:
+      EMAIL: ${INVITE_SIGNUP_EMAIL}
+- retry:
+    maxRetries: 2
+    commands:
+      - launchApp:
+          clearState: true
+      - runFlow:
+          when:
+            visible: ".*isn.t responding"
+          commands:
+            - tapOn: "Wait"
+      - extendedWaitUntil:
+          visible: "Skip"
+          timeout: 45000
+- openLink: "handover://invite/${output.inviteToken}"
+- extendedWaitUntil:
+    visible: "You.re invited to join ${ORG_NAME}"
+    timeout: 60000
+- assertVisible: "Olivia Owner invited you as Member.*"
+- assertVisible: "e•••@example.com"
+- takeScreenshot: 17_invite_signup_form
+- tapOn: "Your name"
+- inputText: "Sia Signup"
+- hideKeyboard
+- tapOn: "Choose a password"
+- inputText: ${PASSWORD}
+- hideKeyboard
+- scrollUntilVisible:
+    element:
+      text: "Join ${ORG_NAME}"
+    direction: DOWN
+    timeout: 10000
+- tapOn: "Join ${ORG_NAME}"
+- extendedWaitUntil:
+    visible: "Profile"
+    timeout: 90000
+- takeScreenshot: 17_invite_signup_main_shell
+- runScript:
+    file: ../scripts/assert_member.js
+    env:
+      EMAIL: ${INVITE_SIGNUP_EMAIL}
+      ROLE: member

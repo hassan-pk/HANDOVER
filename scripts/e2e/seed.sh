@@ -27,6 +27,10 @@ JOINER_EMAIL="$(email_for joiner)"
 TZ_USER_EMAIL="$(email_for tz)"
 UI_INVITEE_EMAIL="$(email_for invitee)"
 NEW_USER_EMAIL="$(email_for new)"
+# Invitees of the invitation sign-up checks: SIGNUP has no account (flow 17 signs up in the app);
+# EXISTING has one (verify-backend.sh expects ACCOUNT_EXISTS for it).
+INVITE_SIGNUP_EMAIL="$(email_for signup)"
+EXISTING_INVITEE_EMAIL="$(email_for existing)"
 ORG_NAME="E2E Org $RUN_ID"
 NEW_ORG_NAME="Founder Org $RUN_ID"
 QR_ASSET_NAME="QR Laptop $RUN_ID"
@@ -38,6 +42,7 @@ create_user "$MEMBER2_EMAIL" "$PASSWORD" "Mia Member" >/dev/null
 create_user "$FOUNDER_EMAIL" "$PASSWORD" "Fred Founder" >/dev/null
 create_user "$JOINER_EMAIL" "$PASSWORD" "Jo Joiner" >/dev/null
 create_user "$TZ_USER_EMAIL" "$PASSWORD" "Tia Zone" >/dev/null
+create_user "$EXISTING_INVITEE_EMAIL" "$PASSWORD" "Eli Existing" >/dev/null
 # NEW_USER_EMAIL is NOT created: the registration flow signs it up through the app.
 
 OWNER_TOKEN="$(sign_in "$OWNER_EMAIL" "$PASSWORD")"
@@ -80,6 +85,8 @@ JOINER_EMAIL=$JOINER_EMAIL
 TZ_USER_EMAIL=$TZ_USER_EMAIL
 UI_INVITEE_EMAIL=$UI_INVITEE_EMAIL
 NEW_USER_EMAIL=$NEW_USER_EMAIL
+INVITE_SIGNUP_EMAIL=$INVITE_SIGNUP_EMAIL
+EXISTING_INVITEE_EMAIL=$EXISTING_INVITEE_EMAIL
 ORG_NAME=$ORG_NAME
 ORG_ID=$ORG_ID
 NEW_ORG_NAME=$NEW_ORG_NAME

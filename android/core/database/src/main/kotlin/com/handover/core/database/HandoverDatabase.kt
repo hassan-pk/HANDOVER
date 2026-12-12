@@ -61,7 +61,7 @@ import com.handover.core.database.sync.SyncCursorEntity
         HandoverDraftEntity::class,
         RemoteSnapshotEntity::class,
     ],
-    version = 4,
+    version = 5,
     exportSchema = true,
     autoMigrations = [
         // v2: tenancy tables (organizations, memberships, profiles, departments, invitations).
@@ -72,6 +72,8 @@ import com.handover.core.database.sync.SyncCursorEntity
         // v4: handovers and their children, assignments, notifications, handover drafts, cached
         // remote reads; member roles, departments and job titles for the receiver picker.
         AutoMigration(from = 3, to = 4),
+        // v5: invitation email delivery state (email_status, email_error, email_queued_at).
+        AutoMigration(from = 4, to = 5),
     ],
 )
 abstract class HandoverDatabase : RoomDatabase() {

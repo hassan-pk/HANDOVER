@@ -5,10 +5,12 @@ import com.handover.core.data.organization.OrganizationRepository
 import com.handover.core.model.CreatedInvitation
 import com.handover.core.model.Department
 import com.handover.core.model.InvitationPreview
+import com.handover.core.model.InvitationSignup
 import com.handover.core.model.JoinedOrganization
 import com.handover.core.model.MemberRole
 import com.handover.core.model.Membership
 import com.handover.core.model.PendingInvitation
+import com.handover.core.model.PublicInvitation
 import com.handover.core.model.UserProfile
 import java.time.Instant
 import kotlinx.coroutines.flow.Flow
@@ -36,6 +38,11 @@ class FakeOrganizationRepository : OrganizationRepository {
     )
     var acceptResult: Outcome<JoinedOrganization> = Outcome.Success(JoinedOrganization("org-joined", "member-joined"))
     var revokeResult: Outcome<Unit> = Outcome.Success(Unit)
+    var resendResult: Outcome<CreatedInvitation>? = null
+    var publicPreviewResult: Outcome<PublicInvitation> = Outcome.Success(
+        PublicInvitation.Pending("Acme", MemberRole.Member, "Sam Lee", "a•••@example.com", Instant.parse("2027-01-01T00:00:00Z")),
+    )
+    var signupResult: Outcome<InvitationSignup> = Outcome.Success(InvitationSignup.AccountReady("alex@example.com", "org-joined"))
 
     var refreshCount = 0
         private set
@@ -44,6 +51,9 @@ class FakeOrganizationRepository : OrganizationRepository {
     val previewCalls = mutableListOf<String>()
     val acceptCalls = mutableListOf<String>()
     val revokeCalls = mutableListOf<String>()
+    val resendCalls = mutableListOf<String>()
+    val publicPreviewCalls = mutableListOf<String>()
+    val signupCalls = mutableListOf<Triple<String, String, String>>()
 
     override fun observeMemberships(): Flow<List<Membership>> = memberships
 
@@ -105,5 +115,22 @@ class FakeOrganizationRepository : OrganizationRepository {
         revokeCalls += invitationId
         if (revokeResult is Outcome.Success) invitations.value = invitations.value.filterNot { it.id == invitationId }
         return revokeResult
+    }
+
+    override suspend fun resendInvitation(invitationId: String): Outcome<CreatedInvitation> {
+        resendCalls += invitationId
+        return resendResult ?: Outcome.Success(
+            CreatedInvitation(invitationId, "resent-token-${resendCalls.size}", "alex@example.com", MemberRole.Member, Instant.parse("2027-01-08T00:00:00Z")),
+        )
+    }
+
+    override suspend fun publicInvitationPreview(token: String): Outcome<PublicInvitation> {
+        publicPreviewCalls += token
+        return publicPreviewResult
+    }
+
+    override suspend fun signUpWithInvitation(token: String, fullName: String, password: String): Outcome<InvitationSignup> {
+        signupCalls += Triple(token, fullName, password)
+        return signupResult
     }
 }

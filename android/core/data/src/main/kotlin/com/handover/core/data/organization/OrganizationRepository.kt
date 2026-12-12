@@ -4,10 +4,12 @@ import com.handover.core.common.result.Outcome
 import com.handover.core.model.CreatedInvitation
 import com.handover.core.model.Department
 import com.handover.core.model.InvitationPreview
+import com.handover.core.model.InvitationSignup
 import com.handover.core.model.JoinedOrganization
 import com.handover.core.model.MemberRole
 import com.handover.core.model.Membership
 import com.handover.core.model.PendingInvitation
+import com.handover.core.model.PublicInvitation
 import com.handover.core.model.UserProfile
 import kotlinx.coroutines.flow.Flow
 
@@ -61,4 +63,20 @@ interface OrganizationRepository {
     suspend fun acceptInvitation(token: String): Outcome<JoinedOrganization>
 
     suspend fun revokeInvitation(invitationId: String): Outcome<Unit>
+
+    /**
+     * Emails a pending invitation again (at most once a minute). The server issues a new token, so
+     * earlier links stop working; the returned invitation carries the new one for sharing.
+     */
+    suspend fun resendInvitation(invitationId: String): Outcome<CreatedInvitation>
+
+    /** What a token grants, without signing in (the join screen of a signed-out invitee). */
+    suspend fun publicInvitationPreview(token: String): Outcome<PublicInvitation>
+
+    /**
+     * Creates an already-confirmed account for the invited address and joins the organization
+     * (`accept-invitation-signup`). Does not sign in: the caller signs in with the returned email.
+     * [InvitationSignup.AccountExists] means the address already has an account.
+     */
+    suspend fun signUpWithInvitation(token: String, fullName: String, password: String): Outcome<InvitationSignup>
 }

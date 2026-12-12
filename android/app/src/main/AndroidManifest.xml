@@ -40,6 +40,17 @@
                 <category android:name="android.intent.category.BROWSABLE" />
                 <data android:scheme="handover" android:host="invite" />
             </intent-filter>
+            <!-- Invitation emails: https://<web host>/invite/<token> (App Link, verified through the web
+                 app's /.well-known/assetlinks.json; host from gradle property handover.inviteLinkHost).
+                 Same join flow as handover://invite/<token>. -->
+            <intent-filter android:autoVerify="true">
+                <action android:name="android.intent.action.VIEW" />
+                <category android:name="android.intent.category.DEFAULT" />
+                <category android:name="android.intent.category.BROWSABLE" />
+                <data android:scheme="https" />
+                <data android:host="${inviteLinkHost}" />
+                <data android:pathPrefix="/invite/" />
+            </intent-filter>
             <!-- Asset QR codes: handover://a/<qr_token> (also opens from the system camera). -->
             <intent-filter>
                 <action android:name="android.intent.action.VIEW" />

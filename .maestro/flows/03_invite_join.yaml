@@ -1,6 +1,8 @@
-# The owner creates an invitation in the app (Profile › Invite people; the system share sheet is
-# dismissed) and the server records it. A second invitation is created through the API to capture
-# its one-time token, and a user without an organization joins with handover://invite/<token>.
+# The owner creates an invitation in the app (Profile › Invite people): the server records it and
+# queues the invitation email ("Invitation sent to …"); the link can still be shared (the system
+# share sheet is dismissed). A second invitation is created through the API to capture its one-time
+# token, and a signed-in user without an organization opens handover://invite/<token>: the
+# invitation is for their address, so it is accepted without a tap ("Joining …").
 appId: com.handover.app.debug
 tags: [organization]
 ---
@@ -20,8 +22,19 @@ tags: [organization]
 - inputText: ${UI_INVITEE_EMAIL}
 - hideKeyboard
 - tapOn: "Create invitation"
-# The app opens the Android share sheet with the invitation message; close it. (The chooser title
-# is not shown for ACTION_SEND since Android 10, so wait for the message preview instead.)
+# The local stack has the email wiring (pg_net + Vault) but no Resend key: the email is queued.
+- extendedWaitUntil:
+    visible: "Invitation sent to ${UI_INVITEE_EMAIL}"
+    timeout: 30000
+- takeScreenshot: 03_invite_sent
+# The share-link fallback opens the Android share sheet with the invitation message; close it.
+# (The chooser title is not shown for ACTION_SEND since Android 10: wait for the message preview.)
+- scrollUntilVisible:
+    element:
+      text: "Share link"
+    direction: DOWN
+    timeout: 10000
+- tapOn: "Share link"
 - extendedWaitUntil:
     visible: "(?s).*invited to join.*"
     timeout: 30000
@@ -46,12 +59,6 @@ tags: [organization]
     env:
       EMAIL: ${JOINER_EMAIL}
 - openLink: "handover://invite/${output.inviteToken}"
-- extendedWaitUntil:
-    visible: "You.re invited"
-    timeout: 30000
-- assertVisible: "Join ${ORG_NAME} as Member"
-- takeScreenshot: 03_join_preview
-- tapOn: "Accept invitation"
 - extendedWaitUntil:
     visible: "Profile"
     timeout: 60000

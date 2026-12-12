@@ -5,6 +5,12 @@ plugins {
     alias(libs.plugins.kotlin.serialization)
 }
 
+// The web app that serves invitation links, https://<host>/invite/<token> (an Android App Link; its
+// /.well-known/assetlinks.json lists this app). One setting for the manifest and the code:
+// gradle.properties `handover.inviteLinkHost`, or -Phandover.inviteLinkHost=… for another deployment.
+val inviteLinkHost: String = providers.gradleProperty("handover.inviteLinkHost").orNull ?: "handover-web-brown.vercel.app"
+require(Regex("^[A-Za-z0-9.-]+$").matches(inviteLinkHost)) { "handover.inviteLinkHost must be a host name" }
+
 android {
     // Change before the first Play Store upload; it can never change afterwards.
     namespace = "com.handover.app"
@@ -14,6 +20,8 @@ android {
         versionCode = 1
         versionName = "0.1.0"
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
+        manifestPlaceholders["inviteLinkHost"] = inviteLinkHost
+        buildConfigField("String", "INVITE_LINK_HOST", "\"$inviteLinkHost\"")
     }
 
     buildTypes {
@@ -58,6 +66,7 @@ dependencies {
     implementation(libs.androidx.navigation.compose)
     implementation(libs.kotlinx.serialization.json)
     implementation(libs.androidx.work.runtime.ktx)
+    implementation(libs.installreferrer)
 
     testImplementation(projects.core.testing)
     androidTestImplementation(platform(libs.androidx.compose.bom))

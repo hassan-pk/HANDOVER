@@ -1,0 +1,153 @@
+package com.handover.feature.organization
+
+import androidx.compose.foundation.text.input.setTextAndPlaceCursorAtEnd
+import com.handover.core.common.result.AppError
+import com.handover.core.common.result.AuthFailure
+import com.handover.core.common.result.Outcome
+import com.handover.core.common.result.RuleCode
+import com.handover.core.model.InvitationSignup
+import com.handover.core.model.PublicInvitation
+import com.handover.core.testing.MainDispatcherRule
+import com.handover.core.testing.data.FakeAuthRepository
+import com.handover.core.testing.data.FakeOrganizationRepository
+import com.handover.core.testing.data.FakePendingInviteStore
+import com.handover.feature.organization.signup.InviteSignupViewModel
+import com.handover.feature.organization.signup.SignupFieldError
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
+import org.junit.Assert.assertNull
+import org.junit.Assert.assertTrue
+import org.junit.Rule
+import org.junit.Test
+
+class InviteSignupViewModelTest {
+
+    @get:Rule
+    val mainDispatcherRule = MainDispatcherRule()
+
+    private val token = "AbCdEfGhIjKlMnOpQrStUvWxYz012345"
+    private val repository = FakeOrganizationRepository()
+    private val auth = FakeAuthRepository()
+    private val store = FakePendingInviteStore(initial = token)
+
+    private fun viewModel() = InviteSignupViewModel(repository, auth, store).apply { load(token) }
+
+    private fun InviteSignupViewModel.fill(name: String = "Ivy Invitee", password: String = "correct horse") {
+        fullName.setTextAndPlaceCursorAtEnd(name)
+        this.password.setTextAndPlaceCursorAtEnd(password)
+    }
+
+    @Test
+    fun `the invitation is loaded without signing in`() {
+        val vm = viewModel()
+        assertEquals(listOf(token), repository.publicPreviewCalls)
+        val state = vm.uiState.value
+        assertFalse(state.isLoading)
+        assertEquals("Acme", (state.invitation as PublicInvitation.Pending).organizationName)
+        // Loading the same token again does not ask the server twice.
+        vm.load(token)
+        assertEquals(1, repository.publicPreviewCalls.size)
+    }
+
+    @Test
+    fun `name and password are checked before anything is sent`() {
+        val vm = viewModel()
+        vm.fill(name = "   ", password = "short")
+        vm.join()
+        assertEquals(SignupFieldError.NameRequired, vm.uiState.value.nameError)
+        assertEquals(SignupFieldError.PasswordTooShort, vm.uiState.value.passwordError)
+        vm.fill(name = "x".repeat(121))
+        vm.join()
+        assertEquals(SignupFieldError.NameTooLong, vm.uiState.value.nameError)
+        assertTrue(repository.signupCalls.isEmpty())
+    }
+
+    @Test
+    fun `joining creates the account, signs in and clears the invitation`() {
+        val vm = viewModel()
+        vm.fill(name = "  Ivy   Invitee ")
+        vm.join()
+        assertEquals(Triple(token, "Ivy Invitee", "correct horse"), repository.signupCalls.single())
+        assertEquals(listOf("alex@example.com" to "correct horse"), auth.signInCalls)
+        assertNull(store.token.value)
+        // Stays busy: the session change moves the app on.
+        assertTrue(vm.uiState.value.isSubmitting)
+    }
+
+    @Test
+    fun `an account created without joining keeps the invitation for the join screen`() {
+        repository.signupResult = Outcome.Success(InvitationSignup.AccountReady("alex@example.com", null))
+        val vm = viewModel()
+        vm.fill()
+        vm.join()
+        assertEquals(1, auth.signInCalls.size)
+        assertEquals(token, store.token.value)
+    }
+
+    @Test
+    fun `an existing account goes to sign in with the address`() {
+        repository.signupResult = Outcome.Success(InvitationSignup.AccountExists("alex@example.com"))
+        val vm = viewModel()
+        vm.fill()
+        vm.join()
+        assertEquals("alex@example.com", vm.uiState.value.existingAccountEmail)
+        assertFalse(vm.uiState.value.isSubmitting)
+        assertTrue(auth.signInCalls.isEmpty())
+        assertEquals(token, store.token.value)
+        vm.onExistingAccountHandled()
+        assertNull(vm.uiState.value.existingAccountEmail)
+    }
+
+    @Test
+    fun `server errors are shown and the form stays`() {
+        repository.signupResult = Outcome.Failure(AppError.Auth(AuthFailure.WeakPassword))
+        val vm = viewModel()
+        vm.fill()
+        vm.join()
+        assertEquals(AppError.Auth(AuthFailure.WeakPassword), vm.uiState.value.error)
+        assertFalse(vm.uiState.value.isSubmitting)
+        assertEquals(token, store.token.value)
+    }
+
+    @Test
+    fun `a failed sign-in after joining is shown`() {
+        auth.signInResult = Outcome.Failure(AppError.Network)
+        val vm = viewModel()
+        vm.fill()
+        vm.join()
+        assertEquals(AppError.Network, vm.uiState.value.error)
+        assertFalse(vm.uiState.value.isSubmitting)
+        // Not cleared: the account joined, but the user is not in yet.
+        assertEquals(token, store.token.value)
+    }
+
+    @Test
+    fun `an unusable invitation offers no form`() {
+        repository.publicPreviewResult = Outcome.Success(PublicInvitation.Expired)
+        val vm = viewModel()
+        assertEquals(PublicInvitation.Expired, vm.uiState.value.invitation)
+        vm.fill()
+        vm.join()
+        assertTrue(repository.signupCalls.isEmpty())
+    }
+
+    @Test
+    fun `a failed load can be retried`() {
+        repository.publicPreviewResult = Outcome.Failure(AppError.Network)
+        val vm = viewModel()
+        assertEquals(AppError.Network, vm.uiState.value.loadError)
+        repository.publicPreviewResult = Outcome.Failure(AppError.Rule(RuleCode.Unknown))
+        repository.publicPreviewResult = Outcome.Success(PublicInvitation.Revoked)
+        vm.retry()
+        assertNull(vm.uiState.value.loadError)
+        assertEquals(PublicInvitation.Revoked, vm.uiState.value.invitation)
+    }
+
+    @Test
+    fun `the password can be shown`() {
+        val vm = viewModel()
+        assertFalse(vm.uiState.value.isPasswordVisible)
+        vm.togglePasswordVisibility()
+        assertTrue(vm.uiState.value.isPasswordVisible)
+    }
+}

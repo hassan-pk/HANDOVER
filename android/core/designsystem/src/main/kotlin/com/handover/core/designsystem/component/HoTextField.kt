@@ -6,6 +6,7 @@ import androidx.compose.foundation.text.input.InputTransformation
 import androidx.compose.foundation.text.input.KeyboardActionHandler
 import androidx.compose.foundation.text.input.TextFieldLineLimits
 import androidx.compose.foundation.text.input.TextFieldState
+import androidx.compose.foundation.text.input.TextObfuscationMode
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedSecureTextField
 import androidx.compose.material3.OutlinedTextField
@@ -63,9 +64,11 @@ fun HoSecureTextField(
     keyboardOptions: KeyboardOptions = KeyboardOptions.Default,
     onKeyboardAction: KeyboardActionHandler? = null,
     trailingIcon: (@Composable () -> Unit)? = null,
+    textObfuscationMode: TextObfuscationMode = TextObfuscationMode.RevealLastTyped,
 ) {
     OutlinedSecureTextField(
         state = state,
+        textObfuscationMode = textObfuscationMode,
         modifier = modifier.fillMaxWidth(),
         enabled = enabled,
         label = { Text(label) },

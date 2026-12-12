@@ -13,9 +13,11 @@ import com.handover.core.network.model.DepartmentDto
 import com.handover.core.network.model.InvitationCreatedDto
 import com.handover.core.network.model.InvitationDto
 import com.handover.core.network.model.InvitationPreviewDto
+import com.handover.core.network.model.InvitationSignupResponse
 import com.handover.core.network.model.MembershipCreatedDto
 import com.handover.core.network.model.MembershipDto
 import com.handover.core.network.model.ProfileDto
+import com.handover.core.network.model.PublicInvitationDto
 import com.handover.core.network.remote.AuthRemoteDataSource
 import com.handover.core.network.remote.OrganizationRemoteDataSource
 import com.handover.core.network.remote.RemoteSession
@@ -91,6 +93,19 @@ internal class FakeOrganizationRemote : OrganizationRemoteDataSource {
 
     override suspend fun acceptInvitation(token: String) = created
     override suspend fun revokeInvitation(invitationId: String) = revoked
+
+    var resent: Outcome<InvitationCreatedDto> =
+        Outcome.Success(InvitationCreatedDto("inv-1", "new-token", "2026-12-25T09:00:00+00:00", "queued"))
+    var publicPreview: Outcome<PublicInvitationDto> = Outcome.Success(PublicInvitationDto("expired"))
+    var signup: Outcome<InvitationSignupResponse> = Outcome.Success(InvitationSignupResponse.Joined("ivy@example.com", "org-1"))
+    val signupCalls = mutableListOf<Triple<String, String, String>>()
+
+    override suspend fun resendInvitation(invitationId: String) = resent
+    override suspend fun publicInvitationPreview(token: String) = publicPreview
+    override suspend fun signUpWithInvitation(token: String, fullName: String, password: String): Outcome<InvitationSignupResponse> {
+        signupCalls += Triple(token, fullName, password)
+        return signup
+    }
 }
 
 /** An in-memory [OrganizationDao] with the same query semantics as the SQL. */
@@ -129,6 +144,8 @@ internal class FakeOrganizationDao : OrganizationDao() {
     override suspend fun upsertInvitations(invitations: List<InvitationEntity>) {
         this.invitations.value += invitations.associateBy { it.id }
     }
+
+    override suspend fun findInvitation(invitationId: String): InvitationEntity? = invitations.value[invitationId]
 
     override suspend fun deleteInvitation(invitationId: String) {
         invitations.value -= invitationId

@@ -12,6 +12,7 @@ import com.handover.core.testing.MainDispatcherRule
 import com.handover.core.testing.data.FakeAuthRepository
 import com.handover.core.testing.data.FakeOnboardingStore
 import com.handover.core.testing.data.FakeOrganizationRepository
+import com.handover.core.testing.data.FakePendingInviteStore
 import com.handover.core.testing.data.FakeSyncScheduler
 import com.handover.core.testing.data.membership
 import org.junit.Assert.assertEquals
@@ -30,8 +31,14 @@ class AppViewModelTest {
     private val savedState = SavedStateHandle()
 
     private val sync = FakeSyncScheduler()
+    private val invites = FakePendingInviteStore()
+    private var referrer: String? = null
+    private var referrerReads = 0
 
-    private fun viewModel() = AppViewModel(savedState, auth, organizations, onboarding, sync)
+    private fun viewModel() = AppViewModel(savedState, auth, organizations, onboarding, sync, invites) {
+        referrerReads++
+        referrer
+    }
 
     private val signedIn = SessionState.SignedIn("user-1", "sam@example.com")
 
@@ -169,9 +176,70 @@ class AppViewModelTest {
     }
 
     @Test
-    fun `the pending invite survives process death`() {
+    fun `the pending invite survives process death and app restarts (DataStore)`() {
         viewModel().onDeepLink(DeepLink.Invite("token-123"))
+        assertEquals("token-123", invites.token.value)
         assertEquals("token-123", viewModel().pendingInviteToken.value)
+    }
+
+    @Test
+    fun `an invited person skips the introduction`() {
+        onboarding.completed.value = false
+        val vm = viewModel()
+        auth.session.value = SessionState.SignedOut
+        assertEquals(RootState.NeedsOnboarding, vm.uiState.value)
+        vm.onDeepLink(DeepLink.Invite("token-123"))
+        assertEquals(RootState.SignedOut, vm.uiState.value)
+    }
+
+    @Test
+    fun `choosing sign-in keeps the invitation and remembers the invited address`() {
+        val vm = viewModel()
+        auth.session.value = SessionState.SignedOut
+        vm.onDeepLink(DeepLink.Invite("token-123"))
+        vm.onInviteSignIn("ivy@example.com")
+        assertEquals(true, vm.isInviteSignInChosen.value)
+        assertEquals("ivy@example.com", vm.inviteSignInEmail.value)
+        assertEquals("token-123", vm.pendingInviteToken.value)
+
+        vm.onBackToInviteSignup()
+        assertEquals(false, vm.isInviteSignInChosen.value)
+
+        vm.onInviteSignIn(null)
+        vm.onInviteTokenConsumed()
+        assertNull(vm.pendingInviteToken.value)
+        assertEquals(false, vm.isInviteSignInChosen.value)
+        assertNull(vm.inviteSignInEmail.value)
+    }
+
+    @Test
+    fun `an app installed from an invitation opens it (Play install referrer), once`() {
+        referrer = "utm_source=google-play&invite=AbCdEfGhIjKlMnOpQrStUvWxYz012345"
+        val vm = viewModel()
+        assertEquals("AbCdEfGhIjKlMnOpQrStUvWxYz012345", vm.pendingInviteToken.value)
+        assertEquals(1, referrerReads)
+
+        // Used and cleared: a later launch does not bring it back.
+        vm.onInviteTokenConsumed()
+        viewModel()
+        assertEquals(1, referrerReads)
+        assertNull(invites.token.value)
+    }
+
+    @Test
+    fun `an install without an invitation referrer changes nothing`() {
+        referrer = "utm_source=google-play&utm_medium=organic"
+        val vm = viewModel()
+        assertNull(vm.pendingInviteToken.value)
+        assertEquals(true, invites.referrerChecked)
+    }
+
+    @Test
+    fun `an invitation link wins over the install referrer`() {
+        invites.token.value = "LinkToken-0123456789abcdef"
+        referrer = "invite=ReferrerToken-0123456789abcdef"
+        val vm = viewModel()
+        assertEquals("LinkToken-0123456789abcdef", vm.pendingInviteToken.value)
     }
 
     @Test

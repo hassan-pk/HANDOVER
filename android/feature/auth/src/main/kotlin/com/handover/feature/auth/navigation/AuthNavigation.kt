@@ -25,9 +25,12 @@ import kotlinx.serialization.Serializable
 /**
  * The signed-out part of the app: sign in, create an account, reset a password.
  * It has no "success" callback: a successful sign-in changes the session and the app moves on.
+ *
+ * [prefillEmail] fills the sign-in email (an invitee whose address already has an account).
+ * [onBackToInvite] is set while an invitation is waiting: it returns to the invitation's sign-up.
  */
 @Composable
-fun AuthFlow(hasPendingInvite: Boolean) {
+fun AuthFlow(hasPendingInvite: Boolean, prefillEmail: String? = null, onBackToInvite: (() -> Unit)? = null) {
     val navController = rememberNavController()
     val motion = HandoverTheme.motion
     NavHost(
@@ -41,7 +44,10 @@ fun AuthFlow(hasPendingInvite: Boolean) {
         composable<LoginDestination> {
             LoginRoute(
                 hasPendingInvite = hasPendingInvite,
-                onRegister = { navController.navigate(RegisterDestination) },
+                prefillEmail = prefillEmail,
+                onBackToInvite = onBackToInvite,
+                // With an invitation waiting, "Create account" is the invitation's own sign-up.
+                onRegister = { onBackToInvite?.invoke() ?: navController.navigate(RegisterDestination) },
                 onForgotPassword = { navController.navigate(ForgotPasswordDestination) },
             )
         }

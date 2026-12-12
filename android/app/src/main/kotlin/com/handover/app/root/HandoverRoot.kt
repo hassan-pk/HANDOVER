@@ -32,6 +32,7 @@ import com.handover.feature.auth.navigation.AuthFlow
 import com.handover.feature.auth.password.SetNewPasswordRoute
 import com.handover.feature.onboarding.OnboardingRoute
 import com.handover.feature.organization.navigation.OrganizationSetupFlow
+import com.handover.feature.organization.signup.InviteSignupRoute
 import java.util.UUID
 
 /** Shows the part of the app that matches [AppViewModel.uiState]. */
@@ -42,6 +43,8 @@ fun HandoverRoot(viewModel: AppViewModel) {
     val pendingAssetToken by viewModel.pendingAssetToken.collectAsStateWithLifecycle()
     val pendingHandoverId by viewModel.pendingHandoverId.collectAsStateWithLifecycle()
     val authLinkError by viewModel.authLinkError.collectAsStateWithLifecycle()
+    val inviteSignIn by viewModel.isInviteSignInChosen.collectAsStateWithLifecycle()
+    val inviteSignInEmail by viewModel.inviteSignInEmail.collectAsStateWithLifecycle()
 
     // Screens shown outside a NavHost get activity-scoped ViewModels; a key per visit gives each
     // visit a fresh one (e.g. a second password reset in the same session).
@@ -55,8 +58,24 @@ fun HandoverRoot(viewModel: AppViewModel) {
                 title = stringResource(R.string.root_not_configured_title),
                 message = stringResource(R.string.root_not_configured_message),
             )
-            RootState.NeedsOnboarding -> OnboardingRoute()
-            RootState.SignedOut -> AuthFlow(hasPendingInvite = pendingInviteToken != null)
+            RootState.NeedsOnboarding, RootState.SignedOut -> {
+                val token = pendingInviteToken
+                when {
+                    // An invitation opened while signed out: one-step sign-up into the organization.
+                    token != null && !inviteSignIn -> InviteSignupRoute(
+                        token = token,
+                        onSignInInstead = viewModel::onInviteSignIn,
+                        onDismiss = viewModel::onInviteTokenConsumed,
+                        viewModel = hiltViewModel(key = "invite-signup-$token"),
+                    )
+                    current == RootState.NeedsOnboarding && token == null -> OnboardingRoute()
+                    else -> AuthFlow(
+                        hasPendingInvite = token != null,
+                        prefillEmail = inviteSignInEmail.takeIf { token != null },
+                        onBackToInvite = if (token != null) viewModel::onBackToInviteSignup else null,
+                    )
+                }
+            }
             RootState.PasswordRecovery -> SetNewPasswordRoute(
                 onDone = viewModel::onPasswordRecoveryFinished,
                 viewModel = hiltViewModel(key = visitKey),

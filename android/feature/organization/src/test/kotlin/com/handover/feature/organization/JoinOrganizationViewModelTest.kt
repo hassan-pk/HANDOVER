@@ -34,12 +34,56 @@ class JoinOrganizationViewModelTest {
     private fun viewModel(tokenArg: String? = null) =
         JoinOrganizationViewModel(SavedStateHandle(mapOf(JoinOrganizationViewModel.TOKEN_ARG to tokenArg)), repository, auth)
 
+    /** Opens the preview by typing the code, as a user would without a link (no auto-accept). */
+    private fun viewModelWithTypedCode(): JoinOrganizationViewModel = viewModel().apply {
+        code.setTextAndPlaceCursorAtEnd(token)
+        submitCode()
+    }
+
     @Test
-    fun `a token from a link is previewed straight away`() {
+    fun `a link for the signed-in address is accepted without a tap`() {
+        repository.serverMemberships = listOf(membership("org-joined"))
         val vm = viewModel(token)
         assertEquals(listOf(token), repository.previewCalls)
+        assertEquals(listOf(token), repository.acceptCalls)
+        assertTrue(vm.uiState.value.isAutoJoining)
+        assertTrue(vm.uiState.value.isJoined)
+        assertEquals(listOf("org-joined"), repository.memberships.value.map { it.organizationId })
+    }
+
+    @Test
+    fun `an https invitation link works the same`() {
+        viewModel("https://web.example/invite/$token")
+        assertEquals(listOf(token), repository.acceptCalls)
+    }
+
+    @Test
+    fun `a link for another address is not accepted automatically`() {
+        repository.previewResult = Outcome.Success(
+            InvitationPreview("Acme", MemberRole.Admin, null, "someone@else.com", Instant.parse("2027-01-01T00:00:00Z")),
+        )
+        val vm = viewModel(token)
+        assertTrue(vm.uiState.value.isForDifferentEmail)
+        assertFalse(vm.uiState.value.isAutoJoining)
+        assertTrue(repository.acceptCalls.isEmpty())
+    }
+
+    @Test
+    fun `a failed automatic join shows the error and the invitation`() {
+        repository.acceptResult = Outcome.Failure(AppError.Rule(RuleCode.PlanLimitReached))
+        val vm = viewModel(token)
+        assertFalse(vm.uiState.value.isAutoJoining)
+        assertFalse(vm.uiState.value.isJoined)
+        assertEquals(AppError.Rule(RuleCode.PlanLimitReached), vm.uiState.value.error)
+        assertEquals("Acme", vm.uiState.value.preview?.organizationName)
+    }
+
+    @Test
+    fun `a typed code is previewed and waits for the tap`() {
+        val vm = viewModelWithTypedCode()
         assertEquals("Acme", vm.uiState.value.preview?.organizationName)
         assertFalse(vm.uiState.value.isForDifferentEmail)
+        assertTrue(repository.acceptCalls.isEmpty())
     }
 
     @Test
@@ -60,14 +104,6 @@ class JoinOrganizationViewModelTest {
     }
 
     @Test
-    fun `an invitation for another address is flagged`() {
-        repository.previewResult = Outcome.Success(
-            InvitationPreview("Acme", MemberRole.Admin, null, "someone@else.com", Instant.parse("2027-01-01T00:00:00Z")),
-        )
-        assertTrue(viewModel(token).uiState.value.isForDifferentEmail)
-    }
-
-    @Test
     fun `an expired invitation is reported and code entry is shown again`() {
         repository.previewResult = Outcome.Failure(AppError.Rule(RuleCode.InvitationExpired))
         val vm = viewModel(token)
@@ -79,7 +115,7 @@ class JoinOrganizationViewModelTest {
     @Test
     fun `accepting joins and refreshes memberships`() {
         repository.serverMemberships = listOf(membership("org-joined"))
-        val vm = viewModel(token)
+        val vm = viewModelWithTypedCode()
         vm.accept()
         assertEquals(listOf(token), repository.acceptCalls)
         assertEquals(1, repository.refreshCount)
@@ -90,7 +126,7 @@ class JoinOrganizationViewModelTest {
     @Test
     fun `already a member still lands in the organization`() {
         repository.acceptResult = Outcome.Failure(AppError.Rule(RuleCode.AlreadyMember))
-        val vm = viewModel(token)
+        val vm = viewModelWithTypedCode()
         vm.accept()
         assertTrue(vm.uiState.value.isJoined)
     }
@@ -98,7 +134,7 @@ class JoinOrganizationViewModelTest {
     @Test
     fun `an email mismatch is shown`() {
         repository.acceptResult = Outcome.Failure(AppError.Rule(RuleCode.InvitationEmailMismatch))
-        val vm = viewModel(token)
+        val vm = viewModelWithTypedCode()
         vm.accept()
         assertFalse(vm.uiState.value.isJoined)
         assertEquals(AppError.Rule(RuleCode.InvitationEmailMismatch), vm.uiState.value.error)
@@ -108,7 +144,7 @@ class JoinOrganizationViewModelTest {
     @Test
     fun `if loading the new membership fails only the refresh is retried`() {
         repository.refreshResult = Outcome.Failure(AppError.Network)
-        val vm = viewModel(token)
+        val vm = viewModelWithTypedCode()
         vm.accept()
         assertTrue(vm.uiState.value.needsRefreshOnly)
         assertEquals(AppError.Network, vm.uiState.value.error)

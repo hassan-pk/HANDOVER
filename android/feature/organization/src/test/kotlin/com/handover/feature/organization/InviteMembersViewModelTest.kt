@@ -6,7 +6,10 @@ import app.cash.turbine.test
 import com.handover.core.common.result.AppError
 import com.handover.core.common.result.Outcome
 import com.handover.core.common.result.RuleCode
+import com.handover.core.model.CreatedInvitation
 import com.handover.core.model.Department
+import com.handover.core.model.InvitationEmailStatus
+import com.handover.core.model.InviteLinkConfig
 import com.handover.core.model.MemberRole
 import com.handover.core.model.PendingInvitation
 import com.handover.core.testing.FakeClock
@@ -35,6 +38,7 @@ class InviteMembersViewModelTest {
         SavedStateHandle(mapOf(InviteMembersViewModel.ORGANIZATION_ID_ARG to "org-1", InviteMembersViewModel.ORGANIZATION_NAME_ARG to "Acme")),
         repository,
         clock,
+        InviteLinkConfig("web.example"),
     )
 
     private fun invitation(id: String, expiresAt: String) =
@@ -79,8 +83,11 @@ class InviteMembersViewModelTest {
     }
 
     @Test
-    fun `a created invitation is handed to the share sheet once`() = runTest {
+    fun `a created invitation is emailed, and its link can still be shared`() = runTest {
         repository.departments.value = listOf(Department("d1", "org-1", "IT"))
+        repository.createInvitationResult = Outcome.Success(
+            CreatedInvitation("inv-1", "token-1", "alex@example.com", MemberRole.Manager, Instant.parse("2026-12-18T10:00:00Z"), InvitationEmailStatus.Queued),
+        )
         val vm = viewModel()
         vm.uiState.test {
             vm.selectRole(MemberRole.Manager)
@@ -88,14 +95,58 @@ class InviteMembersViewModelTest {
             vm.email.setTextAndPlaceCursorAtEnd("alex@example.com")
             vm.invite()
 
-            val shared = expectMostRecentItem().toShare
-            assertEquals("Acme", shared?.organizationName)
-            assertEquals("token-1", shared?.invitation?.token)
+            val state = expectMostRecentItem()
+            // Nothing is shared without asking: the server emails the invitation.
+            assertNull(state.toShare)
+            assertEquals(InvitationEmailStatus.Queued, state.sent?.invitation?.emailStatus)
+            assertFalse(state.sent!!.isResend)
             assertEquals(listOf("org-1", "alex@example.com", MemberRole.Manager, "d1"), repository.createInvitationCalls.single())
             assertEquals("", vm.email.text.toString())
 
+            vm.shareSent()
+            val shared = expectMostRecentItem().toShare
+            assertEquals("Acme", shared?.organizationName)
+            assertEquals("token-1", shared?.invitation?.token)
+            assertEquals("https://web.example/invite/token-1", shared?.link)
+
             vm.onShareHandled()
             assertNull(awaitItem().toShare)
+            vm.dismissSent()
+            assertNull(awaitItem().sent)
+        }
+    }
+
+    @Test
+    fun `pending invitations show their email status and can be resent once a minute`() = runTest {
+        repository.invitations.value = listOf(
+            invitation("a", "2026-12-18T00:00:00Z").copy(emailStatus = InvitationEmailStatus.Failed, emailQueuedAt = Instant.parse("2026-12-11T09:58:00Z")),
+            invitation("b", "2026-12-18T00:00:00Z").copy(emailStatus = InvitationEmailStatus.Queued, emailQueuedAt = Instant.parse("2026-12-11T09:59:30Z")),
+        )
+        val vm = viewModel()
+        vm.uiState.test {
+            val state = expectMostRecentItem()
+            assertEquals(listOf(InvitationEmailStatus.Failed, InvitationEmailStatus.Queued), state.pending.map { it.invitation.emailStatus })
+            assertEquals(listOf(true, false), state.pending.map { it.canResend })
+
+            vm.resend("a")
+            assertEquals(listOf("a"), repository.resendCalls)
+            val sent = expectMostRecentItem().sent
+            assertTrue(sent!!.isResend)
+            assertEquals("resent-token-1", sent.invitation.token)
+        }
+    }
+
+    @Test
+    fun `resend errors are shown`() = runTest {
+        repository.invitations.value = listOf(invitation("a", "2026-12-18T00:00:00Z"))
+        repository.resendResult = Outcome.Failure(AppError.Rule(RuleCode.RateLimited))
+        val vm = viewModel()
+        vm.uiState.test {
+            vm.resend("a")
+            val state = expectMostRecentItem()
+            assertEquals(AppError.Rule(RuleCode.RateLimited), state.error)
+            assertNull(state.sent)
+            assertFalse(state.pending.single().isResending)
         }
     }
 
@@ -108,7 +159,7 @@ class InviteMembersViewModelTest {
             vm.invite()
             val state = expectMostRecentItem()
             assertEquals(AppError.Rule(RuleCode.AlreadyMember), state.error)
-            assertNull(state.toShare)
+            assertNull(state.sent)
         }
     }
 

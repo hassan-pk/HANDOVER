@@ -12,10 +12,12 @@ import com.handover.core.common.validation.Validation
 import com.handover.core.data.organization.OrganizationRepository
 import com.handover.core.model.CreatedInvitation
 import com.handover.core.model.Department
+import com.handover.core.model.InviteLinkConfig
 import com.handover.core.model.MemberRole
 import com.handover.core.model.PendingInvitation
 import dagger.hilt.android.lifecycle.HiltViewModel
 import javax.inject.Inject
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
@@ -31,12 +33,23 @@ data class PendingInvitationItem(
     val departmentName: String?,
     val isExpired: Boolean,
     val isRevoking: Boolean,
+    val isResending: Boolean = false,
+    /** Resending is allowed once a minute per invitation (the server enforces it too). */
+    val canResend: Boolean = true,
 )
 
 /** An invitation to hand to the share sheet. Its token is shown once and never stored. */
 data class InvitationToShare(
     val organizationName: String,
     val invitation: CreatedInvitation,
+    /** `https://<web>/invite/<token>`: the same link as in the email. */
+    val link: String,
+)
+
+/** The invitation just created or resent, shown until dismissed; its link can still be shared. */
+data class SentInvitation(
+    val invitation: CreatedInvitation,
+    val isResend: Boolean,
 )
 
 data class InviteMembersUiState(
@@ -52,6 +65,7 @@ data class InviteMembersUiState(
     /** Loading the list failed; what is stored locally is still shown. */
     val refreshError: AppError? = null,
     val toShare: InvitationToShare? = null,
+    val sent: SentInvitation? = null,
 ) {
     val roles: List<MemberRole> get() = InvitableRoles
 }
@@ -64,6 +78,7 @@ class InviteMembersViewModel @Inject constructor(
     savedStateHandle: SavedStateHandle,
     private val organizationRepository: OrganizationRepository,
     private val clock: Clock,
+    private val inviteLinks: InviteLinkConfig,
 ) : ViewModel() {
 
     private val organizationId: String = checkNotNull(savedStateHandle[ORGANIZATION_ID_ARG])
@@ -73,13 +88,15 @@ class InviteMembersViewModel @Inject constructor(
 
     private val form = MutableStateFlow(InviteMembersUiState(organizationName = organizationName))
     private val revoking = MutableStateFlow<Set<String>>(emptySet())
+    private val resending = MutableStateFlow<Set<String>>(emptySet())
+    private val busy = combine(revoking, resending, ::Pair)
 
     val uiState: StateFlow<InviteMembersUiState> = combine(
         form,
-        revoking,
+        busy,
         organizationRepository.observeDepartments(organizationId),
         organizationRepository.observePendingInvitations(organizationId),
-    ) { form, revoking, departments, invitations ->
+    ) { form, (revoking, resending), departments, invitations ->
         val now = clock.now()
         val departmentNames = departments.associate { it.id to it.name }
         form.copy(
@@ -92,6 +109,8 @@ class InviteMembersViewModel @Inject constructor(
                     departmentName = it.departmentId?.let(departmentNames::get),
                     isExpired = it.expiresAt <= now,
                     isRevoking = it.id in revoking,
+                    isResending = it.id in resending,
+                    canResend = it.emailQueuedAt?.let { queued -> !now.isBefore(queued.plusSeconds(RESEND_INTERVAL_SECONDS)) } ?: true,
                 )
             },
         )
@@ -135,15 +154,54 @@ class InviteMembersViewModel @Inject constructor(
             when (result) {
                 is Outcome.Success -> {
                     this@InviteMembersViewModel.email.clearText()
-                    form.update { it.copy(isInviting = false, toShare = InvitationToShare(organizationName, result.value)) }
+                    form.update { it.copy(isInviting = false, sent = SentInvitation(result.value, isResend = false)) }
+                    followEmailDelivery()
                 }
                 is Outcome.Failure -> form.update { it.copy(isInviting = false, error = result.error) }
             }
         }
     }
 
+    /** Opens the share sheet for the invitation just sent (the fallback when email is not enough). */
+    fun shareSent() {
+        val sent = form.value.sent ?: return
+        form.update { it.copy(toShare = InvitationToShare(organizationName, sent.invitation, inviteLinks.webLink(sent.invitation.token))) }
+    }
+
+    fun dismissSent() {
+        form.update { it.copy(sent = null) }
+    }
+
     fun onShareHandled() {
         form.update { it.copy(toShare = null) }
+    }
+
+    /** Emails the invitation again with a new link (the previous one stops working). */
+    fun resend(invitationId: String) {
+        if (invitationId in resending.value) return
+        resending.update { it + invitationId }
+        form.update { it.copy(error = null) }
+        viewModelScope.launch {
+            val result = organizationRepository.resendInvitation(invitationId)
+            resending.update { it - invitationId }
+            when (result) {
+                is Outcome.Success -> {
+                    form.update { it.copy(sent = SentInvitation(result.value, isResend = true)) }
+                    followEmailDelivery()
+                }
+                is Outcome.Failure -> form.update { it.copy(error = result.error) }
+            }
+        }
+    }
+
+    /** The server updates the email status within seconds; pick it up a few times. */
+    private fun followEmailDelivery() {
+        viewModelScope.launch {
+            repeat(DELIVERY_REFRESHES) {
+                delay(DELIVERY_REFRESH_INTERVAL_MS)
+                organizationRepository.refreshTeam(organizationId)
+            }
+        }
     }
 
     fun revoke(invitationId: String) {
@@ -160,5 +218,8 @@ class InviteMembersViewModel @Inject constructor(
     companion object {
         const val ORGANIZATION_ID_ARG = "organizationId"
         const val ORGANIZATION_NAME_ARG = "organizationName"
+        const val RESEND_INTERVAL_SECONDS = 60L
+        private const val DELIVERY_REFRESHES = 3
+        private const val DELIVERY_REFRESH_INTERVAL_MS = 4_000L
     }
 }

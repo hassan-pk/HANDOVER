@@ -50,7 +50,7 @@ import com.handover.core.designsystem.component.StatusTone
 import com.handover.core.designsystem.theme.HandoverTheme
 import com.handover.core.designsystem.theme.Spacing
 import com.handover.core.model.Department
-import com.handover.core.model.InviteLinks
+import com.handover.core.model.InvitationEmailStatus
 import com.handover.core.model.MemberRole
 import com.handover.core.model.PendingInvitation
 import com.handover.core.ui.FormScreen
@@ -86,6 +86,9 @@ internal fun InviteMembersRoute(
         onRoleSelected = viewModel::selectRole,
         onDepartmentSelected = viewModel::selectDepartment,
         onInvite = viewModel::invite,
+        onShareSent = viewModel::shareSent,
+        onDismissSent = viewModel::dismissSent,
+        onResend = viewModel::resend,
         onRevoke = viewModel::revoke,
         onRetry = viewModel::refresh,
         onBack = onBack,
@@ -99,7 +102,7 @@ private fun shareInvitation(context: Context, resources: Resources, share: Invit
         R.string.invite_share_message,
         share.organizationName,
         resources.getString(invitation.role.labelRes()),
-        InviteLinks.link(invitation.token),
+        share.link,
         invitation.token,
         formatDate(invitation.expiresAt),
     )
@@ -118,6 +121,9 @@ internal fun InviteMembersScreen(
     onRoleSelected: (MemberRole) -> Unit,
     onDepartmentSelected: (String?) -> Unit,
     onInvite: () -> Unit,
+    onShareSent: () -> Unit,
+    onDismissSent: () -> Unit,
+    onResend: (String) -> Unit,
     onRevoke: (String) -> Unit,
     onRetry: () -> Unit,
     onBack: () -> Unit,
@@ -155,6 +161,7 @@ internal fun InviteMembersScreen(
         }
         uiState.error?.let { MessageBanner(it.message()) }
         HoButton(stringResource(R.string.invite_create), onInvite, loading = uiState.isInviting)
+        uiState.sent?.let { SentCard(it, onShareSent, onDismissSent) }
         Text(
             stringResource(R.string.invite_share_hint),
             style = MaterialTheme.typography.bodySmall,
@@ -162,7 +169,7 @@ internal fun InviteMembersScreen(
         )
 
         SectionHeader(stringResource(R.string.invite_pending))
-        PendingInvitations(uiState, onRevokeRequest = { confirmRevoke = it }, onRetry = onRetry)
+        PendingInvitations(uiState, onRevokeRequest = { confirmRevoke = it }, onResend = onResend, onRetry = onRetry)
 
         if (onDone != null) {
             HoButton(stringResource(R.string.invite_done), onDone, style = HoButtonStyle.Secondary, modifier = Modifier.padding(top = Spacing.sm))
@@ -187,8 +194,63 @@ internal fun InviteMembersScreen(
     }
 }
 
+/** The invitation just created or resent: emailed (or why not), with the share link as a fallback. */
 @Composable
-private fun PendingInvitations(uiState: InviteMembersUiState, onRevokeRequest: (String) -> Unit, onRetry: () -> Unit) {
+private fun SentCard(sent: SentInvitation, onShare: () -> Unit, onDismiss: () -> Unit) {
+    val invitation = sent.invitation
+    val emailed = invitation.emailStatus == InvitationEmailStatus.Queued || invitation.emailStatus == InvitationEmailStatus.Sent
+    HoCard {
+        Text(
+            stringResource(
+                when {
+                    !emailed -> R.string.invite_sent_not_emailed_title
+                    sent.isResend -> R.string.invite_resent_title
+                    else -> R.string.invite_sent_title
+                },
+                invitation.email,
+            ),
+            style = MaterialTheme.typography.titleSmall,
+        )
+        Text(
+            stringResource(
+                when (invitation.emailStatus) {
+                    InvitationEmailStatus.Queued, InvitationEmailStatus.Sent -> R.string.invite_sent_body
+                    InvitationEmailStatus.NotConfigured -> R.string.invite_sent_not_configured_body
+                    else -> R.string.invite_sent_failed_body
+                },
+            ),
+            style = MaterialTheme.typography.bodyMedium,
+            color = MaterialTheme.colorScheme.onSurfaceVariant,
+            modifier = Modifier.padding(top = Spacing.xs),
+        )
+        Row(
+            modifier = Modifier.fillMaxWidth().padding(top = Spacing.sm),
+            horizontalArrangement = Arrangement.spacedBy(Spacing.sm, Alignment.End),
+        ) {
+            HoButton(stringResource(R.string.invite_sent_dismiss), onDismiss, style = HoButtonStyle.Text, fullWidth = false)
+            HoButton(stringResource(R.string.invite_share_link), onShare, style = HoButtonStyle.Secondary, fullWidth = false)
+        }
+    }
+}
+
+@Composable
+private fun EmailStatusChip(status: InvitationEmailStatus) {
+    val (text, tone) = when (status) {
+        InvitationEmailStatus.Sent -> R.string.invite_email_sent to StatusTone.Success
+        InvitationEmailStatus.Queued -> R.string.invite_email_queued to StatusTone.Info
+        InvitationEmailStatus.Failed -> R.string.invite_email_failed to StatusTone.Error
+        InvitationEmailStatus.NotConfigured -> R.string.invite_email_not_configured to StatusTone.Warning
+    }
+    StatusChip(stringResource(text), tone)
+}
+
+@Composable
+private fun PendingInvitations(
+    uiState: InviteMembersUiState,
+    onRevokeRequest: (String) -> Unit,
+    onResend: (String) -> Unit,
+    onRetry: () -> Unit,
+) {
     uiState.refreshError?.let {
         Column(verticalArrangement = Arrangement.spacedBy(Spacing.xs)) {
             MessageBanner(it.message())
@@ -204,13 +266,13 @@ private fun PendingInvitations(uiState: InviteMembersUiState, onRevokeRequest: (
             color = MaterialTheme.colorScheme.onSurfaceVariant,
         )
         else -> Column(verticalArrangement = Arrangement.spacedBy(Spacing.sm)) {
-            uiState.pending.forEach { item -> PendingInvitationCard(item, onRevokeRequest) }
+            uiState.pending.forEach { item -> PendingInvitationCard(item, onRevokeRequest, onResend) }
         }
     }
 }
 
 @Composable
-private fun PendingInvitationCard(item: PendingInvitationItem, onRevokeRequest: (String) -> Unit) {
+private fun PendingInvitationCard(item: PendingInvitationItem, onRevokeRequest: (String) -> Unit, onResend: (String) -> Unit) {
     val invitation = item.invitation
     HoCard {
         Text(invitation.email, style = MaterialTheme.typography.titleSmall)
@@ -221,6 +283,7 @@ private fun PendingInvitationCard(item: PendingInvitationItem, onRevokeRequest: 
         ) {
             StatusChip(stringResource(invitation.role.labelRes()), StatusTone.Info)
             if (item.isExpired) StatusChip(stringResource(R.string.invite_expired), StatusTone.Warning)
+            invitation.emailStatus?.let { EmailStatusChip(it) }
             item.departmentName?.let {
                 Text(it, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
             }
@@ -234,6 +297,14 @@ private fun PendingInvitationCard(item: PendingInvitationItem, onRevokeRequest: 
                 style = MaterialTheme.typography.bodySmall,
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
                 modifier = Modifier.weight(1f),
+            )
+            HoButton(
+                text = stringResource(R.string.invite_resend),
+                onClick = { onResend(invitation.id) },
+                style = HoButtonStyle.Text,
+                fullWidth = false,
+                enabled = item.canResend && !item.isRevoking,
+                loading = item.isResending,
             )
             HoButton(
                 text = stringResource(R.string.invite_revoke),
@@ -306,6 +377,7 @@ private fun InviteMembersPreview() = HandoverTheme {
             ),
         ),
         email = TextFieldState(),
-        onRoleSelected = {}, onDepartmentSelected = {}, onInvite = {}, onRevoke = {}, onRetry = {}, onBack = {}, onDone = {},
+        onRoleSelected = {}, onDepartmentSelected = {}, onInvite = {}, onShareSent = {}, onDismissSent = {}, onResend = {},
+        onRevoke = {}, onRetry = {}, onBack = {}, onDone = {},
     )
 }

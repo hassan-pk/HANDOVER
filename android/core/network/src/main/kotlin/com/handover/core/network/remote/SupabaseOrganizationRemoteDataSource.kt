@@ -1,21 +1,31 @@
 package com.handover.core.network.remote
 
 import com.handover.core.common.result.Outcome
+import com.handover.core.network.error.ErrorMapper
 import com.handover.core.network.error.safeCall
 import com.handover.core.network.model.DepartmentDto
 import com.handover.core.network.model.InvitationCreatedDto
 import com.handover.core.network.model.InvitationDto
 import com.handover.core.network.model.InvitationPreviewDto
+import com.handover.core.network.model.InvitationSignupResponse
 import com.handover.core.network.model.MembershipCreatedDto
 import com.handover.core.network.model.MembershipDto
 import com.handover.core.network.model.ProfileDto
+import com.handover.core.network.model.PublicInvitationDto
 import dagger.Lazy
 import io.github.jan.supabase.SupabaseClient
+import io.github.jan.supabase.exceptions.RestException
+import io.github.jan.supabase.functions.functions
 import io.github.jan.supabase.postgrest.Postgrest
 import io.github.jan.supabase.postgrest.postgrest
 import io.github.jan.supabase.postgrest.query.Columns
 import io.github.jan.supabase.postgrest.query.Order
+import io.ktor.client.request.setBody
+import io.ktor.client.statement.bodyAsText
+import io.ktor.http.ContentType
+import io.ktor.http.contentType
 import javax.inject.Inject
+import kotlin.coroutines.cancellation.CancellationException
 import kotlinx.serialization.json.Json
 import kotlinx.serialization.json.JsonObject
 import kotlinx.serialization.json.add
@@ -59,7 +69,10 @@ internal class SupabaseOrganizationRemoteDataSource @Inject constructor(
     }
 
     override suspend fun fetchPendingInvitations(organizationId: String): Outcome<List<InvitationDto>> = safeCall {
-        val columns = Columns.list("id", "organization_id", "email", "role", "status", "department_id", "expires_at", "created_at")
+        val columns = Columns.list(
+            "id", "organization_id", "email", "role", "status", "department_id", "expires_at", "created_at",
+            "email_status", "email_error", "email_queued_at",
+        )
         val result = postgrest.from("organization_invitations").select(columns) {
             filter {
                 eq("organization_id", organizationId)
@@ -102,6 +115,36 @@ internal class SupabaseOrganizationRemoteDataSource @Inject constructor(
         postgrest.rpc("revoke_invitation", buildJsonObject { put("p_invitation_id", invitationId) })
     }
 
+    override suspend fun resendInvitation(invitationId: String): Outcome<InvitationCreatedDto> =
+        rpc("resend_invitation") { put("p_invitation_id", invitationId) }
+
+    override suspend fun publicInvitationPreview(token: String): Outcome<PublicInvitationDto> =
+        rpc("invitation_public_preview") { put("p_token", token) }
+
+    override suspend fun signUpWithInvitation(
+        token: String,
+        fullName: String,
+        password: String,
+    ): Outcome<InvitationSignupResponse> = try {
+        val response = client.get().functions.invoke(SIGNUP_FUNCTION) {
+            contentType(ContentType.Application.Json)
+            setBody(
+                buildJsonObject {
+                    put("token", token)
+                    put("full_name", fullName)
+                    put("password", password)
+                }.toString(),
+            )
+        }
+        InvitationSignupResponses.fromSuccess(response.bodyAsText(), json)
+    } catch (e: CancellationException) {
+        throw e
+    } catch (e: RestException) {
+        InvitationSignupResponses.fromError(e.statusCode, listOfNotNull(e.error, e.description, e.message), json)
+    } catch (e: Throwable) {
+        Outcome.Failure(ErrorMapper.map(e))
+    }
+
     private suspend inline fun <reified T> rpc(
         function: String,
         crossinline parameters: kotlinx.serialization.json.JsonObjectBuilder.() -> Unit,
@@ -111,6 +154,7 @@ internal class SupabaseOrganizationRemoteDataSource @Inject constructor(
     }
 
     private companion object {
+        const val SIGNUP_FUNCTION = "accept-invitation-signup"
         val MEMBERSHIP_COLUMNS = Columns.raw(
             "id,organization_id,user_id,role,status,department_id,job_title,joined_at," +
                 "organization:organizations(id,name,timezone,receipt_prefix,allow_peer_transfers," +

@@ -46,6 +46,7 @@ enum class RuleCode(val wireValue: String) {
     LastOwner("LAST_OWNER"),
     OwnerMustTransfer("OWNER_MUST_TRANSFER"),
     AccountDeleted("ACCOUNT_DELETED"),
+    RateLimited("RATE_LIMITED"),
     Unknown("UNKNOWN");
 
     companion object {

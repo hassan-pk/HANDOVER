@@ -13,11 +13,14 @@ import com.handover.core.database.organization.OrganizationDao
 import com.handover.core.model.CreatedInvitation
 import com.handover.core.model.Department
 import com.handover.core.model.InvitationPreview
+import com.handover.core.model.InvitationSignup
 import com.handover.core.model.JoinedOrganization
 import com.handover.core.model.MemberRole
 import com.handover.core.model.Membership
 import com.handover.core.model.PendingInvitation
+import com.handover.core.model.PublicInvitation
 import com.handover.core.model.UserProfile
+import com.handover.core.network.model.InvitationSignupResponse
 import com.handover.core.network.remote.OrganizationRemoteDataSource
 import javax.inject.Inject
 import kotlinx.coroutines.ExperimentalCoroutinesApi
@@ -124,6 +127,7 @@ internal class DefaultOrganizationRepository @Inject constructor(
                     email = normalizedEmail,
                     role = role,
                     expiresAt = parseTimestamp(created.expiresAt),
+                    emailStatus = emailStatusOf(created.emailStatus),
                 )
             }
             .onSuccess { created ->
@@ -139,6 +143,8 @@ internal class DefaultOrganizationRepository @Inject constructor(
                             departmentId = departmentId,
                             expiresAt = created.expiresAt.toEpochMilli(),
                             createdAt = clock.now().toEpochMilli(),
+                            emailStatus = created.emailStatus?.wireValue,
+                            emailQueuedAt = clock.now().toEpochMilli(),
                         ),
                     ),
                 )
@@ -155,6 +161,47 @@ internal class DefaultOrganizationRepository @Inject constructor(
 
     override suspend fun revokeInvitation(invitationId: String): Outcome<Unit> =
         remote.revokeInvitation(invitationId).onSuccess { dao.deleteInvitation(invitationId) }
+
+    override suspend fun resendInvitation(invitationId: String): Outcome<CreatedInvitation> {
+        val stored = dao.findInvitation(invitationId)
+        return remote.resendInvitation(invitationId).map { resent ->
+            CreatedInvitation(
+                invitationId = resent.invitationId,
+                token = resent.token,
+                email = stored?.email.orEmpty(),
+                role = stored?.role?.let { wire -> MemberRole.entries.firstOrNull { it.wireValue == wire } } ?: MemberRole.Member,
+                expiresAt = parseTimestamp(resent.expiresAt),
+                emailStatus = emailStatusOf(resent.emailStatus),
+            )
+        }.onSuccess { resent ->
+            stored?.let {
+                dao.upsertInvitations(
+                    listOf(
+                        it.copy(
+                            expiresAt = resent.expiresAt.toEpochMilli(),
+                            emailStatus = resent.emailStatus?.wireValue,
+                            emailError = null,
+                            emailQueuedAt = clock.now().toEpochMilli(),
+                        ),
+                    ),
+                )
+            }
+        }
+    }
+
+    override suspend fun publicInvitationPreview(token: String): Outcome<PublicInvitation> =
+        remote.publicInvitationPreview(token).map { it.toModel() }
+
+    override suspend fun signUpWithInvitation(token: String, fullName: String, password: String): Outcome<InvitationSignup> =
+        when (val result = remote.signUpWithInvitation(token, fullName.trim(), password)) {
+            is Outcome.Failure -> result
+            is Outcome.Success -> when (val answer = result.value) {
+                is InvitationSignupResponse.Joined -> Outcome.Success(InvitationSignup.AccountReady(answer.email, answer.organizationId))
+                is InvitationSignupResponse.AccountExists -> Outcome.Success(InvitationSignup.AccountExists(answer.email))
+                // The account exists but joining failed: signing in and accepting again shows why.
+                is InvitationSignupResponse.AccountCreated -> Outcome.Success(InvitationSignup.AccountReady(answer.email, null))
+            }
+        }
 
     private suspend fun signedInUserId(): String? =
         (authRepository.sessionState.first { it !is SessionState.Loading } as? SessionState.SignedIn)?.userId

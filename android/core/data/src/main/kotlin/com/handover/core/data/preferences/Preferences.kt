@@ -12,6 +12,7 @@ import javax.inject.Singleton
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.catch
 import kotlinx.coroutines.flow.distinctUntilChanged
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.map
 
 /** The organization the user is working in. Cleared on sign-out. */
@@ -26,10 +27,24 @@ interface OnboardingStore {
     suspend fun markOnboardingCompleted()
 }
 
+/**
+ * An invitation token waiting for the user to act on it: opened from a link (or the Play install
+ * referrer) before the user could join, e.g. while signed out. Kept across the sign-in / sign-up
+ * detour and app restarts, and cleared once the invitation has been used or dismissed.
+ */
+interface PendingInviteStore {
+    val pendingInviteToken: Flow<String?>
+    suspend fun setPendingInviteToken(token: String?)
+
+    /** Whether the Play install referrer was already read (it is read once, on first launch). */
+    suspend fun isInstallReferrerChecked(): Boolean
+    suspend fun markInstallReferrerChecked()
+}
+
 @Singleton
 internal class DataStorePreferences @Inject constructor(
     private val dataStore: DataStore<Preferences>,
-) : ActiveOrganizationStore, OnboardingStore {
+) : ActiveOrganizationStore, OnboardingStore, PendingInviteStore {
 
     // A corrupt or unreadable file falls back to defaults rather than crashing the app.
     private val preferences: Flow<Preferences> = dataStore.data.catch { e ->
@@ -52,8 +67,25 @@ internal class DataStorePreferences @Inject constructor(
         dataStore.edit { it[ONBOARDING_COMPLETED] = true }
     }
 
+    override val pendingInviteToken: Flow<String?> =
+        preferences.map { it[PENDING_INVITE_TOKEN] }.distinctUntilChanged()
+
+    override suspend fun setPendingInviteToken(token: String?) {
+        dataStore.edit { prefs ->
+            if (token == null) prefs.remove(PENDING_INVITE_TOKEN) else prefs[PENDING_INVITE_TOKEN] = token
+        }
+    }
+
+    override suspend fun isInstallReferrerChecked(): Boolean = preferences.first()[INSTALL_REFERRER_CHECKED] ?: false
+
+    override suspend fun markInstallReferrerChecked() {
+        dataStore.edit { it[INSTALL_REFERRER_CHECKED] = true }
+    }
+
     private companion object {
         val ACTIVE_ORGANIZATION_ID = stringPreferencesKey("active_organization_id")
         val ONBOARDING_COMPLETED = booleanPreferencesKey("onboarding_completed")
+        val PENDING_INVITE_TOKEN = stringPreferencesKey("pending_invite_token")
+        val INSTALL_REFERRER_CHECKED = booleanPreferencesKey("install_referrer_checked")
     }
 }

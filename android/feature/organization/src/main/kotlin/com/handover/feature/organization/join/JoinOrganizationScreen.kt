@@ -70,6 +70,15 @@ internal fun JoinOrganizationScreen(
     onBack: () -> Unit,
 ) {
     val preview = uiState.preview
+    if (preview != null && uiState.isAutoJoining && uiState.error == null) {
+        // Opened from a link for this account: accepted without a tap.
+        FormScreen(heading = stringResource(R.string.join_joining, preview.organizationName)) {
+            Box(Modifier.fillMaxWidth().padding(vertical = Spacing.xxl), contentAlignment = Alignment.Center) {
+                CircularProgressIndicator()
+            }
+        }
+        return
+    }
     FormScreen(
         heading = stringResource(if (preview != null) R.string.join_preview_title else R.string.join_title),
         subtitle = if (preview == null) stringResource(R.string.join_subtitle) else null,

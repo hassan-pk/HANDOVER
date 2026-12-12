@@ -13,6 +13,16 @@ class DeepLinksTest {
     }
 
     @Test
+    fun `invitation email links open the join flow from the configured host only`() {
+        val token = "abcDEF123_-abcDEF123"
+        assertEquals(DeepLink.Invite(token), DeepLinks.parse("https://handover-web-brown.vercel.app/invite/$token"))
+        assertEquals(DeepLink.Invite(token), DeepLinks.parse("https://web.example/invite/$token?install=1", inviteHost = "web.example"))
+        assertNull(DeepLinks.parse("https://evil.example/invite/$token"))
+        // Not an asset either: only /a/<token> paths are asset links.
+        assertNull(DeepLinks.parse("https://handover-web-brown.vercel.app/invite/short"))
+    }
+
+    @Test
     fun `malformed invite links are ignored`() {
         assertNull(DeepLinks.parse("handover://invite/"))
         assertNull(DeepLinks.parse("handover://invite/a b"))

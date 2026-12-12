@@ -1,6 +1,7 @@
 package com.handover.feature.auth.login
 
 import androidx.compose.foundation.text.input.TextFieldState
+import androidx.compose.foundation.text.input.setTextAndPlaceCursorAtEnd
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.handover.core.common.result.AppError
@@ -49,6 +50,11 @@ class LoginViewModel @Inject constructor(
     private val edits = FieldEdits(viewModelScope).apply {
         watch(email) { _uiState.update { it.copy(emailError = null) } }
         watch(password) { _uiState.update { it.copy(passwordError = null) } }
+    }
+
+    /** Fills the email field (e.g. the invited address) unless the user already typed one. */
+    fun prefillEmail(value: String) {
+        if (email.text.isEmpty()) email.setTextAndPlaceCursorAtEnd(value)
     }
 
     fun signIn() {

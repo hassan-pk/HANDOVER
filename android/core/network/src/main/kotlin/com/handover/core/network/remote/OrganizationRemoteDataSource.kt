@@ -5,9 +5,11 @@ import com.handover.core.network.model.DepartmentDto
 import com.handover.core.network.model.InvitationCreatedDto
 import com.handover.core.network.model.InvitationDto
 import com.handover.core.network.model.InvitationPreviewDto
+import com.handover.core.network.model.InvitationSignupResponse
 import com.handover.core.network.model.MembershipCreatedDto
 import com.handover.core.network.model.MembershipDto
 import com.handover.core.network.model.ProfileDto
+import com.handover.core.network.model.PublicInvitationDto
 
 /** Organization, membership and invitation reads (PostgREST under RLS) and RPCs. */
 interface OrganizationRemoteDataSource {
@@ -36,4 +38,13 @@ interface OrganizationRemoteDataSource {
     suspend fun acceptInvitation(token: String): Outcome<MembershipCreatedDto>
 
     suspend fun revokeInvitation(invitationId: String): Outcome<Unit>
+
+    /** `resend_invitation`: a new token, a fresh expiry and a new email (at most once a minute). */
+    suspend fun resendInvitation(invitationId: String): Outcome<InvitationCreatedDto>
+
+    /** `invitation_public_preview`: works while signed out (anon key). */
+    suspend fun publicInvitationPreview(token: String): Outcome<PublicInvitationDto>
+
+    /** The `accept-invitation-signup` Edge Function: create a confirmed account and join. */
+    suspend fun signUpWithInvitation(token: String, fullName: String, password: String): Outcome<InvitationSignupResponse>
 }

@@ -126,6 +126,27 @@ class MigrationTest {
     }
 
     @Test
+    fun migrate4To5KeepsInvitationsAndAddsEmailState() {
+        helper.createDatabase(TEST_DB, 4).use { db ->
+            db.execSQL(
+                "INSERT INTO invitations (id, organization_id, email, role, status, department_id, expires_at, created_at) " +
+                    "VALUES ('i1', 'o1', 'ivy@example.com', 'member', 'pending', NULL, 2, 1)",
+            )
+        }
+
+        // Validates the migrated schema against schemas/…/5.json.
+        helper.runMigrationsAndValidate(TEST_DB, 5, true).use { db ->
+            db.query("SELECT email, email_status, email_error, email_queued_at FROM invitations WHERE id = 'i1'").use { cursor ->
+                cursor.moveToFirst()
+                assertEquals("ivy@example.com", cursor.getString(0))
+                assertTrue(cursor.isNull(1))
+                assertTrue(cursor.isNull(2))
+                assertTrue(cursor.isNull(3))
+            }
+        }
+    }
+
+    @Test
     fun allMigrationsOpenWithRoom() {
         helper.createDatabase(TEST_DB, 1).close()
         Room.databaseBuilder(
