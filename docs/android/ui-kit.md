@@ -100,6 +100,17 @@ ReceiptStatusBanner(ReceiptSyncState.Failed, detail = error, actionLabel = "Revi
 ```
 
 Never show `Recorded` before the server has confirmed the handover (proposal §1.7).
+State changes animate (colours blend, the icon pops in); see [motion.md](motion.md).
+
+### ConfirmationMark
+
+```kotlin
+ConfirmationMark(Icons.Outlined.CheckCircle, tint = HandoverTheme.statusColors.success, celebrate = recorded)
+```
+
+The big icon of a confirmation screen: it pops in on the liquid spring, and a ring ripples out once
+`celebrate` becomes true. Plain with reduced motion. Motion tokens, the liquid FAB and press
+feedback live in `:core:designsystem` and are documented in [motion.md](motion.md).
 
 ## `:core:camera`
 

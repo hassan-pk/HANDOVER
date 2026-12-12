@@ -1,5 +1,6 @@
 package com.handover.core.designsystem.component
 
+import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
@@ -16,6 +17,7 @@ import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.vector.ImageVector
@@ -23,6 +25,7 @@ import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.semantics.stateDescription
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
+import com.handover.core.designsystem.motion.pressScale
 import com.handover.core.designsystem.theme.HandoverTheme
 import com.handover.core.designsystem.theme.Sizes
 import com.handover.core.designsystem.theme.Spacing
@@ -44,7 +47,10 @@ fun HoButton(
     leadingIcon: ImageVector? = null,
     fullWidth: Boolean = true,
 ) {
+    // Press feedback: a subtle spring scale, observed from the button's own interactions.
+    val interactionSource = remember { MutableInteractionSource() }
     val sized = modifier
+        .pressScale(interactionSource)
         .heightIn(min = Sizes.buttonHeight)
         .then(if (fullWidth) Modifier.fillMaxWidth() else Modifier)
         .semantics { if (loading) stateDescription = "Loading" }
@@ -53,7 +59,7 @@ fun HoButton(
     val content: @Composable () -> Unit = { ButtonContent(text, loading, leadingIcon) }
 
     when (style) {
-        HoButtonStyle.Primary -> Button(onClick, sized, isEnabled, contentPadding = padding) { content() }
+        HoButtonStyle.Primary -> Button(onClick, sized, isEnabled, contentPadding = padding, interactionSource = interactionSource) { content() }
         HoButtonStyle.Destructive -> Button(
             onClick, sized, isEnabled,
             colors = ButtonDefaults.buttonColors(
@@ -61,9 +67,10 @@ fun HoButton(
                 contentColor = MaterialTheme.colorScheme.onError,
             ),
             contentPadding = padding,
+            interactionSource = interactionSource,
         ) { content() }
-        HoButtonStyle.Secondary -> OutlinedButton(onClick, sized, isEnabled, contentPadding = padding) { content() }
-        HoButtonStyle.Text -> TextButton(onClick, sized, isEnabled, contentPadding = padding) { content() }
+        HoButtonStyle.Secondary -> OutlinedButton(onClick, sized, isEnabled, contentPadding = padding, interactionSource = interactionSource) { content() }
+        HoButtonStyle.Text -> TextButton(onClick, sized, isEnabled, contentPadding = padding, interactionSource = interactionSource) { content() }
     }
 }
 

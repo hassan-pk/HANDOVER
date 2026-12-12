@@ -1,5 +1,6 @@
 package com.handover.app.ui
 
+import androidx.compose.animation.AnimatedContentTransitionScope
 import androidx.compose.foundation.layout.consumeWindowInsets
 import androidx.compose.foundation.layout.padding
 import androidx.compose.material3.Icon
@@ -14,6 +15,7 @@ import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.stringResource
+import androidx.navigation.NavBackStackEntry
 import androidx.navigation.NavDestination
 import androidx.navigation.NavDestination.Companion.hasRoute
 import androidx.navigation.NavDestination.Companion.hierarchy
@@ -29,7 +31,17 @@ import com.handover.app.navigation.HandoversRoute
 import com.handover.app.navigation.HomeRoute
 import com.handover.app.navigation.ProfileRoute
 import com.handover.app.navigation.TopLevelDestination
+import com.handover.core.designsystem.motion.fadeThroughEnter
+import com.handover.core.designsystem.motion.fadeThroughExit
+import com.handover.core.designsystem.motion.sharedAxisEnter
+import com.handover.core.designsystem.motion.sharedAxisExit
+import com.handover.core.designsystem.theme.HandoverTheme
 import com.handover.core.model.HandoverIntent
+import com.handover.feature.assets.list.AssetsTab
+import com.handover.feature.assets.navigation.AssetDetailsRoute
+import com.handover.feature.assets.navigation.AssetEditRoute
+import com.handover.feature.assets.navigation.assetDetailsScreen
+import com.handover.feature.assets.navigation.assetEditScreen
 import com.handover.feature.handover.activity.ActivityTab
 import com.handover.feature.handover.home.HomeActions
 import com.handover.feature.handover.home.HomeTab
@@ -46,11 +58,6 @@ import com.handover.feature.organization.navigation.InviteMembersRoute
 import com.handover.feature.organization.navigation.JoinOrganizationRoute
 import com.handover.feature.organization.navigation.inviteMembersScreen
 import com.handover.feature.organization.navigation.joinOrganizationScreen
-import com.handover.feature.assets.list.AssetsTab
-import com.handover.feature.assets.navigation.AssetDetailsRoute
-import com.handover.feature.assets.navigation.AssetEditRoute
-import com.handover.feature.assets.navigation.assetDetailsScreen
-import com.handover.feature.assets.navigation.assetEditScreen
 import com.handover.feature.profile.ProfileTab
 import com.handover.feature.profile.delete.DeleteAccountRoute
 import com.handover.feature.profile.delete.deleteAccountScreen
@@ -113,11 +120,18 @@ fun HandoverApp(
             }
         },
     ) { padding ->
+        val motion = HandoverTheme.motion
         NavHost(
             navController = navController,
             startDestination = HomeRoute,
             // Consumed so that full-screen destinations with their own Scaffold don't pad twice.
             modifier = Modifier.padding(padding).consumeWindowInsets(padding),
+            // Tabs fade through; screens opened from them slide along the x axis (forward on push,
+            // backward on pop, which the predictive back gesture scrubs through).
+            enterTransition = { if (isTabSwitch()) motion.fadeThroughEnter() else motion.sharedAxisEnter(forward = true) },
+            exitTransition = { if (isTabSwitch()) motion.fadeThroughExit() else motion.sharedAxisExit(forward = true) },
+            popEnterTransition = { if (isTabSwitch()) motion.fadeThroughEnter() else motion.sharedAxisEnter(forward = false) },
+            popExitTransition = { if (isTabSwitch()) motion.fadeThroughExit() else motion.sharedAxisExit(forward = false) },
         ) {
             composable<HomeRoute> {
                 HomeTab(
@@ -243,6 +257,13 @@ private fun HandoverNavigationBar(
         }
     }
 }
+
+private fun NavDestination.isTopLevel(): Boolean =
+    TopLevelDestination.entries.any { destination -> hasRoute(destination.routeClass) }
+
+/** Switching between two bottom-navigation tabs (rather than opening or closing a screen). */
+private fun AnimatedContentTransitionScope<NavBackStackEntry>.isTabSwitch(): Boolean =
+    initialState.destination.isTopLevel() && targetState.destination.isTopLevel()
 
 /** Standard tab behaviour: one copy of each tab, state saved and restored when switching. */
 private fun NavHostController.navigateToTopLevel(destination: TopLevelDestination) {

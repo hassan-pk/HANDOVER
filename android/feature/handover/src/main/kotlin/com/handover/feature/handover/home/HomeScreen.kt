@@ -42,6 +42,7 @@ import com.handover.core.designsystem.component.HoButtonStyle
 import com.handover.core.designsystem.component.HoCard
 import com.handover.core.designsystem.component.LoadingState
 import com.handover.core.designsystem.component.SectionHeader
+import com.handover.core.designsystem.motion.StateCrossfade
 import com.handover.core.designsystem.theme.Sizes
 import com.handover.core.designsystem.theme.Spacing
 import com.handover.core.model.DashboardEvent
@@ -103,7 +104,7 @@ internal fun HomeScreen(uiState: HomeUiState, actions: HomeActions, onRefresh: (
         },
     ) { padding ->
         PullToRefreshBox(isRefreshing = uiState.isRefreshing, onRefresh = onRefresh, modifier = Modifier.fillMaxSize().padding(padding)) {
-            if (uiState.isLoading) {
+            StateCrossfade(uiState.isLoading, label = "home") { loading -> if (loading) {
                 LoadingState()
             } else {
                 Column(
@@ -158,7 +159,7 @@ internal fun HomeScreen(uiState: HomeUiState, actions: HomeActions, onRefresh: (
                         recent.forEach { event -> RecentRow(event, actions.onOpenHandover) }
                     }
                 }
-            }
+            } }
         }
     }
 }

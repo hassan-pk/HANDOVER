@@ -7,6 +7,9 @@ import androidx.compose.material3.lightColorScheme
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.ReadOnlyComposable
+import com.handover.core.designsystem.motion.HandoverMotion
+import com.handover.core.designsystem.motion.LocalHandoverMotion
+import com.handover.core.designsystem.motion.rememberReducedMotion
 
 private val LightColors = lightColorScheme(
     primary = Blue600,
@@ -69,13 +72,22 @@ private val DarkColors = darkColorScheme(
 /**
  * The Handover theme. Dynamic colour is intentionally not used: the brand palette is part of
  * what makes receipts and screens recognisable across devices.
+ *
+ * Also provides the motion scheme ([HandoverTheme.motion]). [reduceMotion] defaults to the
+ * system settings (animator duration scale 0, "Remove animations", TalkBack); pass a value to
+ * force it, e.g. in tests.
  */
 @Composable
 fun HandoverTheme(
     darkTheme: Boolean = isSystemInDarkTheme(),
+    reduceMotion: Boolean? = null,
     content: @Composable () -> Unit,
 ) {
-    CompositionLocalProvider(LocalStatusColors provides if (darkTheme) DarkStatusColors else LightStatusColors) {
+    val reduced = reduceMotion ?: rememberReducedMotion()
+    CompositionLocalProvider(
+        LocalStatusColors provides if (darkTheme) DarkStatusColors else LightStatusColors,
+        LocalHandoverMotion provides if (reduced) HandoverMotion.Reduced else HandoverMotion.Standard,
+    ) {
         MaterialTheme(
             colorScheme = if (darkTheme) DarkColors else LightColors,
             typography = HandoverTypography,
@@ -89,4 +101,8 @@ fun HandoverTheme(
 object HandoverTheme {
     val statusColors: StatusColors
         @Composable @ReadOnlyComposable get() = LocalStatusColors.current
+
+    /** Spring tokens as animation specs, already switched for reduced motion. */
+    val motion: HandoverMotion
+        @Composable @ReadOnlyComposable get() = LocalHandoverMotion.current
 }

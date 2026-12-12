@@ -1,5 +1,6 @@
 package com.handover.feature.handover.list
 
+import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
@@ -28,6 +29,7 @@ import androidx.compose.material3.pulltorefresh.PullToRefreshBox
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.remember
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
@@ -38,6 +40,10 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.handover.core.common.result.AppError
 import com.handover.core.designsystem.component.EmptyState
 import com.handover.core.designsystem.component.LoadingState
+import com.handover.core.designsystem.motion.StateCrossfade
+import com.handover.core.designsystem.motion.animateListItem
+import com.handover.core.designsystem.motion.pressScale
+import com.handover.core.designsystem.theme.HandoverTheme
 import com.handover.core.designsystem.theme.Spacing
 import com.handover.core.model.HandoverSegment
 import com.handover.core.ui.MessageBanner
@@ -80,8 +86,11 @@ internal fun HandoversScreen(
             )
         },
         floatingActionButton = {
+            val fabInteractions = remember { MutableInteractionSource() }
             ExtendedFloatingActionButton(
                 onClick = onNewHandover,
+                modifier = Modifier.pressScale(fabInteractions),
+                interactionSource = fabInteractions,
                 icon = { Icon(Icons.Outlined.Add, contentDescription = null) },
                 text = { Text(stringResource(R.string.handovers_new)) },
             )
@@ -108,9 +117,15 @@ internal fun HandoversScreen(
                 }
             }
             PullToRefreshBox(isRefreshing = uiState.isRefreshing, onRefresh = onRefresh, modifier = Modifier.fillMaxSize()) {
-                when {
-                    uiState.isLoading -> LoadingState()
-                    uiState.handovers.isEmpty() -> Column {
+                val motion = HandoverTheme.motion
+                val contentKey = when {
+                    uiState.isLoading -> 0
+                    uiState.handovers.isEmpty() -> 1
+                    else -> 2
+                }
+                StateCrossfade(contentKey, label = "handovers") { key -> when (key) {
+                    0 -> LoadingState()
+                    1 -> Column {
                         OfflineNote(uiState.refreshError)
                         EmptyState(
                             icon = when (uiState.segment) {
@@ -129,10 +144,15 @@ internal fun HandoversScreen(
                     ) {
                         item { OfflineNote(uiState.refreshError) }
                         items(uiState.handovers, key = { it.key }) { handover ->
-                            HandoverRow(handover, uiState.myMemberId, onClick = { onOpenHandover(handover.key) })
+                            HandoverRow(
+                                handover,
+                                uiState.myMemberId,
+                                onClick = { onOpenHandover(handover.key) },
+                                modifier = Modifier.animateListItem(this, motion),
+                            )
                         }
                     }
-                }
+                } }
             }
         }
     }

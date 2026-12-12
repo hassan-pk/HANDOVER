@@ -118,6 +118,8 @@ free plan's 3-member limit does not interfere. The owner also creates `QR Laptop
   matched with a regex dot ("You.re invited").
 - The signed-in main shell is detected by the bottom navigation's "Profile" tab (M4 replaces the
   Home screen's texts).
+- The app follows the emulator's animator scale 0 as reduced motion ([android/motion.md](android/motion.md)):
+  springs snap, the liquid FAB does not wobble, fades last 150 ms.
 - "Add asset" is tapped by position (`subflows/open_add_asset.yaml`) because its button exposes no
   accessibility label (see Known app issues).
 - Bottom-navigation tabs are selected by their label; "Assets" with `rightOf: "Home"`, because

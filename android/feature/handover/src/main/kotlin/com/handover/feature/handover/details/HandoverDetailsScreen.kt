@@ -66,6 +66,7 @@ import com.handover.core.designsystem.component.LoadingState
 import com.handover.core.designsystem.component.SectionHeader
 import com.handover.core.designsystem.component.StatusChip
 import com.handover.core.designsystem.component.StatusTone
+import com.handover.core.designsystem.motion.StateCrossfade
 import com.handover.core.designsystem.theme.Spacing
 import com.handover.core.model.AckDecision
 import com.handover.core.model.Handover
@@ -193,20 +194,27 @@ internal fun HandoverDetailsScreen(
         },
     ) { padding ->
         Box(Modifier.fillMaxSize().padding(padding)) {
-            when {
-                uiState.isLoading -> LoadingState()
-                details == null -> EmptyState(
-                    Icons.Outlined.ErrorOutline,
-                    stringResource(R.string.details_not_found_title),
-                    uiState.loadError?.message() ?: stringResource(R.string.details_not_found_message),
-                )
-                else -> DetailsContent(
-                    details = details,
-                    uiState = uiState,
-                    actions = actions,
-                    onCancel = { confirmCancel = true },
-                    onDiscard = { confirmDiscard = true },
-                )
+            val contentKey = when {
+                uiState.isLoading -> 0
+                details == null -> 1
+                else -> 2
+            }
+            StateCrossfade(contentKey, label = "handover-details") { key ->
+                when {
+                    key == 0 -> LoadingState()
+                    key == 1 || details == null -> EmptyState(
+                        Icons.Outlined.ErrorOutline,
+                        stringResource(R.string.details_not_found_title),
+                        uiState.loadError?.message() ?: stringResource(R.string.details_not_found_message),
+                    )
+                    else -> DetailsContent(
+                        details = details,
+                        uiState = uiState,
+                        actions = actions,
+                        onCancel = { confirmCancel = true },
+                        onDiscard = { confirmDiscard = true },
+                    )
+                }
             }
         }
     }

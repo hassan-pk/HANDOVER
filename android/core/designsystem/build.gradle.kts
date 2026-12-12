@@ -1,6 +1,8 @@
 plugins {
     alias(libs.plugins.handover.android.library)
     alias(libs.plugins.handover.android.compose)
+    // Compose UI tests of the motion components (liquid FAB, press feedback) on the JVM.
+    alias(libs.plugins.handover.android.robolectric)
 }
 
 dependencies {

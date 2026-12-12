@@ -43,6 +43,9 @@ import com.handover.core.common.result.AppError
 import com.handover.core.designsystem.component.EmptyState
 import com.handover.core.designsystem.component.HoCard
 import com.handover.core.designsystem.component.LoadingState
+import com.handover.core.designsystem.motion.StateCrossfade
+import com.handover.core.designsystem.motion.animateListItem
+import com.handover.core.designsystem.theme.HandoverTheme
 import com.handover.core.designsystem.theme.Spacing
 import com.handover.core.model.ActivityItem
 import com.handover.core.model.AppNotification
@@ -127,9 +130,15 @@ internal fun ActivityScreen(
 private fun Feed(uiState: ActivityUiState, onRefresh: () -> Unit, onOpenHandover: (String) -> Unit) {
     PullToRefreshBox(isRefreshing = uiState.isRefreshing, onRefresh = onRefresh, modifier = Modifier.fillMaxSize()) {
         val items = uiState.feed?.items.orEmpty()
-        when {
-            uiState.isLoading -> LoadingState()
-            items.isEmpty() -> Column {
+        val motion = HandoverTheme.motion
+        val contentKey = when {
+            uiState.isLoading -> 0
+            items.isEmpty() -> 1
+            else -> 2
+        }
+        StateCrossfade(contentKey, label = "activity") { key -> when (key) {
+            0 -> LoadingState()
+            1 -> Column {
                 FeedNote(uiState)
                 EmptyState(Icons.Outlined.History, stringResource(R.string.activity_empty_title), stringResource(R.string.activity_empty_message))
             }
@@ -139,9 +148,9 @@ private fun Feed(uiState: ActivityUiState, onRefresh: () -> Unit, onOpenHandover
                 verticalArrangement = Arrangement.spacedBy(Spacing.sm),
             ) {
                 item { FeedNote(uiState) }
-                items(items, key = { it.eventId }) { item -> ActivityRow(item, onOpenHandover) }
+                items(items, key = { it.eventId }) { item -> ActivityRow(item, onOpenHandover, Modifier.animateListItem(this, motion)) }
             }
-        }
+        } }
     }
 }
 
@@ -158,9 +167,9 @@ private fun FeedNote(uiState: ActivityUiState) {
 }
 
 @Composable
-private fun ActivityRow(item: ActivityItem, onOpenHandover: (String) -> Unit) {
+private fun ActivityRow(item: ActivityItem, onOpenHandover: (String) -> Unit, modifier: Modifier = Modifier) {
     val handoverId = item.handoverId
-    HoCard(modifier = Modifier.fillMaxWidth(), onClick = handoverId?.let { { onOpenHandover(it) } }) {
+    HoCard(modifier = modifier.fillMaxWidth(), onClick = handoverId?.let { { onOpenHandover(it) } }) {
         Text(stringResource(item.event.labelRes()), style = MaterialTheme.typography.titleSmall)
         Text(listOfNotNull(item.assetName, item.assetTag).joinToString(" · "), style = MaterialTheme.typography.bodyMedium)
         val who = when (item.myRole) {
@@ -187,19 +196,22 @@ private fun Notifications(notifications: List<AppNotification>, onOpen: (AppNoti
         )
         return
     }
+    val motion = HandoverTheme.motion
     LazyColumn(
         Modifier.fillMaxSize(),
         contentPadding = PaddingValues(horizontal = Spacing.screen, vertical = Spacing.md),
         verticalArrangement = Arrangement.spacedBy(Spacing.sm),
     ) {
-        items(notifications, key = { it.id }) { notification -> NotificationRow(notification, onOpen) }
+        items(notifications, key = { it.id }) { notification ->
+            NotificationRow(notification, onOpen, Modifier.animateListItem(this, motion))
+        }
     }
 }
 
 @Composable
-private fun NotificationRow(notification: AppNotification, onOpen: (AppNotification) -> Unit) {
+private fun NotificationRow(notification: AppNotification, onOpen: (AppNotification) -> Unit, modifier: Modifier = Modifier) {
     val unreadLabel = stringResource(if (notification.isRead) R.string.activity_notification_read else R.string.activity_notification_unread)
-    HoCard(modifier = Modifier.fillMaxWidth().semantics { stateDescription = unreadLabel }, onClick = { onOpen(notification) }) {
+    HoCard(modifier = modifier.fillMaxWidth().semantics { stateDescription = unreadLabel }, onClick = { onOpen(notification) }) {
         Row(horizontalArrangement = Arrangement.spacedBy(Spacing.md), verticalAlignment = Alignment.Top) {
             Box(Modifier.padding(top = Spacing.sm).size(UNREAD_DOT).background(
                 if (notification.isRead) MaterialTheme.colorScheme.surface else MaterialTheme.colorScheme.primary,

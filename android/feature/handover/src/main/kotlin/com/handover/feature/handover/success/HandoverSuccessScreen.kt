@@ -6,14 +6,12 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.outlined.CheckCircle
 import androidx.compose.material.icons.outlined.CloudUpload
 import androidx.compose.material.icons.outlined.ErrorOutline
-import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.SnackbarHost
@@ -38,6 +36,7 @@ import com.handover.core.designsystem.theme.HandoverTheme
 import com.handover.core.designsystem.theme.Sizes
 import com.handover.core.designsystem.theme.Spacing
 import com.handover.core.model.SyncState
+import com.handover.core.ui.ConfirmationMark
 import com.handover.core.ui.message
 import com.handover.core.ui.receipt.ReceiptStatusBanner
 import com.handover.core.ui.syncErrorMessageRes
@@ -103,7 +102,13 @@ internal fun HandoverSuccessScreen(
                 SyncState.Failed -> Icons.Outlined.ErrorOutline to MaterialTheme.colorScheme.error
                 else -> Icons.Outlined.CloudUpload to MaterialTheme.colorScheme.primary
             }
-            Icon(icon, contentDescription = null, tint = tint, modifier = Modifier.size(Sizes.iconLg * 2))
+            // Pops in; a ring ripples out once the server has confirmed the handover.
+            ConfirmationMark(
+                icon = icon,
+                tint = tint,
+                celebrate = handover?.syncState == SyncState.Recorded,
+                size = Sizes.iconLg * 2,
+            )
             Text(
                 stringResource(
                     when {

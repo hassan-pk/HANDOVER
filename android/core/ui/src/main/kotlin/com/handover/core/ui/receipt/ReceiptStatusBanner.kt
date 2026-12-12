@@ -1,5 +1,12 @@
 package com.handover.core.ui.receipt
 
+import androidx.compose.animation.AnimatedContent
+import androidx.compose.animation.animateColorAsState
+import androidx.compose.animation.animateContentSize
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
+import androidx.compose.animation.scaleIn
+import androidx.compose.animation.togetherWith
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
@@ -16,6 +23,7 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.stringResource
@@ -67,25 +75,35 @@ fun ReceiptStatusBanner(
         ReceiptSyncState.Failed -> Triple(StatusTone.Error, Icons.Outlined.ErrorOutline, R.string.ui_receipt_failed)
     }
     val colors = tone.colors()
+    // "Not yet recorded" → "Recorded": the colours blend, the icon swaps with a small pop and the
+    // banner resizes on the critically damped spring (all instant with reduced motion).
+    val motion = HandoverTheme.motion
+    val container by animateColorAsState(colors.container, motion.gentle(), label = "banner-container")
+    val onContainer by animateColorAsState(colors.onContainer, motion.gentle(), label = "banner-content")
     Row(
         modifier
             .fillMaxWidth()
-            .background(colors.container, MaterialTheme.shapes.medium)
+            .animateContentSize(motion.size)
+            .background(container, MaterialTheme.shapes.medium)
             .semantics(mergeDescendants = true) { liveRegion = LiveRegionMode.Polite }
             .padding(horizontal = Spacing.lg, vertical = Spacing.md),
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.spacedBy(Spacing.md),
     ) {
-        Icon(icon, contentDescription = null, tint = colors.onContainer)
+        AnimatedContent(
+            targetState = icon,
+            transitionSpec = { (fadeIn(motion.fade) + scaleIn(motion.liquid(), initialScale = 0.6f)) togetherWith fadeOut(motion.fade) },
+            label = "banner-icon",
+        ) { target -> Icon(target, contentDescription = null, tint = onContainer) }
         Column(Modifier.weight(1f)) {
-            Text(stringResource(title), style = MaterialTheme.typography.titleSmall, color = colors.onContainer)
+            Text(stringResource(title), style = MaterialTheme.typography.titleSmall, color = onContainer)
             if (!detail.isNullOrBlank()) {
-                Text(detail, style = MaterialTheme.typography.bodySmall, color = colors.onContainer)
+                Text(detail, style = MaterialTheme.typography.bodySmall, color = onContainer)
             }
         }
         if (actionLabel != null && onAction != null) {
             TextButton(onClick = onAction, modifier = Modifier.heightIn(min = Sizes.minTouchTarget)) {
-                Text(actionLabel, color = colors.onContainer)
+                Text(actionLabel, color = onContainer)
             }
         }
     }

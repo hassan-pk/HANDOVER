@@ -6,6 +6,9 @@ import androidx.navigation.compose.NavHost
 import androidx.navigation.compose.composable
 import androidx.navigation.compose.rememberNavController
 import androidx.navigation.toRoute
+import com.handover.core.designsystem.motion.sharedAxisEnter
+import com.handover.core.designsystem.motion.sharedAxisExit
+import com.handover.core.designsystem.theme.HandoverTheme
 import com.handover.core.ui.FormScreen
 import com.handover.feature.auth.R
 import com.handover.feature.auth.common.CheckEmailContent
@@ -26,7 +29,15 @@ import kotlinx.serialization.Serializable
 @Composable
 fun AuthFlow(hasPendingInvite: Boolean) {
     val navController = rememberNavController()
-    NavHost(navController = navController, startDestination = LoginDestination) {
+    val motion = HandoverTheme.motion
+    NavHost(
+        navController = navController,
+        startDestination = LoginDestination,
+        enterTransition = { motion.sharedAxisEnter(forward = true) },
+        exitTransition = { motion.sharedAxisExit(forward = true) },
+        popEnterTransition = { motion.sharedAxisEnter(forward = false) },
+        popExitTransition = { motion.sharedAxisExit(forward = false) },
+    ) {
         composable<LoginDestination> {
             LoginRoute(
                 hasPendingInvite = hasPendingInvite,

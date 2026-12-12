@@ -15,6 +15,8 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.filled.ArrowBack
+import androidx.compose.material.icons.automirrored.outlined.AssignmentReturn
 import androidx.compose.material.icons.outlined.Archive
 import androidx.compose.material.icons.outlined.Edit
 import androidx.compose.material.icons.outlined.MoreVert
@@ -23,7 +25,6 @@ import androidx.compose.material.icons.outlined.QrCode2
 import androidx.compose.material.icons.outlined.SearchOff
 import androidx.compose.material.icons.outlined.Share
 import androidx.compose.material.icons.outlined.SwapHoriz
-import androidx.compose.material.icons.automirrored.outlined.AssignmentReturn
 import androidx.compose.material.icons.outlined.Unarchive
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.DropdownMenu
@@ -41,7 +42,6 @@ import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.material3.TopAppBar
 import androidx.compose.material3.TopAppBarDefaults
-import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
@@ -71,6 +71,7 @@ import com.handover.core.designsystem.component.HoCard
 import com.handover.core.designsystem.component.LoadingState
 import com.handover.core.designsystem.component.SectionHeader
 import com.handover.core.designsystem.component.StatusChip
+import com.handover.core.designsystem.motion.StateCrossfade
 import com.handover.core.designsystem.theme.HandoverTheme
 import com.handover.core.designsystem.theme.Spacing
 import com.handover.core.model.Asset
@@ -190,14 +191,21 @@ internal fun AssetDetailsScreen(
         },
     ) { padding ->
         Box(Modifier.fillMaxSize().padding(padding)) {
-            when {
-                uiState.isLoading -> LoadingState()
-                details == null -> EmptyState(
-                    Icons.Outlined.SearchOff,
-                    stringResource(R.string.asset_not_found_title),
-                    stringResource(R.string.asset_not_found_message),
-                )
-                else -> DetailsContent(details, uiState, actions, onConfirm = { confirm = it })
+            val contentKey = when {
+                uiState.isLoading -> 0
+                details == null -> 1
+                else -> 2
+            }
+            StateCrossfade(contentKey, label = "asset-details") { key ->
+                when {
+                    key == 0 -> LoadingState()
+                    key == 1 || details == null -> EmptyState(
+                        Icons.Outlined.SearchOff,
+                        stringResource(R.string.asset_not_found_title),
+                        stringResource(R.string.asset_not_found_message),
+                    )
+                    else -> DetailsContent(details, uiState, actions, onConfirm = { confirm = it })
+                }
             }
         }
     }
