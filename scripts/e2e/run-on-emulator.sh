@@ -27,7 +27,8 @@ echo "${PIPESTATUS[0]}" > "$OUT/instrumented.rc"
 echo "::endgroup::"
 
 echo "::group::Install app"
-APK="$(ls android/app/build/outputs/apk/debug/*.apk | head -1)"
+# The optimized preview build (R8, release-like) is what testers install, so the flows run on it.
+APK="$(ls android/app/build/outputs/apk/${E2E_APK_VARIANT:-preview}/*.apk | head -1)"
 # The cached AVD can hold a build from an earlier run signed with another runner's debug key
 # (INSTALL_FAILED_UPDATE_INCOMPATIBLE); every flow clears app data anyway, so start clean.
 adb uninstall com.handover.app.debug >/dev/null 2>&1 || true

@@ -33,6 +33,16 @@ android {
             isShrinkResources = true
             proguardFiles(getDefaultProguardFile("proguard-android-optimize.txt"), "proguard-rules.pro")
         }
+        // Optimized like release (R8, not debuggable) but signed with the debug key and sharing the
+        // debug application ID, so testers can install it over a debug build and judge real speed.
+        // Debug builds of Compose apps run several times slower and are not representative.
+        create("preview") {
+            initWith(getByName("release"))
+            applicationIdSuffix = ".debug"
+            versionNameSuffix = "-preview"
+            signingConfig = signingConfigs.getByName("debug")
+            matchingFallbacks += listOf("release")
+        }
     }
 
     packaging {
@@ -41,6 +51,7 @@ android {
 }
 
 dependencies {
+    implementation(libs.androidx.profileinstaller)
     implementation(projects.core.common)
     implementation(projects.core.model)
     implementation(projects.core.designsystem)

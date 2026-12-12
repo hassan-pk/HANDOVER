@@ -8,3 +8,6 @@
 -keepclassmembers class <1>$Companion {
     kotlinx.serialization.KSerializer serializer(...);
 }
+
+# Compile-time-only annotations referenced by Guava (via ML Kit / CameraX); absent at runtime.
+-dontwarn com.google.j2objc.annotations.RetainedWith
