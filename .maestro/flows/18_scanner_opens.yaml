@@ -29,7 +29,7 @@ tags: [scanner, robustness]
 - extendedWaitUntil:          # a plain 10 s wait: this text never appears
     visible: "__never_shown__"
     timeout: 10000
-  optional: true
+    optional: true
 - assertVisible: "Point the camera at an asset's QR code"
 - takeScreenshot: 18_scanner_still_open
 - back
