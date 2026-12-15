@@ -1,0 +1,36 @@
+# The QR scanner screen opens and stays open with the camera running (emulator virtual camera).
+# Regression for a tester report (2026-12-15): tapping "Scan QR code" closed the app.
+appId: com.handover.app.debug
+tags: [scanner, robustness]
+---
+- runFlow:
+    file: ../subflows/login.yaml
+    env:
+      EMAIL: ${OWNER_EMAIL}
+- tapOn:
+    text: "Assets"
+    rightOf: "Home"
+- tapOn: "Scan QR code"
+- runFlow:
+    when:
+      visible: "While using the app"
+    commands:
+      - tapOn: "While using the app"
+- runFlow:
+    when:
+      visible: "Allow"
+    commands:
+      - tapOn: "Allow"
+- extendedWaitUntil:
+    visible: "Point the camera at an asset's QR code"
+    timeout: 20000
+- takeScreenshot: 18_scanner_open
+# Let CameraX bind and ML Kit analyse frames for a while; a crash here closes the app.
+- extendedWaitUntil:          # a plain 10 s wait: this text never appears
+    visible: "__never_shown__"
+    timeout: 10000
+  optional: true
+- assertVisible: "Point the camera at an asset's QR code"
+- takeScreenshot: 18_scanner_still_open
+- back
+- assertVisible: "Add asset"
