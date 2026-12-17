@@ -7,10 +7,48 @@ and this project aims to follow [Semantic Versioning](https://semver.org/spec/v2
 
 ## [Unreleased]
 
-Work in progress towards 0.1.0. Milestone M0 (foundations) is complete; M1 (authentication and
-organization setup) is next. No feature screens exist yet.
+Work in progress towards 0.1.0. Milestones M0 to M5 and the Phase 2 and Phase 3 features are
+merged; the app is in device testing with optimized preview builds.
 
 ### Added
+
+- **M1, authentication and organizations:** email sign-up and sign-in, onboarding, create
+  organization with departments, invitations by link, join, roles.
+- **M2, assets:** asset register with photos, QR labels (share and print), in-app QR scanner,
+  `handover://a/<token>` links, offline creation through the outbox, pull sync.
+- **M3, handover engine:** `submit_handover` / `respond_to_handover` RPCs for issue, transfer and
+  return, two-party confirmation, conflict rules, pending-handover expiry (pg_cron).
+- **M4, handover flows in the app:** create, inspect, accept or reject, return, history, success
+  screen; Room schema v4 and v5.
+- **M5, receipts and dashboard:** server-generated PDF receipts with SHA-256 hash (pg_net trigger,
+  `generate-receipt` Edge Function); React web dashboard on Vercel.
+- **Phase 2:** team management, push notifications (`send-push`), reports.
+- **Phase 3:** CSV import and export, organization branding, Google Play Billing
+  (`verify-play-purchase`, `play-rtdn`).
+- **Account deletion:** soft delete that anonymizes the person and keeps the ledger; blocked while
+  the person holds assets or is the sole owner of an organization with other members.
+- **Email invitations:** server-side invitation email (`send-invitation-email`, Resend), public
+  `/invite/<token>` landing page, one-step join for new users (`accept-invitation-signup`, no
+  confirmation email), resend with a fresh token, App Links and Play Install Referrer support.
+- **Motion system:** spring tokens derived from damping ratio and stiffness, shared transitions,
+  press feedback and a liquid metaball "Add asset" button; reduced-motion support.
+- **Testing:** Robolectric suite; Android E2E workflow running instrumented tests and 18 Maestro
+  flows on an emulator against a local Supabase stack, with PASSED / FAILED / NOT RUN reporting;
+  Edge Function checks in CI.
+- **Preview build type:** release-optimized (R8, not debuggable), debug-signed tester APK;
+  `androidx.profileinstaller`.
+
+### Fixed
+
+- QR scanner crashed on open in optimized builds: R8 stripped ML Kit's component registrars.
+- The release build failed at R8 minification (missing `j2objc` annotation class).
+- "Add asset" button exposed no accessibility label.
+- Organization form pre-filled a time zone (e.g. `Etc/UTC`) that it then rejected.
+- `plan_limit` returned unlimited for a lapsed subscription.
+- SQL lint: volatility of report and billing helpers, typed jsonb defaults, static SQL for asset
+  holdings; `service_role` grants revoked where intended.
+
+### Foundations
 
 - Repository documentation: README, contributing guide, code of conduct, security policy,
   changelog, architecture overview and documentation index.

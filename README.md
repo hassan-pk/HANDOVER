@@ -4,6 +4,8 @@
 
 [![Android CI](https://github.com/hassan-pk/handover/actions/workflows/android.yml/badge.svg)](https://github.com/hassan-pk/handover/actions/workflows/android.yml)
 [![Database CI](https://github.com/hassan-pk/handover/actions/workflows/supabase.yml/badge.svg)](https://github.com/hassan-pk/handover/actions/workflows/supabase.yml)
+[![Web CI](https://github.com/hassan-pk/handover/actions/workflows/web.yml/badge.svg)](https://github.com/hassan-pk/handover/actions/workflows/web.yml)
+[![Android E2E](https://github.com/hassan-pk/handover/actions/workflows/android-e2e.yml/badge.svg)](https://github.com/hassan-pk/handover/actions/workflows/android-e2e.yml)
 [![License: MIT](https://img.shields.io/badge/license-MIT-blue.svg)](LICENSE)
 [![Kotlin](https://img.shields.io/badge/Kotlin-2.4-7F52FF.svg?logo=kotlin&logoColor=white)](https://kotlinlang.org)
 [![minSdk 26](https://img.shields.io/badge/minSdk-26-3DDC84.svg?logo=android&logoColor=white)](https://developer.android.com/about/versions/oreo)
@@ -12,9 +14,10 @@ Handover is an Android app with a Supabase backend that records every transfer o
 between people: **who gave what to whom, when, and in what condition**. Both sides confirm the
 transfer, and the server keeps a tamper-evident record with a receipt.
 
-> **Project status: early development.** Milestone M0 (foundations) is complete. There are no
-> feature screens yet; the app currently launches into an empty navigation shell. See the
-> [roadmap](#roadmap).
+> **Project status: MVP feature-complete, in device testing.** Milestones M0 to M5 and the Phase 2
+> and Phase 3 backend features are implemented and merged. Testers install optimized "preview"
+> APKs; the app is not on Google Play yet. See the [roadmap](#roadmap) and
+> [what still needs the owner](#before-launch).
 
 ## What is Handover
 
@@ -30,21 +33,20 @@ Typical uses:
 
 ## Features
 
-Only the foundations exist today. Everything in the "Planned" column is designed in
-[docs/HANDOVER_PROPOSAL.md](docs/HANDOVER_PROPOSAL.md) but **not yet implemented**.
-
-| Area | Status | Milestone |
-|---|---|---|
-| Multi-module Android project, design system, CI | Done | M0 |
-| Tenancy schema, row-level security, append-only audit trail, pgTAP tests | Done | M0 |
-| Local outbox and sync cursors (Room) | Done (storage only, no sync workers yet) | M0 |
-| Email and Google sign-in, organizations, invitations | Planned | M1 |
-| Asset register with photos, QR labels and QR scanning | Planned | M2 |
-| Server-side handover engine: issue, transfer, return; two-party confirmation | Planned | M3 |
-| Handover flows in the app: inspection, accessories, photos, optional signature, discrepancies | Planned | M4 |
-| Server-generated PDF receipts with SHA-256 hash, asset history, dashboard | Planned | M5 |
-| Offline drafts with an outbox that retries safely (idempotent `client_id`) | Planned | M4 |
-| Push notifications, reports, external recipients | Planned | Phase 2 |
+| Area | Status |
+|---|---|
+| Email sign-up and sign-in, organizations, departments, roles | Done |
+| Invitations: emailed link, web landing page, one-step join (set a password and you're in), App Links | Done; emails need an email provider ([setup](docs/ops/email.md)) |
+| Asset register with photos, QR labels (share and print) and an in-app QR scanner | Done |
+| Handover engine: issue, transfer, return; receiver accepts or rejects; conflicts and expiry | Done |
+| Handover flows in the app: inspection, condition, photos, notes | Done |
+| Server-generated PDF receipts with a SHA-256 hash; asset history | Done |
+| Offline-first: Room database, outbox with idempotent `client_id`, background sync | Done |
+| Web dashboard: assets, handovers, team, reports, import/export, branding, labels | Done ([live](https://handover-web-brown.vercel.app)) |
+| Account deletion (keeps the ledger, anonymizes the person) | Done |
+| Physically based motion system and liquid "Add asset" button | Done ([docs](docs/android/motion.md)) |
+| Push notifications | Built; needs a Firebase project to deploy |
+| Paid plans with Google Play Billing | Built; needs a Play Console account to deploy |
 
 ## Architecture
 
@@ -113,31 +115,44 @@ A concise overview is in [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md); the full 
 ```
 handover/
 ├── android/                 Android app (Gradle multi-module project)
-│   ├── app/                 Application, activity, navigation shell, DI wiring
+│   ├── app/                 Application, activity, navigation, DI wiring, build types
 │   ├── build-logic/         Gradle convention plugins
 │   ├── core/                Shared modules (see below)
+│   ├── feature/             Feature modules (see below)
 │   └── gradle/              Version catalog and wrapper
 ├── supabase/
-│   ├── migrations/          PostgreSQL schema, RLS, functions and triggers
+│   ├── migrations/          PostgreSQL schema, RLS, RPCs, triggers, cron
+│   ├── functions/           Edge Functions (Deno): receipts, invitations, account deletion, push, billing
 │   ├── tests/database/      pgTAP tests
 │   └── config.toml          Local Supabase CLI settings
-├── docs/                    Design documents
+├── web/                     Web dashboard (React, Vite, TypeScript, Tailwind), deployed on Vercel
+├── .maestro/                End-to-end UI flows (Maestro)
+├── scripts/e2e/             Emulator E2E pipeline: local stack, seeding, runners, report
+├── docs/                    Design, API, Android, testing, operations and release documents
+├── store/                   Play Store listing text
 └── .github/                 CI workflows, issue and PR templates
 ```
-
-`supabase/functions/` (Edge Functions) and `android/feature/*` modules are added in later milestones.
 
 ### Android modules
 
 | Module | Responsibility |
 |---|---|
-| `app` | Application, activity, navigation shell, dependency wiring |
-| `core:model` | Domain enums and models (pure Kotlin) |
+| `app` | Application, activity, navigation, dependency wiring |
+| `core:model` | Domain models and enums (pure Kotlin) |
 | `core:common` | Errors (`AppError`, `RuleCode`), `Outcome`, dispatchers, clock and ID generation |
-| `core:designsystem` | Theme (colours, type, spacing) and shared components |
-| `core:database` | Room database: outbox for unsent writes, sync cursors |
-| `core:network` | Supabase client and error mapping |
+| `core:designsystem` | Theme, components and the motion system (springs, transitions, liquid FAB) |
+| `core:ui` | Shared screen pieces: error messages, confirmation mark, receipt status |
+| `core:database` | Room database: entities, DAOs, outbox, sync cursors, migrations |
+| `core:network` | Supabase client, remote data sources and error mapping |
+| `core:data` | Repositories, outbox processing, pull sync, WorkManager scheduling |
+| `core:camera` | CameraX preview, QR scanning (ML Kit), QR generation, labels, photo capture |
 | `core:testing` | Test rules and fakes |
+| `feature:onboarding`, `feature:auth` | First-run screens, sign-up, sign-in, password reset |
+| `feature:organization` | Create organization, invite, join, members |
+| `feature:assets` | Asset list, details, add and edit, QR labels |
+| `feature:scanner` | Full-screen QR scanner and `handover://a/<token>` links |
+| `feature:handover` | Create, respond to and view handovers; history; success screen |
+| `feature:profile` | Profile, settings, account deletion |
 
 ## Getting started
 
@@ -162,7 +177,8 @@ From the command line:
 
 ```bash
 cd android
-./gradlew assembleDebug                         # build
+./gradlew assembleDebug                         # debug build (slow at runtime; for development)
+./gradlew assemblePreview                       # optimized tester build (R8, debug-signed)
 ./gradlew testDebugUnitTest :core:model:test    # unit tests
 ./gradlew connectedDebugAndroidTest             # instrumented tests (device or emulator)
 ./gradlew lintDebug                             # lint
@@ -172,30 +188,43 @@ cd android
 
 | Suite | Command | Runs in CI |
 |---|---|---|
-| Android build, unit tests and lint | `cd android && ./gradlew assembleDebug testDebugUnitTest :core:model:test lintDebug` | Yes ([android.yml](.github/workflows/android.yml)) |
-| Android instrumented tests | `cd android && ./gradlew connectedDebugAndroidTest` | No (needs a device or emulator) |
+| Android build, unit and Robolectric tests, lint | `cd android && ./gradlew assembleDebug testDebugUnitTest :core:model:test lintDebug` | Yes ([android.yml](.github/workflows/android.yml)) |
+| Android end to end: instrumented tests and Maestro flows on an emulator, against a local Supabase stack, using the preview build | see [docs/testing.md](docs/testing.md) | Yes ([android-e2e.yml](.github/workflows/android-e2e.yml)) |
 | Database lint | `supabase db lint --level warning --fail-on warning` | Yes ([supabase.yml](.github/workflows/supabase.yml)) |
 | Database tests (pgTAP) | `supabase test db` | Yes ([supabase.yml](.github/workflows/supabase.yml)) |
+| Edge Functions | `cd supabase/functions && deno task check && deno test` | Yes ([supabase.yml](.github/workflows/supabase.yml)) |
+| Web lint, typecheck, tests, build | `cd web && npm run lint && npm run typecheck && npm test && npm run build` | Yes ([web.yml](.github/workflows/web.yml)) |
+
+A test counts as passed only when a test report lists it as passing; a successful compile is never
+counted. The E2E job summary marks every test PASSED, FAILED or NOT RUN, and uploads screenshots,
+logcat and backend logs.
 
 Every new table needs, at minimum, a pgTAP test proving that a user of one organization can neither
 read nor write another organization's rows. See [supabase/tests/README.md](supabase/tests/README.md).
 
 ## Roadmap
 
-Phase 1 (MVP) is delivered in milestones, each reviewed before the next.
-
 | Milestone | Scope | Status |
 |---|---|---|
 | M0 | Foundations: project structure, design system, CI, base schema, RLS, audit trail | Done |
-| M1 | Authentication and organization setup | Next |
-| M2 | Assets and QR codes | Planned |
-| M3 | Handover engine (backend) | Planned |
-| M4 | Handover flows (app) | Planned |
-| M5 | Receipts, history, dashboard | Planned |
-| M6 | MVP hardening | Planned |
+| M1 | Authentication and organization setup | Done |
+| M2 | Assets and QR codes | Done |
+| M3 | Handover engine (backend) | Done |
+| M4 | Handover flows (app) | Done |
+| M5 | Receipts, history, web dashboard | Done |
+| M6 | MVP hardening: automated E2E testing, performance, polish | In progress |
+| Phase 2 | Team management, push notifications, reports | Done (push needs Firebase) |
+| Phase 3 | Import/export, branding, billing | Done (billing needs Play Console) |
 
-Phase 2 (business features) and Phase 3 (commercial expansion) are outlined in
-[section 6 of the proposal](docs/HANDOVER_PROPOSAL.md#6-development-roadmap).
+### Before launch
+
+These need the project owner and cannot be done from the repository:
+
+- An email provider for invitation and sign-up emails ([docs/ops/email.md](docs/ops/email.md)).
+- A release signing key and the final application ID; their fingerprints go into
+  `web/config/android-app-links.json` for App Links.
+- A Firebase project (push notifications) and a Google Play Console account (billing, release).
+- Final legal texts ([docs/legal](docs/legal)) and the Play listing ([store/listing](store/listing)).
 
 ## Contributing
 
@@ -212,6 +241,9 @@ Please do not report vulnerabilities in public issues. See [SECURITY.md](SECURIT
 - [docs/README.md](docs/README.md): documentation index
 - [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md): architecture overview
 - [docs/HANDOVER_PROPOSAL.md](docs/HANDOVER_PROPOSAL.md): full technical design (schema, API, navigation, roadmap)
+- [docs/testing.md](docs/testing.md): test pipeline, Maestro flows, running E2E locally
+- [docs/web.md](docs/web.md): web dashboard
+- [docs/release/RELEASING.md](docs/release/RELEASING.md): building and publishing releases
 
 ## License
 

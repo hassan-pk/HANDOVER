@@ -3,6 +3,12 @@
 | Document | Contents |
 |---|---|
 | [ARCHITECTURE.md](ARCHITECTURE.md) | Concise architecture overview: principles, system diagram, Android layers, sync, handover lifecycle, security model |
+| [testing.md](testing.md) | Test pipeline: unit, Robolectric, pgTAP, Deno, web, and the emulator E2E job with Maestro flows; PASSED / FAILED / NOT RUN reporting |
+| [web.md](web.md) | Web dashboard: pages, configuration, deployment |
+| [api/](api) | API reference by area: assets, handovers, receipts, team, import/export, branding, account deletion, push, reports, billing |
+| [android/](android) | Android guides: UI kit, assets and sync, handover flows, motion system |
+| [release/](release) | Releasing and the Play Store checklist |
+| [legal/](legal) | Privacy policy, terms of service, data safety (drafts with owner placeholders) |
 | [ops/email.md](ops/email.md) | Owner setup for email: Resend (invitation emails), Supabase Auth SMTP, Vault and function secrets, Android App Links |
 | [HANDOVER_PROPOSAL.md](HANDOVER_PROPOSAL.md) | Full technical design: architecture, database schema, RLS, API (RPC, PostgREST, Edge Functions, Storage), navigation, roadmap M0 to M6, open questions |
 

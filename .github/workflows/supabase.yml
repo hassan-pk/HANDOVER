@@ -37,3 +37,30 @@ jobs:
         run: supabase db lint --level warning --fail-on warning
       - name: Run pgTAP tests
         run: supabase test db
+
+  functions:
+    name: Edge Functions (Deno)
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      # actions/checkout cannot fetch from SHA-256 repositories, so check out with plain git.
+      - name: Check out repository (SHA-256)
+        working-directory: ${{ github.workspace }}
+        env:
+          TOKEN: ${{ github.token }}
+        run: |
+          git init -q --object-format=sha256 .
+          git remote add origin "https://x-access-token:${TOKEN}@github.com/${{ github.repository }}"
+          git fetch -q --depth=1 origin "${{ github.sha }}"
+          git checkout -q --detach FETCH_HEAD
+          git log -1 --oneline
+      - uses: denoland/setup-deno@v2
+        with:
+          deno-version: v2.x
+      - name: Type-check, lint, format check and test
+        working-directory: supabase/functions
+        run: |
+          deno task check
+          deno lint
+          deno fmt --check
+          deno task test
