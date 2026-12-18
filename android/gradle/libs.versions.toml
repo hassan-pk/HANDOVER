@@ -1,7 +1,7 @@
 [versions]
 androidGradlePlugin = "9.5.3"
 # Kotlin 2.5 is blocked until Hilt supports Kotlin 2.5 metadata.
-kotlin = "2.4.21"
+kotlin = "2.5.0"
 ksp = "2.3.15"
 
 compileSdk = "37"
