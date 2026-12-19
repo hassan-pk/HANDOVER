@@ -25,7 +25,8 @@ class CreateOrganizationViewModelTest {
     val mainDispatcherRule = MainDispatcherRule()
 
     private val repository = FakeOrganizationRepository()
-    private val vm = CreateOrganizationViewModel(repository)
+    // Created on first use, after MainDispatcherRule has installed the test Main dispatcher.
+    private val vm by lazy { CreateOrganizationViewModel(repository) }
 
     private fun addDepartment(name: String): Boolean {
         vm.departmentInput.setTextAndPlaceCursorAtEnd(name)
