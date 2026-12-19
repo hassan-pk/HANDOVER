@@ -1,4 +1,4 @@
-package com.handover.feature.auth.common
+package com.handover.core.ui.form
 
 import androidx.compose.foundation.text.input.TextFieldState
 import androidx.compose.runtime.snapshotFlow
@@ -7,9 +7,12 @@ import kotlinx.coroutines.launch
 
 /**
  * Hides a field's validation error as soon as the user edits that field; the next submit validates
- * it again. Call [validated] with the fields a submit checked, before showing their errors.
+ * it again. Errors of other fields stay.
+ *
+ * Usage in a ViewModel: [watch] each field once with a callback that clears its error, then call
+ * [validated] with the fields a submit checked, before showing their errors.
  */
-internal class FieldEdits(private val scope: CoroutineScope) {
+class FieldEdits(private val scope: CoroutineScope) {
     /** The text each field had when it was last validated. */
     private val checked = mutableMapOf<TextFieldState, String>()
 

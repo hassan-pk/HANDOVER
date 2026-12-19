@@ -16,6 +16,7 @@ import com.handover.core.model.AssetLimits
 import com.handover.core.model.AssetStatus
 import com.handover.core.model.Department
 import com.handover.core.model.Location
+import com.handover.core.ui.form.FieldEdits
 import dagger.hilt.android.lifecycle.HiltViewModel
 import java.io.File
 import java.util.UUID
@@ -93,6 +94,18 @@ class AssetEditViewModel @Inject constructor(
 
     private val _uiState = MutableStateFlow(AssetEditUiState(isNew = assetKey == null))
     val uiState: StateFlow<AssetEditUiState> = _uiState.asStateFlow()
+
+    private val edits = FieldEdits(viewModelScope).apply {
+        watch(name) { clearError { copy(name = null) } }
+        watch(category) { clearError { copy(category = null) } }
+        watch(assetTag) { clearError { copy(assetTag = null) } }
+        watch(brand) { clearError { copy(brand = null) } }
+        watch(model) { clearError { copy(model = null) } }
+        watch(serialNumber) { clearError { copy(serialNumber = null) } }
+        watch(description) { clearError { copy(description = null) } }
+    }
+
+    private fun clearError(change: AssetFormErrors.() -> AssetFormErrors) = _uiState.update { it.copy(errors = it.errors.change()) }
 
     private var original: AssetDetails? = null
 
@@ -210,6 +223,7 @@ class AssetEditViewModel @Inject constructor(
             serialNumber = AssetFormValidation.text(serialNumber.text.toString()),
             description = AssetFormValidation.description(description.text.toString()),
         )
+        edits.validated(name, category, assetTag, brand, model, serialNumber, description)
         _uiState.update { it.copy(errors = errors, error = null) }
         if (errors.hasErrors) return
 

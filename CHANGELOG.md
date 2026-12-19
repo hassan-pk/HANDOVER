@@ -40,6 +40,10 @@ merged; the app is in device testing with optimized preview builds.
 
 ### Fixed
 
+- A field's validation error (for example "This field is required.") stayed red while the user
+  typed the fix, until the next submit. Every form now hides a field's error as soon as that
+  field is edited: forgot and set-new password, invitation sign-up, create organization, join,
+  invite members and the asset form (sign-in and sign-up already did).
 - QR scanner crashed on open in optimized builds: R8 stripped ML Kit's component registrars.
 - The release build failed at R8 minification (missing `j2objc` annotation class).
 - "Add asset" button exposed no accessibility label.

@@ -8,7 +8,7 @@ import com.handover.core.common.result.Outcome
 import com.handover.core.common.validation.Validation
 import com.handover.core.data.auth.AuthRepository
 import com.handover.core.data.auth.SignUpResult
-import com.handover.feature.auth.common.FieldEdits
+import com.handover.core.ui.form.FieldEdits
 import com.handover.feature.auth.common.FieldError
 import com.handover.feature.auth.common.validateConfirmation
 import com.handover.feature.auth.common.validateEmail

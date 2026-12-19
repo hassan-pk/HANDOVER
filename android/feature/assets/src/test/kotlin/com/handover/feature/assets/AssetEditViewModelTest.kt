@@ -1,6 +1,7 @@
 package com.handover.feature.assets
 
 import androidx.compose.foundation.text.input.setTextAndPlaceCursorAtEnd
+import androidx.compose.runtime.snapshots.Snapshot
 import androidx.lifecycle.SavedStateHandle
 import com.handover.core.common.result.AppError
 import com.handover.core.common.result.Outcome
@@ -149,5 +150,26 @@ class AssetEditViewModelTest {
         vm.category.setTextAndPlaceCursorAtEnd("Tools")
         vm.save()
         assertTrue(assets.createCalls.isEmpty())
+    }
+
+    /** Types into a field the way the keyboard does: the edit is applied, then observers hear of it. */
+    private fun androidx.compose.foundation.text.input.TextFieldState.type(text: String) {
+        setTextAndPlaceCursorAtEnd(text)
+        Snapshot.sendApplyNotifications()
+    }
+
+    @Test
+    fun `typing clears the error of the edited field only`() {
+        val vm = viewModel()
+        vm.save()
+        assertEquals(FieldError.Required, vm.uiState.value.errors.name)
+        assertEquals(FieldError.Required, vm.uiState.value.errors.category)
+
+        vm.name.type("L")
+        assertNull(vm.uiState.value.errors.name)
+        assertEquals(FieldError.Required, vm.uiState.value.errors.category)
+
+        vm.category.type("L")
+        assertNull(vm.uiState.value.errors.category)
     }
 }

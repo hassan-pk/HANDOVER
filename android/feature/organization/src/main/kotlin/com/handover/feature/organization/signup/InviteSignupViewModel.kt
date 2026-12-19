@@ -11,6 +11,7 @@ import com.handover.core.data.organization.OrganizationRepository
 import com.handover.core.data.preferences.PendingInviteStore
 import com.handover.core.model.InvitationSignup
 import com.handover.core.model.PublicInvitation
+import com.handover.core.ui.form.FieldEdits
 import dagger.hilt.android.lifecycle.HiltViewModel
 import javax.inject.Inject
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -56,6 +57,11 @@ class InviteSignupViewModel @Inject constructor(
     private val _uiState = MutableStateFlow(InviteSignupUiState())
     val uiState: StateFlow<InviteSignupUiState> = _uiState.asStateFlow()
 
+    private val edits = FieldEdits(viewModelScope).apply {
+        watch(fullName) { _uiState.update { it.copy(nameError = null) } }
+        watch(password) { _uiState.update { it.copy(passwordError = null) } }
+    }
+
     /** Shows the invitation of [token]; a repeated call for the same token does nothing. */
     fun load(token: String) {
         if (_uiState.value.token == token) return
@@ -95,6 +101,7 @@ class InviteSignupViewModel @Inject constructor(
             else -> null
         }
         val passwordError = if (password.length < Validation.MIN_PASSWORD_LENGTH) SignupFieldError.PasswordTooShort else null
+        edits.validated(fullName, this.password)
         _uiState.update { it.copy(nameError = nameError, passwordError = passwordError, error = null) }
         if (nameError != null || passwordError != null) return
 

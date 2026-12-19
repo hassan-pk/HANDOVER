@@ -8,6 +8,7 @@ import com.handover.core.common.result.AppError
 import com.handover.core.common.result.Outcome
 import com.handover.core.common.validation.Validation
 import com.handover.core.data.organization.OrganizationRepository
+import com.handover.core.ui.form.FieldEdits
 import dagger.hilt.android.lifecycle.HiltViewModel
 import java.time.ZoneId
 import javax.inject.Inject
@@ -51,6 +52,12 @@ class CreateOrganizationViewModel @Inject constructor(
     private val _uiState = MutableStateFlow(CreateOrganizationUiState())
     val uiState: StateFlow<CreateOrganizationUiState> = _uiState.asStateFlow()
 
+    private val edits = FieldEdits(viewModelScope).apply {
+        watch(name) { _uiState.update { it.copy(nameError = null) } }
+        watch(timezone) { _uiState.update { it.copy(timezoneError = null) } }
+        watch(departmentInput) { _uiState.update { it.copy(departmentError = null) } }
+    }
+
     /** Adds the typed department as a chip. Returns false (with an error) if it can't be added. */
     fun addDepartment(): Boolean {
         val department = departmentInput.text.toString().trim()
@@ -63,6 +70,7 @@ class CreateOrganizationViewModel @Inject constructor(
             else -> null
         }
         if (error != null) {
+            edits.validated(departmentInput)
             _uiState.update { it.copy(departmentError = error) }
             return false
         }
@@ -87,6 +95,7 @@ class CreateOrganizationViewModel @Inject constructor(
         val timezoneError = if (timezone in TimeZones.all) null else CreateOrganizationError.UnknownTimezone
         // A department typed but not yet added as a chip is included rather than silently dropped.
         val departmentsOk = addDepartment()
+        edits.validated(this.name, this.timezone)
         _uiState.update { it.copy(nameError = nameError, timezoneError = timezoneError, error = null) }
         if (nameError != null || timezoneError != null || !departmentsOk) return
 

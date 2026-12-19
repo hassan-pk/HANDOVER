@@ -12,6 +12,7 @@ import com.handover.core.data.auth.SessionState
 import com.handover.core.data.organization.OrganizationRepository
 import com.handover.core.model.InvitationPreview
 import com.handover.core.model.InviteLinks
+import com.handover.core.ui.form.FieldEdits
 import dagger.hilt.android.lifecycle.HiltViewModel
 import javax.inject.Inject
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -57,10 +58,19 @@ class JoinOrganizationViewModel @Inject constructor(
     private val _uiState = MutableStateFlow(JoinOrganizationUiState())
     val uiState: StateFlow<JoinOrganizationUiState> = _uiState.asStateFlow()
 
+    private val edits = FieldEdits(viewModelScope).apply {
+        watch(code) { _uiState.update { it.copy(codeError = null) } }
+    }
+
     init {
         savedStateHandle.get<String>(TOKEN_ARG)?.let { link ->
             val token = InviteLinks.parseToken(link)
-            if (token != null) loadPreview(token, fromLink = true) else _uiState.update { it.copy(codeError = InviteCodeError.Invalid) }
+            if (token != null) {
+                loadPreview(token, fromLink = true)
+            } else {
+                edits.validated(code)
+                _uiState.update { it.copy(codeError = InviteCodeError.Invalid) }
+            }
         }
     }
 
@@ -73,6 +83,7 @@ class JoinOrganizationViewModel @Inject constructor(
             token == null -> InviteCodeError.Invalid
             else -> null
         }
+        edits.validated(code)
         _uiState.update { it.copy(codeError = error, error = null) }
         if (token != null) loadPreview(token)
     }

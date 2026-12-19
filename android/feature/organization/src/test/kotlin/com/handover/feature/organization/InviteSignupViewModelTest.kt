@@ -1,6 +1,7 @@
 package com.handover.feature.organization
 
 import androidx.compose.foundation.text.input.setTextAndPlaceCursorAtEnd
+import androidx.compose.runtime.snapshots.Snapshot
 import com.handover.core.common.result.AppError
 import com.handover.core.common.result.AuthFailure
 import com.handover.core.common.result.Outcome
@@ -149,5 +150,26 @@ class InviteSignupViewModelTest {
         assertFalse(vm.uiState.value.isPasswordVisible)
         vm.togglePasswordVisibility()
         assertTrue(vm.uiState.value.isPasswordVisible)
+    }
+
+    /** Types into a field the way the keyboard does: the edit is applied, then observers hear of it. */
+    private fun androidx.compose.foundation.text.input.TextFieldState.type(text: String) {
+        setTextAndPlaceCursorAtEnd(text)
+        Snapshot.sendApplyNotifications()
+    }
+
+    @Test
+    fun `typing clears the error of the edited field only`() {
+        val vm = viewModel()
+        vm.join()
+        assertEquals(SignupFieldError.NameRequired, vm.uiState.value.nameError)
+        assertEquals(SignupFieldError.PasswordTooShort, vm.uiState.value.passwordError)
+
+        vm.fullName.type("I")
+        assertNull(vm.uiState.value.nameError)
+        assertEquals(SignupFieldError.PasswordTooShort, vm.uiState.value.passwordError)
+
+        vm.password.type("c")
+        assertNull(vm.uiState.value.passwordError)
     }
 }

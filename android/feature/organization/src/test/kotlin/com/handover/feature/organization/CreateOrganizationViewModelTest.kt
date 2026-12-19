@@ -1,6 +1,7 @@
 package com.handover.feature.organization
 
 import androidx.compose.foundation.text.input.setTextAndPlaceCursorAtEnd
+import androidx.compose.runtime.snapshots.Snapshot
 import com.handover.core.common.result.AppError
 import com.handover.core.common.result.Outcome
 import com.handover.core.common.result.RuleCode
@@ -96,5 +97,36 @@ class CreateOrganizationViewModelTest {
         assertEquals(AppError.Rule(RuleCode.ValidationFailed), vm.uiState.value.error)
         assertFalse(vm.uiState.value.isCreating)
         assertNull(vm.uiState.value.created)
+    }
+
+    /** Types into a field the way the keyboard does: the edit is applied, then observers hear of it. */
+    private fun androidx.compose.foundation.text.input.TextFieldState.type(text: String) {
+        setTextAndPlaceCursorAtEnd(text)
+        Snapshot.sendApplyNotifications()
+    }
+
+    @Test
+    fun `typing clears the error of the edited field only`() {
+        vm.timezone.type("Mars/Olympus")
+        vm.create()
+        assertEquals(CreateOrganizationError.NameRequired, vm.uiState.value.nameError)
+        assertEquals(CreateOrganizationError.UnknownTimezone, vm.uiState.value.timezoneError)
+
+        vm.name.type("A")
+        assertNull(vm.uiState.value.nameError)
+        assertEquals(CreateOrganizationError.UnknownTimezone, vm.uiState.value.timezoneError)
+
+        vm.timezone.type("Europe/Berlin")
+        assertNull(vm.uiState.value.timezoneError)
+    }
+
+    @Test
+    fun `typing a new department clears the department error`() {
+        assertTrue(addDepartment("IT"))
+        assertFalse(addDepartment("it"))
+        assertEquals(CreateOrganizationError.DepartmentDuplicate, vm.uiState.value.departmentError)
+
+        vm.departmentInput.type("its")
+        assertNull(vm.uiState.value.departmentError)
     }
 }

@@ -6,6 +6,7 @@ import androidx.lifecycle.viewModelScope
 import com.handover.core.common.result.AppError
 import com.handover.core.common.result.Outcome
 import com.handover.core.data.auth.AuthRepository
+import com.handover.core.ui.form.FieldEdits
 import com.handover.feature.auth.common.FieldError
 import com.handover.feature.auth.common.validateConfirmation
 import com.handover.feature.auth.common.validateNewPassword
@@ -37,11 +38,17 @@ class SetNewPasswordViewModel @Inject constructor(
     private val _uiState = MutableStateFlow(SetNewPasswordUiState())
     val uiState: StateFlow<SetNewPasswordUiState> = _uiState.asStateFlow()
 
+    private val edits = FieldEdits(viewModelScope).apply {
+        watch(password) { _uiState.update { it.copy(passwordError = null) } }
+        watch(confirmPassword) { _uiState.update { it.copy(confirmPasswordError = null) } }
+    }
+
     fun save() {
         if (_uiState.value.isSaving) return
         val password = password.text.toString()
         val passwordError = validateNewPassword(password)
         val confirmError = validateConfirmation(password, confirmPassword.text.toString())
+        edits.validated(this.password, confirmPassword)
         _uiState.update { it.copy(passwordError = passwordError, confirmPasswordError = confirmError, error = null) }
         if (passwordError != null || confirmError != null) return
 

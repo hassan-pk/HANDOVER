@@ -1,6 +1,7 @@
 package com.handover.feature.organization
 
 import androidx.compose.foundation.text.input.setTextAndPlaceCursorAtEnd
+import androidx.compose.runtime.snapshots.Snapshot
 import androidx.lifecycle.SavedStateHandle
 import com.handover.core.common.result.AppError
 import com.handover.core.common.result.Outcome
@@ -153,5 +154,30 @@ class JoinOrganizationViewModelTest {
         vm.retryRefresh()
         assertEquals(1, repository.acceptCalls.size)
         assertTrue(vm.uiState.value.isJoined)
+    }
+
+    /** Types into a field the way the keyboard does: the edit is applied, then observers hear of it. */
+    private fun androidx.compose.foundation.text.input.TextFieldState.type(text: String) {
+        setTextAndPlaceCursorAtEnd(text)
+        Snapshot.sendApplyNotifications()
+    }
+
+    @Test
+    fun `typing a code clears its error`() {
+        val vm = viewModel()
+        vm.submitCode()
+        assertEquals(InviteCodeError.Required, vm.uiState.value.codeError)
+
+        vm.code.type("h")
+        assertNull(vm.uiState.value.codeError)
+    }
+
+    @Test
+    fun `typing a code clears the error of a broken link`() {
+        val vm = viewModel(tokenArg = "handover://invite/broken")
+        assertEquals(InviteCodeError.Invalid, vm.uiState.value.codeError)
+
+        vm.code.type("h")
+        assertNull(vm.uiState.value.codeError)
     }
 }

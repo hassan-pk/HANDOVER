@@ -1,6 +1,7 @@
 package com.handover.feature.organization
 
 import androidx.compose.foundation.text.input.setTextAndPlaceCursorAtEnd
+import androidx.compose.runtime.snapshots.Snapshot
 import androidx.lifecycle.SavedStateHandle
 import app.cash.turbine.test
 import com.handover.core.common.result.AppError
@@ -171,6 +172,23 @@ class InviteMembersViewModelTest {
             vm.revoke("a")
             assertEquals(listOf("a"), repository.revokeCalls)
             assertTrue(expectMostRecentItem().pending.isEmpty())
+        }
+    }
+
+    /** Types into a field the way the keyboard does: the edit is applied, then observers hear of it. */
+    private fun androidx.compose.foundation.text.input.TextFieldState.type(text: String) {
+        setTextAndPlaceCursorAtEnd(text)
+        Snapshot.sendApplyNotifications()
+    }
+
+    @Test
+    fun `typing an email clears its error`() = runTest {
+        val vm = viewModel()
+        vm.uiState.test {
+            vm.invite()
+            assertEquals(InviteEmailError.Required, expectMostRecentItem().emailError)
+            vm.email.type("s")
+            assertNull(expectMostRecentItem().emailError)
         }
     }
 }
