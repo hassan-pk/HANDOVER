@@ -54,7 +54,10 @@ import com.handover.core.designsystem.motion.riseIn
 import com.handover.core.designsystem.theme.HandoverTheme
 import com.handover.core.designsystem.theme.Spacing
 
-/** Full-area message for an empty list, with an optional call to action. [art] replaces the [icon]. */
+/**
+ * Full-area message for an empty list, with an optional call to action. [art] replaces the [icon].
+ * Pass [scrolls] = false inside something that scrolls already, such as a LazyColumn item.
+ */
 @Composable
 fun EmptyState(
     icon: ImageVector,
@@ -64,10 +67,11 @@ fun EmptyState(
     actionLabel: String? = null,
     onAction: (() -> Unit)? = null,
     art: ItemArt? = null,
+    scrolls: Boolean = true,
 ) {
     val entrance = rememberEntrance()
     Column(
-        modifier = modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(Spacing.xxl),
+        modifier = (if (scrolls) modifier.fillMaxSize().verticalScroll(rememberScrollState()) else modifier.fillMaxWidth()).padding(Spacing.xxl),
         verticalArrangement = Arrangement.spacedBy(Spacing.md, Alignment.CenterVertically),
         horizontalAlignment = Alignment.CenterHorizontally,
     ) {
