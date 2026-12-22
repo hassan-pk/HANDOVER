@@ -25,6 +25,9 @@ tags: [handovers]
     visible: "Who receives it?"
     timeout: 30000
 - assertVisible: "This will be recorded as: Issue"
+- scrollUntilVisible:          # the people are below the asset and the location
+    element: "Mia Member"
+    timeout: 30000
 - tapOn: "Mia Member"
 - tapOn: "Continue"
 - extendedWaitUntil:
@@ -37,12 +40,12 @@ tags: [handovers]
     timeout: 15000
 - takeScreenshot: 06_wizard_review
 - tapOn: "Confirm handover"
-- extendedWaitUntil:
+- extendedWaitUntil:          # only once the server has confirmed it
     visible: "Handover sent"
-    timeout: 60000
+    timeout: 90000
 - extendedWaitUntil:
     visible: "The receiver has been asked to confirm."
-    timeout: 90000
+    timeout: 30000
 - takeScreenshot: 06_handover_sent
 - runScript:
     file: ../scripts/m4_assert_handover.js

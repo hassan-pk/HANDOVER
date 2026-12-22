@@ -27,6 +27,9 @@ tags: [handovers]
     visible: "Which manager checks it in?"
     timeout: 30000
 - assertVisible: "This will be recorded as: Return"
+- scrollUntilVisible:          # the people are below the asset and the location
+    element: "Olivia Owner"
+    timeout: 30000
 - tapOn: "Olivia Owner"
 - tapOn: "Continue"
 - extendedWaitUntil:
@@ -37,12 +40,12 @@ tags: [handovers]
     visible: "Review and confirm"
     timeout: 15000
 - tapOn: "Confirm handover"
-- extendedWaitUntil:
+- extendedWaitUntil:          # only once the server has confirmed it
     visible: "Handover sent"
-    timeout: 60000
+    timeout: 90000
 - extendedWaitUntil:
     visible: "The receiver has been asked to confirm."
-    timeout: 90000
+    timeout: 30000
 - takeScreenshot: 09_return_sent
 - runFlow:
     file: ../subflows/login.yaml
