@@ -42,7 +42,7 @@ import com.handover.core.ui.tone
 
 /**
  * One asset in a list or at the top of a handover: picture, name, tag with who has it (or where it
- * is), and its status at the end. [badges] are extra facts such as "Not yet recorded".
+ * is), and its status at the end. [badges] are extra facts such as "Not sent yet".
  *
  * With large text or [badges] the status goes under the text, so that nothing is cut on a small phone.
  *
@@ -98,7 +98,7 @@ fun AssetSummaryCard(
         verticalAlignment = if (large) Alignment.Top else Alignment.CenterVertically,
     ) {
         AssetPicture(ItemArt.forAsset(category, name), Modifier.sharedAssetPicture(assetKey), photo = thumbnail)
-        // "Not yet recorded" folds away once the server has the asset.
+        // "Not sent yet" folds away once the server has the asset.
         Column(Modifier.weight(1f).animateContentSize(motion.size), verticalArrangement = Arrangement.spacedBy(Spacing.xxs)) {
             Text(name, style = MaterialTheme.typography.titleSmall, maxLines = lines, overflow = TextOverflow.Ellipsis)
             listOfNotNull(facts.takeIf { it.isNotEmpty() }, detail).forEach {
@@ -131,6 +131,6 @@ private fun AssetSummaryCardPreview() = HandoverTheme {
     Column(Modifier.padding(Spacing.lg), verticalArrangement = Arrangement.spacedBy(Spacing.sm)) {
         AssetSummaryCard("MacBook Pro 14\"", "LAP-0042", AssetStatus.Assigned, holderName = "Amina Yusuf", onClick = {})
         AssetSummaryCard("Drill set", "TL-0007", AssetStatus.Available, placeName = "Store room", filled = true)
-        AssetSummaryCard("Projector", "AV-0003", AssetStatus.Lost, badges = listOf("Not yet recorded" to StatusTone.Warning))
+        AssetSummaryCard("Projector", "AV-0003", AssetStatus.Lost, badges = listOf("Not sent yet" to StatusTone.Warning))
     }
 }

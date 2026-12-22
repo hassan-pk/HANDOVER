@@ -22,7 +22,7 @@ import kotlinx.coroutines.flow.Flow
  * Handovers of the active organization (docs/api/handovers.md).
  *
  * Offline-first like assets: screens observe Room only. [submit], [respond] and [cancel] write
- * the optimistic local rows (marked pending: "Saved on this device — not yet recorded") and
+ * the optimistic local rows (marked pending: "Not sent yet") and
  * queue outbox entries: evidence files first, then the RPC that references them. The server's
  * answer replaces the local rows; only then is a handover "Recorded". A refusal marks it failed
  * with the server's rule code, and the user chooses [prepareResubmission] or [discard].

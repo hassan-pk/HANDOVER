@@ -78,7 +78,7 @@ fun ReceiptStatusBanner(
         ReceiptSyncState.Failed -> Triple(StatusTone.Error, HoIcons.Error, R.string.ui_receipt_failed)
     }
     val colors = tone.colors()
-    // "Not yet recorded" → "Recorded": the colours blend, the icon swaps with a small pop and the
+    // "Not sent yet" → "Recorded": the colours blend, the icon swaps with a small pop and the
     // banner resizes on the critically damped spring (all instant with reduced motion).
     val motion = HandoverTheme.motion
     val container by animateColorAsState(colors.container, motion.gentle(), label = "banner-container")

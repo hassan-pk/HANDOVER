@@ -514,7 +514,7 @@ private fun OpenHandoverActions(open: Handover, canRespond: Boolean, actions: As
         } else {
             val isRecorded = open.syncState == SyncState.Recorded
             ActionNote(stringResource(if (isRecorded) com.handover.core.ui.R.string.ui_asset_handover_pending else com.handover.core.ui.R.string.ui_asset_handover_unsent))
-            open.receiverName?.takeIf { isRecorded }?.let { ActionNote(stringResource(R.string.asset_waiting_for, it)) }
+            open.receiverName?.takeIf { isRecorded }?.let { ActionNote(stringResource(R.string.asset_receiver_asked, it)) }
             HoButton(stringResource(R.string.asset_open_handover), { actions.onOpenHandover(open.key) }, style = HoButtonStyle.Secondary)
         }
     }

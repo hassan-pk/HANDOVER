@@ -44,7 +44,7 @@
     <string name="assets_sync_retry">Retry</string>
     <string name="assets_sync_discard">Discard</string>
     <string name="assets_discard_title">Discard unsent changes?</string>
-    <string name="assets_discard_message">The changes made on this phone that were not recorded will be lost. The asset goes back to the version on the server.</string>
+    <string name="assets_discard_message">The changes made on this phone that were not sent will be lost. The asset goes back to the version on the server.</string>
     <string name="assets_discard_message_new">This asset was never recorded. Discarding removes it from this phone.</string>
 
     <!-- Edit -->
@@ -168,6 +168,6 @@
     <string name="asset_respond">Inspect and respond</string>
     <string name="asset_offered">This item is being handed to you.</string>
     <string name="asset_offered_by">%1$s is handing you this item.</string>
-    <string name="asset_waiting_for">Waiting for %1$s.</string>
+    <string name="asset_receiver_asked">%1$s has been asked.</string>
     <string name="asset_open_handover">Open the handover</string>
 </resources>

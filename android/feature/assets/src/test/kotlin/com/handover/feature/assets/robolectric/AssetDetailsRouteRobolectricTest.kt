@@ -94,7 +94,7 @@ class AssetDetailsRouteRobolectricTest {
         show(MemberRole.Manager)
 
         compose.onNodeWithText("A handover of this asset is waiting for a response.").assertExists()
-        compose.onNodeWithText("Waiting for Rita Receiver.").assertExists()
+        compose.onNodeWithText("Rita Receiver has been asked.").assertExists()
         compose.onNodeWithText("Inspect and respond").assertDoesNotExist()
         compose.onNodeWithText("Open the handover").performClick()
         assertEquals("h1", opened)
