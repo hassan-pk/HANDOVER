@@ -6,8 +6,9 @@ import java.nio.file.Files
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
-import kotlinx.coroutines.cancel
+import kotlinx.coroutines.cancelAndJoin
 import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.job
 import kotlinx.coroutines.runBlocking
 import org.junit.After
 import org.junit.Assert.assertEquals
@@ -32,16 +33,20 @@ class PendingInviteStoreTest {
         return DataStorePreferences(PreferenceDataStoreFactory.create(scope = scope) { file })
     }
 
-    /** DataStore allows one active instance per file: end the previous one before a "restart". */
-    private fun restart(): PendingInviteStore {
-        scopes.forEach { it.cancel() }
-        scopes.clear()
+    /** DataStore allows one active instance per file, and lets go of it only once its work has ended. */
+    private suspend fun restart(): PendingInviteStore {
+        closeStores()
         return store()
+    }
+
+    private suspend fun closeStores() {
+        scopes.forEach { it.coroutineContext.job.cancelAndJoin() }
+        scopes.clear()
     }
 
     @After
     fun tearDown() {
-        scopes.forEach { it.cancel() }
+        runBlocking { closeStores() }
         dir.deleteRecursively()
     }
 
