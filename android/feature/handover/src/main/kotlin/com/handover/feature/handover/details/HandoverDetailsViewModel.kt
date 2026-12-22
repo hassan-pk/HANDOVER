@@ -37,6 +37,8 @@ sealed interface DetailsEvent {
     data class Resubmit(val draftId: String) : DetailsEvent
     /** The handover never reached the server and was discarded: leave the screen. */
     data object Discarded : DetailsEvent
+    /** It may already have reached the server, so it is cancelled there once this phone is online. */
+    data object CancelQueued : DetailsEvent
     data class Failed(val error: AppError) : DetailsEvent
 }
 
@@ -60,12 +62,13 @@ data class HandoverDetailsUiState(
     val canRespond: Boolean
         get() = handover?.let { h -> me?.let { HandoverPolicy.canRespond(h.status, h.receiverMemberId, it) } == true && h.syncState == SyncState.Recorded } == true
 
-    /** The initiator or a Manager+ may cancel while pending, once the server has it and nothing else is queued for it. */
+    /** The initiator or a Manager+ may cancel while pending: before it is sent, or once the server has it and nothing else is queued. */
     val canCancel: Boolean
         get() {
             val h = handover ?: return false
             val s = settings ?: return false
-            return h.syncState == SyncState.Recorded && HandoverPolicy.canCancel(h.status, h.initiatedBy, s.myMemberId, s.myRole)
+            val isUnsent = h.id == null && h.syncState == SyncState.Pending
+            return (h.syncState == SyncState.Recorded || isUnsent) && HandoverPolicy.canCancel(h.status, h.initiatedBy, s.myMemberId, s.myRole)
         }
 
     /** A refused submission from this device can be edited and sent again as a new handover. */
@@ -150,7 +153,16 @@ class HandoverDetailsViewModel @Inject constructor(
         }
     }
 
-    fun cancel(reason: String?) = perform { handoverRepository.cancel(handoverKey, reason) }
+    fun cancel(reason: String?) = perform(
+        onSuccess = {
+            val left = details.first()?.handover
+            when {
+                left == null -> DetailsEvent.Discarded
+                left.id == null -> DetailsEvent.CancelQueued
+                else -> null
+            }
+        },
+    ) { handoverRepository.cancel(handoverKey, reason) }
 
     fun retry() {
         viewModelScope.launch { handoverRepository.retry(handoverKey) }

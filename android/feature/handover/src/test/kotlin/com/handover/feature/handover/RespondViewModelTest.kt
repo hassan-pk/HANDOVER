@@ -204,4 +204,24 @@ class RespondViewModelTest {
         assertTrue(state.isAnswering)
         assertTrue(state.isBusy)
     }
+
+    @Test
+    fun `a signature stands for everything the answer says`() = runTest {
+        repository.handovers.value = listOf(details())
+        val vm = viewModel()
+        val seen = mutableListOf(vm.uiState.value.signedContent)
+        fun change(what: () -> Unit) {
+            what()
+            seen += vm.uiState.value.signedContent
+        }
+        change { vm.selectCondition(AssetCondition.Poor) }
+        change { vm.onChecksChange(AccessoryChecklistLogic.setReceived(vm.uiState.value.form.checks, "acc-1", false)) }
+        change { vm.addDiscrepancy(DiscrepancyDraft("d1", DiscrepancyType.Damage, "Crack")) }
+        change { vm.onNotesChange("Wet") }
+        assertTrue(seen.none { it == null })
+        assertEquals(seen.size, seen.toSet().size)
+
+        vm.next()
+        assertEquals(seen.last(), vm.uiState.value.signedContent)
+    }
 }

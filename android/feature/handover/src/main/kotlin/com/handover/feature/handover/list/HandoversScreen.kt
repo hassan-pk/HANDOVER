@@ -8,8 +8,6 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.itemsIndexed
-import androidx.compose.foundation.rememberScrollState
-import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.pulltorefresh.PullToRefreshBox
@@ -28,7 +26,9 @@ import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
 import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import com.handover.core.common.result.AppError
 import com.handover.core.designsystem.component.EmptyState
+import com.handover.core.designsystem.component.HoChip
 import com.handover.core.designsystem.component.HoIconButton
 import com.handover.core.designsystem.component.HoIconButtonStyle
 import com.handover.core.designsystem.component.HoSegment
@@ -44,13 +44,13 @@ import com.handover.core.designsystem.motion.riseIn
 import com.handover.core.designsystem.theme.HandoverTheme
 import com.handover.core.designsystem.theme.Spacing
 import com.handover.core.model.HandoverSegment
+import com.handover.core.ui.RefreshNote
 import com.handover.core.ui.TabHeader
 import com.handover.core.ui.rememberSyncedTextFieldState
 import com.handover.core.ui.system.dockClearance
 import com.handover.core.ui.system.sideInsets
 import com.handover.feature.handover.R
 import com.handover.feature.handover.common.HandoverTicket
-import com.handover.feature.handover.common.RefreshNote
 import com.handover.feature.handover.common.canRespond
 
 /** The Handovers tab: For you / In progress / Completed. */
@@ -68,6 +68,7 @@ fun HandoversTab(
         onSelectSegment = viewModel::selectSegment,
         onRefresh = viewModel::refresh,
         onSearch = viewModel::search,
+        onShowOnlyProblems = viewModel::showOnlyOpenProblems,
         onOpenHandover = onOpenHandover,
         onRespond = onRespond,
         onNewHandover = onNewHandover,
@@ -84,6 +85,7 @@ internal fun HandoversScreen(
     onRespond: (String) -> Unit,
     onNewHandover: () -> Unit,
     onSearch: (String) -> Unit = {},
+    onShowOnlyProblems: (Boolean) -> Unit = {},
 ) {
     val entrance = rememberEntrance(ready = !uiState.isLoading)
     var searching by rememberSaveable { mutableStateOf(uiState.query.isNotEmpty()) }
@@ -116,6 +118,15 @@ internal fun HandoversScreen(
             onSelect = { onSelectSegment(HandoverSegment.entries[it]) },
             modifier = Modifier.padding(horizontal = Spacing.screen, vertical = Spacing.xs),
         )
+        if (uiState.segment == HandoverSegment.Completed && uiState.openProblems > 0) {
+            HoChip(
+                pluralStringResource(R.plurals.handovers_open_problems, uiState.openProblems, uiState.openProblems),
+                selected = uiState.onlyOpenProblems,
+                onClick = { onShowOnlyProblems(!uiState.onlyOpenProblems) },
+                showTick = true,
+                modifier = Modifier.padding(horizontal = Spacing.screen),
+            )
+        }
         PullToRefreshBox(isRefreshing = uiState.isRefreshing, onRefresh = onRefresh, modifier = Modifier.fillMaxSize()) {
             val motion = HandoverTheme.motion
             val contentKey = when {
@@ -126,8 +137,17 @@ internal fun HandoversScreen(
             StateCrossfade(contentKey, label = "handovers") { key -> when (key) {
                 0 -> ListSkeleton()
                 // EmptyState scrolls, so pulling down refreshes the empty list too.
-                1 -> Column(Modifier.fillMaxSize().padding(bottom = dockClearance())) {
-                    RefreshNote(uiState.refreshError, stringResource(R.string.handovers_offline), Modifier.padding(horizontal = Spacing.screen, vertical = Spacing.xs))
+                1 -> if (uiState.isUnknown) {
+                    EmptyState(
+                        HoIcons.CloudOff,
+                        stringResource(R.string.home_unknown_title),
+                        stringResource(if (uiState.refreshError == AppError.Network) R.string.home_unknown_offline else R.string.home_unknown_error),
+                        actionLabel = stringResource(R.string.home_try_again),
+                        onAction = onRefresh,
+                        modifier = Modifier.padding(bottom = dockClearance()),
+                    )
+                } else Column(Modifier.fillMaxSize().padding(bottom = dockClearance())) {
+                    if (uiState.refreshError != null) HandoversNote(uiState, onRefresh, Modifier.padding(horizontal = Spacing.screen, vertical = Spacing.xs))
                     if (uiState.query.isNotBlank()) {
                         EmptyState(HoIcons.SearchOff, stringResource(R.string.handovers_no_match_title), stringResource(R.string.handovers_no_match_message))
                     } else EmptyState(
@@ -150,7 +170,7 @@ internal fun HandoversScreen(
                     contentPadding = PaddingValues(start = Spacing.screen, end = Spacing.screen, top = Spacing.sm, bottom = dockClearance()),
                     verticalArrangement = Arrangement.spacedBy(14.dp),
                 ) {
-                    if (uiState.refreshError != null) item { RefreshNote(uiState.refreshError, stringResource(R.string.handovers_offline)) }
+                    if (uiState.refreshError != null) item { HandoversNote(uiState, onRefresh) }
                     itemsIndexed(uiState.handovers, key = { _, it -> it.key }) { index, handover ->
                         val mine = uiState.segment == HandoverSegment.NeedsMyAction && handover.canRespond(uiState.myMemberId)
                         HandoverTicket(
@@ -166,6 +186,10 @@ internal fun HandoversScreen(
         }
     }
 }
+
+@Composable
+private fun HandoversNote(uiState: HandoversUiState, onRefresh: () -> Unit, modifier: Modifier = Modifier) =
+    RefreshNote(offline = uiState.refreshError == AppError.Network, savedAt = uiState.savedAt, onRetry = onRefresh, modifier = modifier)
 
 @Composable
 private fun SearchField(query: String, onSearch: (String) -> Unit) {

@@ -91,6 +91,7 @@ import com.handover.core.model.DashboardSummary
 import com.handover.core.model.Handover
 import com.handover.core.model.HandoverType
 import com.handover.core.model.SyncState
+import com.handover.core.ui.RefreshNote
 import com.handover.core.ui.StepTitle
 import com.handover.core.ui.asset.AssetPicture
 import com.handover.core.ui.asset.PictureSize
@@ -105,7 +106,7 @@ import com.handover.core.ui.time.momentLabel
 import com.handover.feature.handover.R
 import com.handover.feature.handover.activity.EventMarker
 import com.handover.feature.handover.activity.FeedRow
-import com.handover.feature.handover.common.RefreshNote
+import com.handover.feature.handover.common.art
 import com.handover.feature.handover.common.canRespond
 import com.handover.feature.handover.common.labelRes
 import com.handover.feature.handover.common.receiver
@@ -167,10 +168,10 @@ internal fun HomeScreen(uiState: HomeUiState, actions: HomeActions, onRefresh: (
                     // Without anything loaded the card itself says so.
                     if (uiState.refreshError != null && !uiState.isUnknown) {
                         RefreshNote(
-                            uiState.refreshError,
-                            offline = stringResource(R.string.home_offline_empty),
+                            offline = uiState.refreshError == AppError.Network,
+                            savedAt = uiState.summary?.fetchedAt,
+                            onRetry = onRefresh,
                             modifier = Modifier.padding(horizontal = Spacing.screen),
-                            fetchedAt = uiState.summary?.fetchedAt,
                         )
                     }
                     uiState.summary?.takeIf { it.totalAssets > 0 }?.let { AssetsBar(it, Modifier.padding(horizontal = Spacing.screen).riseIn(entrance, 2)) }
@@ -419,7 +420,7 @@ private fun WaitingHandover(handover: Handover, uiState: HomeUiState, actions: H
         Text(momentLabel(handover.createdAt), style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
     }
     HandoverThread(
-        handover.sender(myId), handover.receiver(myId), ItemArt.forAsset(handover.assetCategory, item),
+        handover.sender(myId), handover.receiver(myId), handover.art,
         ring = HandoverTheme.brand.raised, modifier = Modifier.padding(top = Spacing.xs),
     )
     Column(verticalArrangement = Arrangement.spacedBy(Spacing.xs)) {

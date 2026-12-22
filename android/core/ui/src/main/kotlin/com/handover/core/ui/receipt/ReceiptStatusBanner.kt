@@ -57,9 +57,9 @@ enum class ReceiptSyncState {
 }
 
 /**
- * The honest sync state of a handover: "Saved on this device — not yet recorded" (warning),
- * "Recorded" (success) or "Failed — needs attention" (error). Announced politely to screen readers
- * when it changes.
+ * The honest sync state of a handover: "Not sent yet" (warning) with a line that it is saved on this
+ * device, "Recorded" (success) or "Refused" (error). Announced politely to screen readers when it
+ * changes.
  *
  * @param detail optional extra line, e.g. the receipt number or the server's error message.
  * @param actionLabel with [onAction], an action such as "Retry" or "Review".
@@ -109,6 +109,9 @@ fun ReceiptStatusBanner(
         ) { target -> Icon(target, contentDescription = null, tint = onContainer) }
         Column(Modifier.weight(1f)) {
             Text(stringResource(title), style = MaterialTheme.typography.titleSmall, color = onContainer)
+            if (state == ReceiptSyncState.SavedLocally) {
+                Text(stringResource(R.string.ui_receipt_saved_on_device), style = MaterialTheme.typography.bodySmall, color = onContainer)
+            }
             if (!detail.isNullOrBlank()) {
                 Text(detail, style = MaterialTheme.typography.bodySmall, color = onContainer)
             }

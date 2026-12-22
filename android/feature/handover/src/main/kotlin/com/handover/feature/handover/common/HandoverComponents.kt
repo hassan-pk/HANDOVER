@@ -6,7 +6,6 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
@@ -21,7 +20,6 @@ import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.error
@@ -57,8 +55,8 @@ import java.time.Instant
 
 /**
  * One handover as a ticket: the item and its type above the cut; below it the two people and
- * either [onRespond] ("Respond") or the status. A handover that is not recorded yet says so
- * ("Saved on this device"), and a refused one says it needs attention.
+ * either [onRespond] ("Respond") or the status, which is "Not sent yet" or "Refused" while the
+ * server does not have it.
  */
 @Composable
 internal fun HandoverTicket(
@@ -76,7 +74,7 @@ internal fun HandoverTicket(
         sections = listOf(
             {
                 Row(horizontalArrangement = Arrangement.spacedBy(14.dp), verticalAlignment = Alignment.CenterVertically) {
-                    AssetPicture(ItemArt.forAsset(handover.assetCategory, name), size = PictureSize.ticket)
+                    AssetPicture(handover.art, size = PictureSize.ticket)
                     Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(Spacing.xxs)) {
                         Text(name, style = MaterialTheme.typography.titleSmall, maxLines = 2, overflow = TextOverflow.Ellipsis)
                         Text(
@@ -91,12 +89,7 @@ internal fun HandoverTicket(
                                 Text(it, style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
                             }
                         }
-                        problemsLabel(handover)?.let { SyncLine(HoIcons.Error, it, isError = handover.openProblemCount > 0) }
-                        when (handover.syncState) {
-                            SyncState.Recorded -> Unit
-                            SyncState.Pending -> SyncLine(HoIcons.CloudOff, stringResource(R.string.handover_row_saved_locally))
-                            SyncState.Failed -> SyncLine(HoIcons.Error, stringResource(R.string.handover_row_failed), isError = true)
-                        }
+                        problemsLabel(handover)?.let { ProblemsLine(it, isOpen = handover.openProblemCount > 0) }
                         if (large) StatusChip(stringResource(handover.type.labelRes()), handover.type.tone)
                     }
                     if (!large) StatusChip(stringResource(handover.type.labelRes()), handover.type.tone)
@@ -162,6 +155,9 @@ private fun ticketLine(handover: Handover, myMemberId: String?): String {
     return stringResource(R.string.handovers_who_when, who, moment)
 }
 
+/** The drawing of the item. Always taken from here, so that it is the same on every screen. */
+internal val Handover.art: ItemArt get() = ItemArt.forAsset(assetCategory, assetName)
+
 /** When a final handover ended. */
 internal val Handover.endedAt: Instant
     get() = when (status) {
@@ -179,10 +175,10 @@ internal fun Handover.receiver(myMemberId: String?): ThreadPerson =
     ThreadPerson(receiverName ?: stringResource(R.string.handover_unknown_person), isMe = receiverMemberId == myMemberId)
 
 @Composable
-private fun SyncLine(icon: ImageVector, text: String, isError: Boolean = false) {
-    val color = if (isError) MaterialTheme.colorScheme.error else MaterialTheme.colorScheme.onSurfaceVariant
+private fun ProblemsLine(text: String, isOpen: Boolean) {
+    val color = if (isOpen) MaterialTheme.colorScheme.error else MaterialTheme.colorScheme.onSurfaceVariant
     Row(horizontalArrangement = Arrangement.spacedBy(Spacing.xs), verticalAlignment = Alignment.CenterVertically) {
-        Icon(icon, contentDescription = null, tint = color, modifier = Modifier.size(Sizes.iconSm))
+        Icon(HoIcons.Error, contentDescription = null, tint = color, modifier = Modifier.size(Sizes.iconSm))
         Text(text, style = MaterialTheme.typography.bodySmall, color = color)
     }
 }

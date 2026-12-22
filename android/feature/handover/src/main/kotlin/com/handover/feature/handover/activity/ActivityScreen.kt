@@ -34,6 +34,7 @@ import androidx.compose.ui.semantics.stateDescription
 import androidx.compose.ui.unit.dp
 import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import com.handover.core.common.result.AppError
 import com.handover.core.designsystem.component.EmptyState
 import com.handover.core.designsystem.component.HoSegment
 import com.handover.core.designsystem.component.HoSegmentedControl
@@ -52,11 +53,11 @@ import com.handover.core.model.HandoverEvent
 import com.handover.core.model.NotificationType
 import com.handover.core.model.PartyRole
 import com.handover.core.ui.HoTopAppBar
+import com.handover.core.ui.RefreshNote
 import com.handover.core.ui.system.dockClearance
 import com.handover.core.ui.system.sideInsets
 import com.handover.core.ui.time.momentLabel
 import com.handover.feature.handover.R
-import com.handover.feature.handover.common.RefreshNote
 import com.handover.feature.handover.common.icon
 import com.handover.feature.handover.common.labelRes
 import java.time.Instant
@@ -113,15 +114,15 @@ internal fun ActivityScreen(
         )
         PullToRefreshBox(isRefreshing = uiState.isRefreshing, onRefresh = onRefresh, modifier = Modifier.fillMaxSize()) {
             when (uiState.section) {
-                ActivitySection.Feed -> Feed(uiState, onOpenHandover)
-                ActivitySection.Notifications -> Notifications(uiState, onOpenNotification)
+                ActivitySection.Feed -> Feed(uiState, onOpenHandover, onRefresh)
+                ActivitySection.Notifications -> Notifications(uiState, onOpenNotification, onRefresh)
             }
         }
     }
 }
 
 @Composable
-private fun Feed(uiState: ActivityUiState, onOpenHandover: (String) -> Unit) {
+private fun Feed(uiState: ActivityUiState, onOpenHandover: (String) -> Unit, onRefresh: () -> Unit) {
     val items = uiState.feed?.items.orEmpty()
     val motion = HandoverTheme.motion
     val contentKey = when {
@@ -133,7 +134,7 @@ private fun Feed(uiState: ActivityUiState, onOpenHandover: (String) -> Unit) {
         when (key) {
             0 -> ListSkeleton()
             1 -> Column(Modifier.fillMaxSize().padding(horizontal = Spacing.screen)) {
-                ActivityNote(uiState)
+                ActivityNote(uiState, onRefresh)
                 // After a failed first load nobody knows whether there is any activity.
                 if (uiState.feed != null) {
                     EmptyState(HoIcons.History, stringResource(R.string.activity_empty_title), stringResource(R.string.activity_empty_message))
@@ -147,7 +148,7 @@ private fun Feed(uiState: ActivityUiState, onOpenHandover: (String) -> Unit) {
                 contentPadding = PaddingValues(start = Spacing.screen, end = Spacing.screen, top = Spacing.sm, bottom = dockClearance()),
                 verticalArrangement = Arrangement.spacedBy(Spacing.xs),
             ) {
-                item { ActivityNote(uiState, uiState.feed?.fetchedAt) }
+                item { ActivityNote(uiState, onRefresh, uiState.feed?.fetchedAt) }
                 items(items, key = { it.eventId }) { item -> ActivityRow(item, onOpenHandover, Modifier.animateListItem(this, motion)) }
             }
         }
@@ -155,8 +156,9 @@ private fun Feed(uiState: ActivityUiState, onOpenHandover: (String) -> Unit) {
 }
 
 @Composable
-private fun ActivityNote(uiState: ActivityUiState, fetchedAt: Instant? = null) =
-    RefreshNote(uiState.refreshError, offline = stringResource(R.string.activity_offline), fetchedAt = fetchedAt)
+private fun ActivityNote(uiState: ActivityUiState, onRefresh: () -> Unit, fetchedAt: Instant? = null) {
+    uiState.refreshError?.let { RefreshNote(offline = it == AppError.Network, savedAt = fetchedAt, onRetry = onRefresh) }
+}
 
 @Composable
 private fun ActivityRow(item: ActivityItem, onOpenHandover: (String) -> Unit, modifier: Modifier = Modifier) {
@@ -247,11 +249,11 @@ internal fun FeedRow(
 }
 
 @Composable
-private fun Notifications(uiState: ActivityUiState, onOpen: (AppNotification) -> Unit) {
+private fun Notifications(uiState: ActivityUiState, onOpen: (AppNotification) -> Unit, onRefresh: () -> Unit) {
     val notifications = uiState.notifications
     if (notifications.isEmpty()) {
         Column(Modifier.fillMaxSize().padding(horizontal = Spacing.screen)) {
-            ActivityNote(uiState)
+            ActivityNote(uiState, onRefresh)
             EmptyState(
                 HoIcons.Bell,
                 stringResource(R.string.activity_notifications_empty_title),
@@ -266,7 +268,7 @@ private fun Notifications(uiState: ActivityUiState, onOpen: (AppNotification) ->
         contentPadding = PaddingValues(start = Spacing.screen, end = Spacing.screen, top = Spacing.sm, bottom = dockClearance()),
         verticalArrangement = Arrangement.spacedBy(Spacing.xs),
     ) {
-        item { ActivityNote(uiState) }
+        item { ActivityNote(uiState, onRefresh) }
         items(notifications, key = { it.id }) { notification ->
             NotificationRow(notification, onOpen, Modifier.animateListItem(this, motion))
         }

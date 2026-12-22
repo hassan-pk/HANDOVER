@@ -22,13 +22,11 @@
     <string name="handover_block_issue_needs_manager">Only managers can issue an asset from stock.</string>
     <string name="handover_block_held_by_other">Someone else holds this asset. Only the person who holds it can hand it over.</string>
     <string name="handover_block_not_holder">You can only return an asset you hold.</string>
-    <string name="handover_block_not_recorded">This asset is saved on this device but not recorded yet. Hand it over once it is recorded.</string>
+    <string name="handover_block_not_recorded">This asset is not sent yet. You can hand it over once it is recorded.</string>
     <string name="handover_unknown_asset">Asset</string>
     <string name="handover_unknown_person">Someone</string>
     <string name="handover_you">you</string>
     <string name="handover_from_to">From %1$s to %2$s</string>
-    <string name="handover_row_saved_locally">Saved on this device — not yet recorded</string>
-    <string name="handover_row_failed">Not recorded — needs attention</string>
     <string name="handover_photo_gallery">Choose from gallery</string>
     <string name="handover_photo_close">Close camera</string>
 
@@ -153,7 +151,6 @@
     <string name="details_timeline_expires">Expires</string>
     <string name="details_timeline_accepted">Receiver accepted</string>
     <string name="details_timeline_rejected">Receiver rejected</string>
-    <string name="details_timeline_not_recorded">Not recorded yet</string>
     <string name="details_timeline_completed">Completed</string>
     <string name="details_timeline_cancelled">Cancelled</string>
     <string name="details_timeline_expired">Expired</string>
@@ -197,7 +194,6 @@
     <string name="success_title_yours">It’s yours, on record</string>
     <string name="success_title_returned">It’s back, on record</string>
     <string name="success_title_rejected">Rejected, on record</string>
-    <string name="success_title_failed">Not recorded</string>
     <string name="success_slip_recorded">Recorded</string>
     <string name="success_slip_saved">Not sent yet</string>
     <string name="success_when">When</string>
@@ -222,7 +218,6 @@
     <string name="handovers_from">From %1$s</string>
     <string name="handovers_to">To %1$s</string>
     <string name="handovers_who_when">%1$s, %2$s</string>
-    <string name="handovers_offline">You are offline. Showing what is saved on this device.</string>
     <string name="handovers_empty_action_title">Nothing needs your action</string>
     <string name="handovers_empty_action_message">Handovers waiting for your answer show up here.</string>
     <string name="handovers_empty_progress_title">Nothing in progress</string>
@@ -243,7 +238,7 @@
     <string name="home_needs_you">Needs you</string>
     <string name="home_handing_you">%1$s is handing you %2$s</string>
     <string name="home_returning_you">%1$s is returning %2$s</string>
-    <string name="home_not_recorded">%1$s was not recorded</string>
+    <string name="home_not_recorded">%1$s was refused</string>
     <string name="home_sent_in_condition">sent in %1$s condition</string>
     <string name="home_see_waiting">See what is waiting</string>
     <string name="home_clear_title">All clear</string>
@@ -275,8 +270,6 @@
     <string name="home_stat_assigned">assigned</string>
     <string name="home_my_assets">With you now</string>
     <string name="home_recent">Recent activity</string>
-    <string name="home_offline_since">You are offline. Showing data from %1$s.</string>
-    <string name="home_offline_empty">You are offline. The summary appears once you are back online.</string>
 
     <!-- Activity -->
     <string name="activity_title">Activity</string>
@@ -309,17 +302,18 @@
         <item quantity="other">%d problems, resolved</item>
     </plurals>
     <string name="handovers_expires">expires %1$s</string>
+    <plurals name="handovers_open_problems">
+        <item quantity="one">%d with an open problem</item>
+        <item quantity="other">%d with open problems</item>
+    </plurals>
     <string name="handovers_search">Asset, tag, person or receipt number</string>
     <string name="handovers_search_open">Search handovers</string>
     <string name="handovers_search_close">Close search</string>
     <string name="handovers_no_match_title">No match here</string>
     <string name="handovers_no_match_message">Try fewer words, or look in the other lists above.</string>
-    <string name="refresh_failed">Could not refresh. This is what was saved on this device. Pull down to try again.</string>
-    <string name="refresh_failed_since">Could not refresh. Showing data from %1$s. Pull down to try again.</string>
-    <string name="activity_offline">You are offline. This list is updated once you are back online.</string>
     <string name="activity_notification_new">New</string>
-    <string name="home_answer_not_recorded">Your answer about %1$s was not recorded</string>
-    <string name="home_change_not_recorded">Your change to %1$s was not recorded</string>
+    <string name="home_answer_not_recorded">Your answer about %1$s was refused</string>
+    <string name="home_change_not_recorded">Your change to %1$s was refused</string>
     <string name="home_unknown_title">Not loaded yet</string>
     <string name="home_unknown_offline">Go online once to see what is waiting for you.</string>
     <string name="home_unknown_error">The server did not answer as expected.</string>
@@ -338,14 +332,17 @@
     </plurals>
     <string name="home_unsent_waiting_detail">Saved on this device. Sent automatically when you are online.</string>
     <string name="home_unsent_refused_detail">The server did not accept it. Open it to see why.</string>
-    <string name="home_unsent_title">Not recorded yet</string>
+    <string name="home_unsent_title">Not sent yet or refused</string>
     <string name="home_unsent_asset">Asset</string>
     <string name="home_unsent_handover">Handover</string>
     <string name="home_unsent_row">%1$s, %2$s</string>
     <string name="home_unsent_elsewhere">Open the asset or handover to see what is not sent.</string>
     <string name="details_saved_answer_detail">Your answer is sent automatically when you are online. It counts once the server has recorded it.</string>
     <string name="details_saved_change_detail">Your change is sent automatically when you are online. It counts once the server has recorded it.</string>
+    <string name="details_cancel_message_unsent">It is not sent yet, so nobody has been asked. It will be deleted from this phone, with its photos and signature.</string>
+    <string name="details_cancel_queued">It may have reached the server already. It will be cancelled there when you are online.</string>
     <string name="details_remove_answer">Remove my answer</string>
+    <string name="details_remove_answer_title">Remove your answer?</string>
     <string name="details_remove_change">Remove my change</string>
     <string name="details_by_signed">%1$s signed</string>
     <string name="details_by_confirmed">%1$s confirmed</string>
@@ -369,6 +366,9 @@
     <string name="wizard_receiver_no_match_message">Check the spelling, or search by department.</string>
     <string name="wizard_review_change_what">Change %1$s</string>
     <string name="respond_accept_with_problems">Accept with problems</string>
+    <string name="respond_scroll_to_sign">Scroll down to sign</string>
+    <string name="wizard_scroll_to_sign">Scroll down to sign.</string>
+    <string name="respond_reject_signature_removed">Something changed after you signed, so your signature was removed. You can reject without one.</string>
     <string name="respond_tap_again">Tap again to accept</string>
     <string name="respond_condition_worse">Sent as %1$s, received as %2$s.</string>
     <string name="respond_reject_needs_reason">Write a reason to reject.</string>

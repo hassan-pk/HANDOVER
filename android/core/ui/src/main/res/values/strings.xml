@@ -29,7 +29,7 @@
     <string name="ui_chain_open">Open the receipt</string>
     <string name="ui_asset_pending">Pending</string>
     <string name="ui_asset_handover_pending">A handover of this asset is waiting for a response.</string>
-    <string name="ui_asset_handover_unsent">A handover of this asset is not recorded yet.</string>
+    <string name="ui_asset_handover_unsent">A handover of this asset is not sent yet.</string>
     <string name="ui_asset_held_by_other">Only the person who holds this asset can hand it over or return it.</string>
     <string name="ui_asset_not_recorded">It can be handed over once the asset is recorded.</string>
     <string name="ui_asset_ask_manager">Ask a manager to give you this item.</string>
@@ -98,15 +98,17 @@
     <string name="ui_signature_draw_instead">Draw a signature instead</string>
     <string name="ui_signature_name">Your full name</string>
     <string name="ui_signature_name_hint">This counts as your signature. The record will say “Typed name”.</string>
+    <string name="ui_signature_removed">Something changed after you signed, so your signature was removed. Please sign again.</string>
     <string name="ui_signature_typed_caption">Typed name</string>
 
     <!-- Wizard steps -->
     <string name="ui_step_title">Step %1$d of %2$d · %3$s</string>
 
     <!-- Receipt sync state (proposal §1.7: be honest about what the server has) -->
-    <string name="ui_receipt_saved_locally">Saved on this device — not yet recorded</string>
+    <string name="ui_receipt_saved_locally">Not sent yet</string>
+    <string name="ui_receipt_saved_on_device">Saved on this device.</string>
     <string name="ui_receipt_recorded">Recorded</string>
-    <string name="ui_receipt_failed">Failed — needs attention</string>
+    <string name="ui_receipt_failed">Refused</string>
 
     <string name="action_back">Back</string>
 

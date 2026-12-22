@@ -187,7 +187,7 @@ fun HoSearchField(
                 Row(Modifier.padding(start = 18.dp, end = Spacing.xs), verticalAlignment = Alignment.CenterVertically) {
                     CompositionLocalProvider(LocalContentColor provides quiet) {
                         leadingIcon()
-                        Box(Modifier.weight(1f).padding(start = Spacing.md, end = Spacing.sm), contentAlignment = Alignment.CenterStart) {
+                        Box(Modifier.weight(1f).padding(start = Spacing.md, top = Spacing.sm, end = Spacing.sm, bottom = Spacing.sm), contentAlignment = Alignment.CenterStart) {
                             // Stays in the tree while the field has text, so that the field keeps its name.
                             Text(
                                 placeholder ?: label,

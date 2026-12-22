@@ -81,7 +81,7 @@ class TabsViewModelTest {
             details(handover(key = "refused", id = null, sender = me, initiatedBy = me, receiver = "x", syncState = SyncState.Failed)),
             details(handover(key = "done", status = HandoverStatus.Completed, receiver = me)),
         )
-        val vm = HandoversViewModel(SavedStateHandle(), handovers).also { collect(it.uiState) }
+        val vm = HandoversViewModel(SavedStateHandle(), handovers, assets).also { collect(it.uiState) }
 
         assertEquals(listOf("waiting-for-me", "refused"), vm.uiState.value.handovers.map { it.key })
         assertEquals(2, vm.uiState.value.count(HandoverSegment.NeedsMyAction))
@@ -283,7 +283,7 @@ class TabsViewModelTest {
         val done = handover(key = "done", status = HandoverStatus.Completed, receiver = me)
             .copy(assetName = "Drill", assetTag = "TL-1", receiverName = "Omar Said", receiptNumber = "HO-2026-000214")
         handovers.handovers.value = listOf(details(laptop), details(done))
-        val vm = HandoversViewModel(SavedStateHandle(), handovers).also { collect(it.uiState) }
+        val vm = HandoversViewModel(SavedStateHandle(), handovers, assets).also { collect(it.uiState) }
 
         fun found(query: String): Map<HandoverSegment, Int> {
             vm.search(query)
@@ -324,5 +324,43 @@ class TabsViewModelTest {
         // Three days later nobody can answer it anymore.
         val late = Instant.parse("2026-12-20T00:00:00Z")
         assertEquals(R.string.handover_status_expired, handover(receiver = me).stateLabelRes(me, late))
+    }
+
+    @Test
+    fun `handovers load until something is known and never claim that there is nothing before`() = runTest {
+        val vm = HandoversViewModel(SavedStateHandle(), handovers, assets).also { collect(it.uiState) }
+        assertTrue(vm.uiState.value.isLoading)
+
+        handovers.refreshResult = Outcome.Failure(AppError.Network)
+        vm.refresh()
+        assertFalse(vm.uiState.value.isLoading)
+        assertTrue(vm.uiState.value.isUnknown)
+
+        handovers.refreshResult = Outcome.Success(Unit)
+        vm.refresh()
+        assertFalse(vm.uiState.value.isLoading || vm.uiState.value.isUnknown)
+
+        // Synced on an earlier day: an empty list is the truth at once, also offline.
+        assets.lastSyncedAt.value = Instant.EPOCH
+        val later = HandoversViewModel(SavedStateHandle(), handovers, assets).also { collect(it.uiState) }.uiState.value
+        assertFalse(later.isLoading)
+        assertEquals(Instant.EPOCH, later.savedAt)
+    }
+
+    @Test
+    fun `completed handovers can be narrowed to those with open problems`() = runTest {
+        fun done(key: String, open: Int) = handover(key = key, status = HandoverStatus.Completed, receiver = me).copy(problemCount = 1, openProblemCount = open)
+        handovers.handovers.value = listOf(details(done("resolved", 0)), details(done("open", 1)), details(handover(key = "new", receiver = me)))
+        val vm = HandoversViewModel(SavedStateHandle(), handovers, assets).also { collect(it.uiState) }
+        vm.selectSegment(HandoverSegment.Completed)
+        assertEquals(1, vm.uiState.value.openProblems)
+        vm.showOnlyOpenProblems(true)
+        assertEquals(listOf("open"), vm.uiState.value.handovers.map { it.key })
+
+        vm.selectSegment(HandoverSegment.NeedsMyAction)
+        assertEquals(listOf("new"), vm.uiState.value.handovers.map { it.key })
+        vm.selectSegment(HandoverSegment.Completed)
+        handovers.handovers.value = listOf(details(done("resolved", 0)), details(done("open", 0)))
+        assertEquals(listOf("resolved", "open"), vm.uiState.value.handovers.map { it.key })
     }
 }

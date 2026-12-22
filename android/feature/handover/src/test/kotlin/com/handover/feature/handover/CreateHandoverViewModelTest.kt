@@ -298,4 +298,30 @@ class CreateHandoverViewModelTest {
         assertNull(vm.uiState.value.unfinished)
         assertEquals(listOf("old"), handovers.deletedDrafts)
     }
+
+    @Test
+    fun `a signature stands for everything in the review and for one draft`() = runTest {
+        handovers.drafts["old"] = oldDraft()
+        val vm = viewModel(withOldDraft, CreateHandoverViewModel.ASSET_KEY_ARG to "a1")
+        assertNull("nothing to sign before there is a receiver", vm.uiState.value.signedContent)
+        val seen = mutableListOf<String?>()
+        fun change(what: () -> Unit) {
+            what()
+            seen += vm.uiState.value.signedContent
+        }
+        change { vm.selectReceiver("member-2") }
+        change { vm.selectReceiver("member-3") }
+        change { vm.selectCondition(AssetCondition.Poor) }
+        change { vm.onNotesChange("Dent") }
+        change { vm.addPhoto(File("/cache/p1.jpg")) }
+        change { vm.onAccessoriesChange(emptyList()) }
+        change { vm.selectLocation("l1") }
+        change { vm.resumeUnfinished() }
+        assertTrue(seen.none { it == null })
+        assertEquals(seen.size, seen.toSet().size)
+
+        // Moving between the steps changes nothing.
+        vm.next()
+        assertEquals(seen.last(), vm.uiState.value.signedContent)
+    }
 }

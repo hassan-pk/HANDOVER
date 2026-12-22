@@ -59,7 +59,6 @@ import com.handover.core.designsystem.component.ConfettiBurst
 import com.handover.core.designsystem.component.HoButton
 import com.handover.core.designsystem.component.HoButtonStyle
 import com.handover.core.designsystem.component.LoadingState
-import com.handover.core.designsystem.illustration.ItemArt
 import com.handover.core.designsystem.motion.HandoverMotion
 import com.handover.core.designsystem.theme.HandoverTheme
 import com.handover.core.designsystem.theme.Spacing
@@ -73,17 +72,18 @@ import com.handover.core.ui.label
 import com.handover.core.ui.message
 import com.handover.core.ui.receipt.PaperCrossfade
 import com.handover.core.ui.receipt.PrintedReceipt
-import com.handover.core.ui.receipt.ReceiptStatusBanner
 import com.handover.core.ui.syncErrorMessageRes
 import com.handover.core.ui.system.StatusBarIcons
 import com.handover.core.ui.thread.HandoverThread
+import com.handover.core.ui.thread.THREAD_ITEM_DELAY_MILLIS
 import com.handover.core.ui.thread.ThreadStage
 import com.handover.feature.handover.R
+import com.handover.feature.handover.common.art
 import com.handover.feature.handover.common.formatDateTime
 import com.handover.feature.handover.common.partiesLine
-import com.handover.feature.handover.common.receiptSyncState
 import com.handover.feature.handover.common.receiver
 import com.handover.feature.handover.common.sender
+import com.handover.feature.handover.common.stateLabelRes
 import java.io.File
 import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.delay
@@ -194,7 +194,7 @@ private fun OnRecord(uiState: HandoverSuccessUiState, details: HandoverDetails, 
                 HandoverThread(
                     sender,
                     handover.receiver(uiState.myMemberId),
-                    ItemArt.forAsset(null, name),
+                    handover.art,
                     stage = when {
                         completed -> ThreadStage.WithReceiver
                         // Not sent yet or closed: the item is still where it was.
@@ -231,7 +231,7 @@ private fun OnRecord(uiState: HandoverSuccessUiState, details: HandoverDetails, 
                 Slip(uiState, details, moment, showRecord = !moment.isSaved && (!completed || seal.isPressed), slot = glow)
             }
             Row(Modifier.padding(horizontal = Spacing.screen, vertical = Spacing.md), horizontalArrangement = Arrangement.spacedBy(Spacing.md)) {
-                HoButton(stringResource(R.string.success_view), onViewHandover, style = HoButtonStyle.Glass, modifier = Modifier.weight(1f))
+                HoButton(stringResource(R.string.success_view), onViewHandover, style = if (moment.isClosed) HoButtonStyle.GlassOnInk else HoButtonStyle.Glass, modifier = Modifier.weight(1f))
                 HoButton(stringResource(R.string.success_done), onDone, style = HoButtonStyle.Inverse, modifier = Modifier.weight(1f))
             }
         }
@@ -259,7 +259,9 @@ private class Seal(done: Boolean) {
     var isPressed by mutableStateOf(done)
         private set
 
-    suspend fun play(motion: HandoverMotion, feel: () -> Unit) = coroutineScope {
+    /** [itemWaits] when the page has just opened: the item then sets off a little later, and so does this. */
+    suspend fun play(motion: HandoverMotion, itemWaits: Boolean, feel: () -> Unit) = coroutineScope {
+        if (itemWaits && !motion.reduced) delay(THREAD_ITEM_DELAY_MILLIS.toLong())
         if (!motion.reduced) delay(SEAL_AT_MILLIS)
         launch { ring.animateTo(1f, motion.liquid()) }
         if (!motion.reduced) delay(CONFETTI_AT_MILLIS - SEAL_AT_MILLIS)
@@ -281,13 +283,14 @@ private fun rememberSeal(completed: Boolean): Seal {
     val haptics = LocalHapticFeedback.current
     var played by rememberSaveable { mutableStateOf(false) }
     val seal = remember { Seal(done = completed && (played || motion.reduced)) }
+    val openedCompleted = remember { completed }
     LaunchedEffect(completed, motion) {
         if (!completed) return@LaunchedEffect
         if (played) {
             seal.finish()
         } else {
             played = true
-            seal.play(motion) { haptics.performHapticFeedback(HapticFeedbackType.Confirm) }
+            seal.play(motion, itemWaits = openedCompleted) { haptics.performHapticFeedback(HapticFeedbackType.Confirm) }
         }
     }
     return seal
@@ -353,16 +356,16 @@ private fun NotRecorded(
                 HandoverThread(
                     handover.sender(uiState.myMemberId),
                     handover.receiver(uiState.myMemberId),
-                    ItemArt.forAsset(null, handover.assetName ?: stringResource(R.string.handover_unknown_asset)),
+                    handover.art,
                     stage = ThreadStage.WithSender,
                     avatarSize = 56.dp,
                 )
                 StepTitle(
-                    stringResource(R.string.success_title_failed),
+                    stringResource(handover.stateLabelRes(uiState.myMemberId)),
                     subtitle = listOfNotNull(handover.assetName, partiesLine(handover, uiState.myMemberId)).joinToString(". "),
                     centered = true,
                 )
-                ReceiptStatusBanner(handover.receiptSyncState, detail = stringResource(syncErrorMessageRes(handover.syncErrorCode)))
+                MessageBanner(stringResource(syncErrorMessageRes(handover.syncErrorCode)))
                 uiState.failure?.let { failure ->
                     // It may have reached the server, and only the server knows. Nothing was changed; the buttons try again.
                     MessageBanner(if (failure == AppError.Network) stringResource(R.string.success_check_offline) else failure.message())

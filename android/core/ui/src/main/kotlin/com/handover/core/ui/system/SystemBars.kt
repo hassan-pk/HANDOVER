@@ -3,7 +3,7 @@ package com.handover.core.ui.system
 import android.app.Activity
 import android.content.Context
 import android.content.ContextWrapper
-import androidx.compose.animation.core.animateFloatAsState
+import androidx.compose.animation.animateColorAsState
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.WindowInsets
@@ -104,14 +104,14 @@ private tailrec fun Context.findActivity(): Activity? = when (this) {
 }
 
 /**
- * For a tab whose coloured top scrolls away: white status bar icons while [overHero], and after
- * that a strip in the page colour, so scrolled content never runs into the clock. Place it over
- * the scrolling content.
+ * For a page whose coloured top scrolls away: a strip behind the clock, in the colour of the hero with
+ * white icons while [overHero] and after that in the page colour, so scrolled content never runs
+ * into the clock. Place it over the scrolling content.
  */
 @Composable
 fun HeroStatusBar(overHero: Boolean, modifier: Modifier = Modifier) {
     val page = MaterialTheme.colorScheme.background
     StatusBarIcons(light = overHero || page.luminance() < 0.5f)
-    val alpha by animateFloatAsState(if (overHero) 0f else 1f, HandoverTheme.motion.fade, label = "status-bar")
-    Spacer(modifier.fillMaxWidth().windowInsetsTopHeight(WindowInsets.statusBars).drawBehind { drawRect(page, alpha = alpha) })
+    val strip by animateColorAsState(if (overHero) HandoverTheme.brand.hero else page, HandoverTheme.motion.gentle(), label = "status-bar")
+    Spacer(modifier.fillMaxWidth().windowInsetsTopHeight(WindowInsets.statusBars).drawBehind { drawRect(strip) })
 }

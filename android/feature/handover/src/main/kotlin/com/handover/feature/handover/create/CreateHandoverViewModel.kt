@@ -104,6 +104,19 @@ data class CreateHandoverUiState(
     val hasNoAssets: Boolean get() = asset == null && assetQuery.isBlank() && assetCandidates.none { !it.isArchived }
     val notesTooLong: Boolean get() = (form?.notes?.trim()?.length ?: 0) > HandoverLimits.NOTES_MAX
 
+    /** Everything the review shows. The sender's signature counts for this only; null while it is not complete. */
+    val signedContent: String?
+        get() {
+            val form = form ?: return null
+            val asset = asset ?: return null
+            val receiver = receiver ?: return null
+            val type = type ?: return null
+            return listOf(
+                form.draftId, type, asset.key, asset.name, asset.assetTag, receiver.memberId, receiver.fullName, form.locationId, location?.name,
+                form.condition, form.accessories.map { Triple(it.name, it.quantity, it.present) }, form.photoPaths, form.notes.trim(),
+            ).toString()
+        }
+
     /** The receivers matching the search, as the picker shows them (recent first). */
     val filteredReceivers: List<TeamMember>
         get() = receiverQuery.trim().takeIf { it.isNotEmpty() }?.let { query ->

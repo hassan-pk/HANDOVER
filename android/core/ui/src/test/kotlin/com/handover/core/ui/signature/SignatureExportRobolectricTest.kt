@@ -8,6 +8,9 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.verticalScroll
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.test.assertIsEnabled
@@ -193,11 +196,11 @@ class SignatureExportRobolectricTest {
 
     @Test
     fun blanksDotsAndInvisibleCharactersAreNoName() {
-        listOf("", "   ", "\u00A0", "\u200B", ".", "- -").forEach {
+        listOf("", "   ", "\u00A0", "\u200B", ".", "- -", "O", "Ø", "e\u0301", "O.").forEach {
             assertTrue("\"$it\"", typed(it).isEmpty)
             assertNull(typed(it).pngOrNull())
         }
-        listOf("Omar", "李", "سارة", "Ø").forEach { assertFalse(it, typed(it).isEmpty) }
+        listOf("Omar", "Bo", "Ng", "Øy", "O K", "李", "이", "سارة", "सी").forEach { assertFalse(it, typed(it).isEmpty) }
     }
 
     @Test
@@ -275,5 +278,49 @@ class SignatureExportRobolectricTest {
         compose.onNodeWithText("Omar Said").assertExists()
         assertArrayEquals(before.pngOrNull(), pad.pngOrNull())
         assertEquals(1, pad.strokes.size)
+    }
+
+    // ── What it stands for ───────────────────────────────────────────────────
+
+    @Test
+    fun aSignatureCountsOnlyForWhatWasSigned() {
+        val restoration = StateRestorationTester(compose)
+        var content by mutableStateOf<String?>("Laptop to Mia")
+        lateinit var pad: SignaturePadState
+        restoration.setContent {
+            HandoverTheme {
+                pad = rememberSignaturePadState(content)
+                SignaturePad(pad)
+            }
+        }
+        val message = "Something changed after you signed, so your signature was removed. Please sign again."
+        fun sign() {
+            compose.onNodeWithContentDescription(padName).performTouchInput { swipe(centerLeft, centerRight) }
+            compose.waitForIdle()
+        }
+        sign()
+        // Not known for a moment, then the same: also after the app was ended in between.
+        content = null
+        compose.waitForIdle()
+        restoration.emulateSavedInstanceStateRestore()
+        content = "Laptop to Mia"
+        compose.waitForIdle()
+        assertFalse(pad.isEmpty)
+
+        content = "Laptop to Ben"
+        compose.waitForIdle()
+        assertTrue(pad.isEmpty)
+        assertNull(pad.pngOrNull())
+        compose.onNodeWithText(message).assertExists()
+
+        sign()
+        assertFalse(pad.isEmpty)
+        compose.onNodeWithText(message).assertDoesNotExist()
+        // Clearing it oneself needs no explanation.
+        compose.onNodeWithText("Clear").performClick()
+        compose.onNodeWithText(message).assertDoesNotExist()
+        content = "Laptop to Omar"
+        compose.waitForIdle()
+        compose.onNodeWithText(message).assertDoesNotExist()
     }
 }

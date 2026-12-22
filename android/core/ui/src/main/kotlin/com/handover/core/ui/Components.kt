@@ -28,10 +28,19 @@ import androidx.compose.material3.SnackbarHostState
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.derivedStateOf
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.drawBehind
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.geometry.Size
+import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.semantics.heading
@@ -48,7 +57,7 @@ import com.handover.core.designsystem.motion.riseIn
 import com.handover.core.designsystem.theme.HandoverTheme
 import com.handover.core.designsystem.theme.Sizes
 import com.handover.core.designsystem.theme.Spacing
-import com.handover.core.ui.system.StatusBarIcons
+import com.handover.core.ui.system.HeroStatusBar
 import com.handover.core.ui.system.announced
 import com.handover.core.ui.system.newStepHeading
 import com.handover.core.ui.system.screenInsets
@@ -138,7 +147,9 @@ fun FormScreen(
     hero: (@Composable () -> Unit)? = null,
     content: @Composable ColumnScope.() -> Unit,
 ) {
-    if (hero != null) StatusBarIcons(light = true)
+    val scroll = rememberScrollState()
+    var heroHeight by remember { mutableIntStateOf(0) }
+    val overHero by remember { derivedStateOf { heroHeight == 0 || scroll.value < heroHeight } }
     val entrance = rememberEntrance()
     Scaffold(
         modifier = modifier,
@@ -148,45 +159,49 @@ fun FormScreen(
         // The colour of a hero reaches the sides of the screen; what stands on it does not.
         contentWindowInsets = screenInsets.only(if (hero != null) WindowInsetsSides.Bottom else WindowInsetsSides.Vertical),
     ) { padding ->
-        Column(
-            Modifier
-                .fillMaxSize()
-                .padding(top = padding.calculateTopPadding())
-                .imePadding()
-                .verticalScroll(rememberScrollState())
-                // Inside the scrolling: the form runs behind the navigation bar, and its end stops above it.
-                .screenInsetsPadding(WindowInsetsSides.Bottom),
-        ) {
-            if (hero != null) FormHero(heading, subtitle, onBack, hero)
+        Box(Modifier.fillMaxSize()) {
             Column(
-                Modifier.fillMaxWidth().sideInsets().padding(horizontal = Spacing.screen, vertical = Spacing.xl).riseIn(entrance, 1),
-                verticalArrangement = Arrangement.spacedBy(14.dp),
+                Modifier
+                    .fillMaxSize()
+                    .padding(top = padding.calculateTopPadding())
+                    .imePadding()
+                    .verticalScroll(scroll)
+                    // Inside the scrolling: the form runs behind the navigation bar, and its end stops above it.
+                    .screenInsetsPadding(WindowInsetsSides.Bottom),
             ) {
-                if (hero == null && (heading.isNotEmpty() || subtitle != null)) {
-                    Column(Modifier.padding(bottom = Spacing.sm), verticalArrangement = Arrangement.spacedBy(6.dp)) {
-                        if (heading.isNotEmpty()) {
-                            Text(
-                                heading,
-                                style = MaterialTheme.typography.headlineMedium,
-                                color = MaterialTheme.colorScheme.onBackground,
-                                modifier = Modifier.semantics { heading() },
-                            )
-                        }
-                        if (subtitle != null) {
-                            Text(subtitle, style = MaterialTheme.typography.bodyLarge, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                if (hero != null) FormHero(heading, subtitle, onBack, Modifier.onSizeChanged { heroHeight = it.height }, hero)
+                Column(
+                    Modifier.fillMaxWidth().sideInsets().padding(horizontal = Spacing.screen, vertical = Spacing.xl).riseIn(entrance, 1),
+                    verticalArrangement = Arrangement.spacedBy(14.dp),
+                ) {
+                    if (hero == null && (heading.isNotEmpty() || subtitle != null)) {
+                        Column(Modifier.padding(bottom = Spacing.sm), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                            if (heading.isNotEmpty()) {
+                                Text(
+                                    heading,
+                                    style = MaterialTheme.typography.headlineMedium,
+                                    color = MaterialTheme.colorScheme.onBackground,
+                                    modifier = Modifier.semantics { heading() },
+                                )
+                            }
+                            if (subtitle != null) {
+                                Text(subtitle, style = MaterialTheme.typography.bodyLarge, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                            }
                         }
                     }
+                    content()
                 }
-                content()
             }
+            // The back button and the heading go under it, not into the clock.
+            if (hero != null) HeroStatusBar(overHero)
         }
     }
 }
 
 @Composable
-private fun FormHero(heading: String, subtitle: String?, onBack: (() -> Unit)?, picture: @Composable () -> Unit) {
+private fun FormHero(heading: String, subtitle: String?, onBack: (() -> Unit)?, modifier: Modifier, picture: @Composable () -> Unit) {
     val brand = HandoverTheme.brand
-    Column(Modifier.fillMaxWidth().background(brand.hero)) {
+    Column(modifier.fillMaxWidth().background(brand.hero)) {
         if (onBack != null) HoTopAppBar("", onBack, onColor = true) else Spacer(Modifier.statusBarsPadding().height(Spacing.xxl))
         Column(Modifier.sideInsets().padding(start = Spacing.screen, end = Spacing.screen, bottom = Spacing.xl)) {
             Box(Modifier.fillMaxWidth().padding(horizontal = Spacing.xxl, vertical = Spacing.sm), contentAlignment = Alignment.Center) { picture() }
@@ -224,7 +239,7 @@ fun MessageBanner(message: String, modifier: Modifier = Modifier, isError: Boole
     val container = if (isError) MaterialTheme.colorScheme.errorContainer else HandoverTheme.statusColors.infoContainer
     val content = if (isError) MaterialTheme.colorScheme.onErrorContainer else HandoverTheme.statusColors.onInfoContainer
     Surface(
-        modifier = modifier.fillMaxWidth().announced(message),
+        modifier = modifier.fillMaxWidth().announced(message, readsContent = false),
         color = container,
         contentColor = content,
         shape = MaterialTheme.shapes.small,
@@ -244,19 +259,34 @@ fun MessageBanner(message: String, modifier: Modifier = Modifier, isError: Boole
     }
 }
 
-/** The actions that stay at the bottom of a screen, above the system navigation bar. */
+/**
+ * The actions that stay at the bottom of a screen, above the system navigation bar. The page fades
+ * out over [FadeAboveActions] into the bar instead of being cut off; scrolling content ends with
+ * that much room, so that its last line is clear of the fade.
+ */
 @Composable
 fun BottomActions(modifier: Modifier = Modifier, content: @Composable ColumnScope.() -> Unit) {
+    val page = MaterialTheme.colorScheme.background
     Column(
-        modifier
+        Modifier
+            // Only drawn, above the bar's own bounds: touches there still reach the page. Outside
+            // [modifier], which may clip while the bar changes its size.
+            .drawBehind {
+                val fade = FadeAboveActions.toPx()
+                drawRect(Brush.verticalGradient(listOf(page.copy(alpha = 0f), page), startY = -fade, endY = 0f), Offset(0f, -fade), Size(size.width, fade))
+            }
+            .then(modifier)
             .fillMaxWidth()
-            .background(MaterialTheme.colorScheme.background)
+            .background(page)
             .screenInsetsPadding(WindowInsetsSides.Bottom + WindowInsetsSides.Horizontal)
             .padding(horizontal = Spacing.screen, vertical = Spacing.md),
         verticalArrangement = Arrangement.spacedBy(Spacing.sm),
         content = content,
     )
 }
+
+/** How far the page fades out above [BottomActions]. */
+val FadeAboveActions = 20.dp
 
 /**
  * The large title of a wizard step with an optional line under it. With [announce], for a step

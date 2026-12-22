@@ -47,7 +47,6 @@ import com.handover.core.designsystem.component.LoadingState
 import com.handover.core.designsystem.component.SectionHeader
 import com.handover.core.designsystem.component.SlideToConfirm
 import com.handover.core.designsystem.icon.HoIcons
-import com.handover.core.designsystem.illustration.ItemArt
 import com.handover.core.designsystem.motion.sharedAxisEnter
 import com.handover.core.designsystem.motion.sharedAxisExit
 import com.handover.core.designsystem.theme.HandoverTheme
@@ -57,6 +56,7 @@ import com.handover.core.model.AssetCondition
 import com.handover.core.model.HandoverType
 import com.handover.core.model.PartyRole
 import com.handover.core.ui.BottomActions
+import com.handover.core.ui.FadeAboveActions
 import com.handover.core.ui.HoTopAppBar
 import com.handover.core.ui.MessageBanner
 import com.handover.core.ui.StepTitle
@@ -81,6 +81,7 @@ import com.handover.core.ui.system.screenInsets
 import com.handover.core.ui.thread.HandoverThread
 import com.handover.feature.handover.R
 import com.handover.feature.handover.common.PhotoCaptureDialog
+import com.handover.feature.handover.common.art
 import com.handover.feature.handover.common.receiver
 import com.handover.feature.handover.common.sender
 import java.io.File
@@ -132,7 +133,7 @@ internal data class RespondActions(
 
 @Composable
 internal fun RespondScreen(uiState: RespondUiState, actions: RespondActions) {
-    val signature = rememberSignaturePadState()
+    val signature = rememberSignaturePadState(uiState.signedContent)
     val problem = rememberDiscrepancyEditorState()
     val motion = HandoverTheme.motion
     var showReject by rememberSaveable { mutableStateOf(false) }
@@ -177,6 +178,8 @@ internal fun RespondScreen(uiState: RespondUiState, actions: RespondActions) {
                     stringResource(R.string.respond_unavailable_message),
                 )
                 else -> Column(Modifier.fillMaxSize()) {
+                    // Above the scrolling part, so it is seen from anywhere on the page.
+                    uiState.error?.let { MessageBanner(it.message(), Modifier.padding(horizontal = Spacing.screen, vertical = Spacing.xs)) }
                     AnimatedContent(
                         uiState.form.step,
                         transitionSpec = {
@@ -198,6 +201,7 @@ internal fun RespondScreen(uiState: RespondUiState, actions: RespondActions) {
     if (showReject && deciding) {
         RejectSheet(
             uiState = uiState,
+            signatureRemoved = signature.wasRemoved && signature.isEmpty,
             onNotesChange = actions.onNotesChange,
             onDismiss = { showReject = false },
             onReject = {
@@ -238,7 +242,7 @@ private fun RespondBottomBar(
                 val clean = uiState.acceptDecision == AckDecision.Confirmed
                 if (signatureMissing) {
                     Text(
-                        stringResource(R.string.respond_sign_first),
+                        stringResource(if (signature.isBelowView) R.string.respond_scroll_to_sign else R.string.respond_sign_first),
                         style = MaterialTheme.typography.bodyMedium,
                         color = MaterialTheme.colorScheme.onSurfaceVariant,
                         textAlign = TextAlign.Center,
@@ -262,7 +266,13 @@ private fun RespondBottomBar(
 /** Rejecting needs a reason: the notes, or a problem reported in the inspection. The field says which. */
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
-private fun RejectSheet(uiState: RespondUiState, onNotesChange: (String) -> Unit, onDismiss: () -> Unit, onReject: () -> Unit) {
+private fun RejectSheet(
+    uiState: RespondUiState,
+    signatureRemoved: Boolean,
+    onNotesChange: (String) -> Unit,
+    onDismiss: () -> Unit,
+    onReject: () -> Unit,
+) {
     val notes = rememberSyncedTextFieldState(uiState.form.notes, onNotesChange)
     val sender = uiState.details?.handover?.senderName?.substringBefore(' ') ?: stringResource(R.string.handover_unknown_person)
     ModalBottomSheet(
@@ -278,12 +288,16 @@ private fun RejectSheet(uiState: RespondUiState, onNotesChange: (String) -> Unit
             HoTextField(
                 state = notes,
                 label = stringResource(R.string.respond_reject_reason),
-                supportingText = stringResource(
-                    if (uiState.reportedDiscrepancies.isEmpty()) R.string.respond_reject_needs_reason else R.string.respond_reject_has_problems,
-                ),
+                supportingText = when {
+                    uiState.reportedDiscrepancies.isNotEmpty() -> stringResource(R.string.respond_reject_has_problems)
+                    uiState.form.notes.isBlank() -> stringResource(R.string.respond_reject_needs_reason)
+                    else -> null
+                },
                 error = if (uiState.notesTooLong) stringResource(R.string.wizard_notes_too_long) else null,
                 lineLimits = TextFieldLineLimits.MultiLine(minHeightInLines = 3, maxHeightInLines = 6),
             )
+            // The reason is part of the answer, and was not there when the person signed.
+            if (signatureRemoved) MessageBanner(stringResource(R.string.respond_reject_signature_removed), isError = false)
             HoButton(
                 stringResource(R.string.respond_reject),
                 onReject,
@@ -304,10 +318,9 @@ private fun InspectStep(uiState: RespondUiState, problem: DiscrepancyEditorState
     val notes = rememberSyncedTextFieldState(uiState.form.notes, actions.onNotesChange)
     val sentItems = uiState.form.checks.map { it.sent }.filter { it.present }
     Column(
-        Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(horizontal = Spacing.screen, vertical = Spacing.md),
+        Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(start = Spacing.screen, top = Spacing.md, end = Spacing.screen, bottom = FadeAboveActions),
         verticalArrangement = Arrangement.spacedBy(Spacing.md),
     ) {
-        uiState.error?.let { MessageBanner(it.message()) }
         val name = handover.assetName ?: stringResource(R.string.handover_unknown_asset)
         StepTitle(
             stringResource(R.string.respond_inspect_heading),
@@ -320,7 +333,7 @@ private fun InspectStep(uiState: RespondUiState, problem: DiscrepancyEditorState
             onSelect = actions.onSelectCondition,
             previous = sender?.condition,
             header = {
-                AssetPicture(ItemArt.forAsset(null, name), size = 116.dp, modifier = Modifier.padding(bottom = Spacing.sm))
+                AssetPicture(handover.art, size = 116.dp, modifier = Modifier.padding(bottom = Spacing.sm))
                 sender?.let {
                     Text(
                         stringResource(R.string.respond_sender_condition, it.condition.label()),
@@ -390,11 +403,10 @@ private fun DecideStep(uiState: RespondUiState, signature: SignaturePadState) {
             Modifier
                 .fillMaxSize()
                 .verticalScroll(rememberScrollState())
-                .padding(horizontal = Spacing.screen, vertical = if (low) Spacing.xs else Spacing.md),
+                .padding(start = Spacing.screen, top = if (low) Spacing.xs else Spacing.md, end = Spacing.screen, bottom = FadeAboveActions),
             verticalArrangement = Arrangement.spacedBy(if (low) Spacing.sm else Spacing.lg),
         ) {
-            uiState.error?.let { MessageBanner(it.message()) }
-            HandoverThread(handover.sender(myId), handover.receiver(myId), ItemArt.forAsset(null, name), avatarSize = if (low) 40.dp else 54.dp)
+            HandoverThread(handover.sender(myId), handover.receiver(myId), handover.art, avatarSize = if (low) 40.dp else 54.dp)
             val count = uiState.reportedDiscrepancies.size
             val condition = uiState.form.condition?.label()?.lowercase().orEmpty()
             StepTitle(
@@ -412,6 +424,7 @@ private fun DecideStep(uiState: RespondUiState, signature: SignaturePadState) {
                 title = stringResource(if (uiState.requireSignature) R.string.respond_signature_required else R.string.wizard_signature_optional),
                 height = if (low) LOW_PAD else 180.dp,
                 enabled = !uiState.isBusy,
+                showOnOpen = true,
             )
             Text(
                 stringResource(
