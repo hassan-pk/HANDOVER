@@ -114,6 +114,23 @@ Who hands what to whom, as a picture. Decorative: always say it in text too. See
 
 The paper slip on the success screen, and the "Completed" stamp on a receipt.
 
+### Navigator
+
+`rememberNavigator()` next to a `NavHost` gives `open`, `back`, `replace<From>` and `leave<From>`. Pass these to the
+screens instead of calling the `NavController`: a double tap then opens one screen and never closes Home.
+
+### SignOutDialog
+
+`SignOutDialog(waiting, refused, onSignOut, onDismiss)` says how many records would be lost. Use it for every
+sign-out, with the counts of `UnsentWorkRepository.observeAll()`.
+
+### Accessibility and insets
+
+`Modifier.announced(message)` speaks a message that appears, `Modifier.newStepHeading(title)` or
+`StepTitle(announce = true)` a new step. `Modifier.focusRing(…)` shows keyboard focus. `Modifier.sideInsets()` and
+`screenInsets` keep content clear of a cutout or navigation bar at the side in landscape. `HoSearchField` is
+the one search field.
+
 ### OptionField, PasswordStrengthMeter, HoTextField helpers
 
 `OptionField` opens a menu of choices (location, role, department). `passwordStrength(password, minLength)`

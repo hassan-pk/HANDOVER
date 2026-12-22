@@ -8,7 +8,7 @@ All motion in the app comes from one small system in `:core:designsystem`
 |---|---|
 | `motion/SpringPhysics.kt` | `SpringParams` (the physics and the closed-form solution), `HandoverSprings` (the tokens). Pure Kotlin. |
 | `motion/Motion.kt` | `HandoverMotion` (tokens as Compose specs, reduced-motion switch), `LocalHandoverMotion`, `rememberReducedMotion()` |
-| `motion/Transitions.kt` | Shared-axis and fade-through screen transitions, `StateCrossfade`, `Modifier.animateListItem` |
+| `motion/Transitions.kt` | Shared-axis, fade-through, rise and grow screen transitions, `StateCrossfade`, `Modifier.animateListItem` |
 | `motion/PressFeedback.kt` | `Modifier.pressScale(interactionSource)`: spring press feedback (a `Modifier.Node`) |
 | `motion/Entrance.kt` | `rememberEntrance()`, `riseIn`, `popIn`: the parts of a screen arrive one after another, once |
 | `component/SlideToConfirm.kt` | The slide that accepts a handover |
@@ -144,8 +144,9 @@ off, so the flows tap the button; the gesture is covered by `SlideToConfirmRobol
 | Asset pictures | Fly from the list into the details (`sharedAsset`) |
 | Segmented control | The pill's leading edge runs ahead on `Snappy`, the trailing edge follows on `Gentle` |
 | Scanner | The brackets snap onto the code that was read |
-| Main `NavHost` (`HandoverApp`) | Switching bottom-navigation tabs fades through: fade on `Gentle`, scale from 94 % on `Snappy`. Other screens use shared axis X: a 10 % slide on `Snappy` plus a fade, forward on push and backward on pop. The transitions are spring specs, which predictive back can seek. |
-| Auth `NavHost` | Shared axis X |
+| Main `NavHost` (`HandoverApp`) | `ScreenTransitions` picks by destination. Switching tabs fades through, and the old page is gone before the new one appears. The scanner grows out of the Scan button, the wizard rises and the success screen fades in, each over a page that holds still. Other screens use shared axis X: a 10 % slide on `Snappy` plus a fade, forward on push and backward on pop. |
+| Auth and organization setup `NavHost` | Shared axis X |
+| Parts of the app (`HandoverRoot`) | Cross-fade; the part that leaves keeps what it was showing |
 | Lists: assets, handovers, activity, notifications | `Modifier.animateListItem`: placement on `Snappy`, fade in/out on `Gentle` |
 | Loading → content → empty / error | `StateCrossfade` on Assets, Asset details, Handovers, Handover details, Activity, Home |
 | Sync badges ("Not yet recorded") | The badge row folds away (`revealExit`) once the asset is recorded. `StatusChip` blends its colours on `Gentle`. |
@@ -155,9 +156,7 @@ off, so the flows tap the button; the gesture is covered by `SlideToConfirmRobol
 | Filter chips | The label change ("Status" → "Status: Assigned") animates its width |
 | Dialogs and bottom sheets | Material 3's own enter and exit, unchanged |
 
-Not changed on purpose: the organization join and invitation flow (`feature/organization`'s
-`OrganizationNavigation`), `HandoverRoot` (crossfading root states would briefly recreate
-ViewModels), texts, labels, content descriptions and navigation logic.
+Pictures do not fly between tabs, only into a screen that is opened.
 
 ## 5. What has and has not been verified
 

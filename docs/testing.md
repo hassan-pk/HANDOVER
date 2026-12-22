@@ -7,7 +7,7 @@ Handover has four layers of automated tests:
 | Database (pgTAP) | `supabase/tests/database` | `Database` workflow (`supabase test db`) |
 | Edge Functions (Deno unit tests) | `supabase/functions/**/*_test.ts` | locally: `cd supabase/functions && deno task check && deno task test` |
 | Android unit / Robolectric tests | `android/**/src/test` | `Android` workflow (`testDebugUnitTest`) |
-| Android screen drawings | `android/**/*ScreensRobolectricTest` (`ScreenTest`) | same task; every screen in light, dark and double-size text, written to `build/outputs/screens/`. Fails when a control has no name or is smaller than 48 dp |
+| Android screen drawings | `android/**/*ScreensRobolectricTest` (`ScreenTest`) | same task; every screen in light, dark and double-size text (some also on a 320 dp phone or with motion), written to `build/outputs/screens/`. Fails when a control has no name or is smaller than 48 dp |
 | **Android end-to-end** (this document) | `.maestro/`, `android/**/src/androidTest`, `scripts/e2e/` | `Android E2E` workflow, on an emulator |
 
 Rules for reporting results (they apply to every layer):
@@ -143,9 +143,9 @@ free plan's 3-member limit does not interfere. The owner also creates `QR Laptop
 - The signed-in main shell is detected by the bottom navigation's "Profile" tab (M4 replaces the
   Home screen's texts).
 - The app follows the emulator's animator scale 0 as reduced motion ([android/motion.md](android/motion.md)):
-  springs snap, the liquid FAB does not wobble, fades last 150 ms.
-- "Add asset" is tapped by position (`subflows/open_add_asset.yaml`) because its button exposes no
-  accessibility label (see Known app issues).
+  springs snap, the slide to accept is a button, fades last 150 ms.
+- `fresh_start` leaves the introduction with "Skip", which leads to "Welcome back"; "Get started" on its last
+  page opens "Create your account".
 - Bottom-navigation tabs are selected by their label; "Assets" with `rightOf: "Home"`, because
   M4's Home screen has an "Assets" section header too.
 - `subflows/fresh_start.yaml` retries the clear-data launch once: on a busy CI emulator Android

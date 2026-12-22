@@ -40,12 +40,14 @@ one transaction) are never skipped. The cursor (`<timestamp>|<id>`) moves after 
 Archived rows stay in Room with `archived_at` and are filtered in the UI.
 
 Triggers: when an organization becomes active, on return to the foreground, pull-to-refresh
-(direct call), after every outbox drain, and every 15 minutes (periodic work, network required).
+(direct call), after every outbox drain, and every 15 minutes (periodic work, network required). A new
+request replaces sync work that waits in backoff, and the periodic pull sends what is queued first.
+Each completed sync also fetches the dashboard summary and stores its time (`observeLastSyncedAt`).
 
 ## Push (`OutboxProcessor`, `OutboxWorker`)
 
-Commands write the optimistic row and an outbox entry. Entries for the same asset are chained with
-`depends_on`, so they reach the server in order: `CreateAsset` → `UploadFile` → `AddAssetPhoto` → …
+Commands write the optimistic row and an outbox entry in one transaction. Entries for the same asset are
+chained with `depends_on`, so they reach the server in order: `CreateAsset` → `UploadFile` → `AddAssetPhoto` → …
 
 | Entry | Call | Idempotency |
 |---|---|---|
@@ -57,13 +59,17 @@ Commands write the optimistic row and an outbox entry. Entries for the same asse
 | `SetPrimaryAssetPhoto` | `PATCH /asset_photos` `is_primary=true` | — |
 
 Network and session errors are retried with exponential backoff (the drain stops at the first
-one); business rules (`P0001`, `42501`) mark the entry `Failed` with its code, block the entries
-that depend on it and mark the asset failed. Unexplained errors are retried 5 times. Details offers
-**Retry** and **Discard** (back to the server's version; an asset never recorded is removed).
+one); business rules (`P0001`, `42501`) mark the entry `Failed` with its code and mark the asset failed. A
+refused change holds back only what builds on it: everything when the asset itself was refused, else changes to
+the same field or photo. Editing the asset corrects the refused change, which is then sent again
+(`AssetOutbox`). Unexplained errors are retried 5 times. Details offers **Retry** and **Discard**: discard reads
+the server's version first and drops nothing when that fails; an asset never recorded is removed.
 
 Captured photos are processed into the cache by `ImageProcessor`, copied to `files/outbox/` before
 they are queued, and moved to `files/asset-photos/<storage path>` once the server confirms them.
 Sign-out (and account deletion) cancels all sync work and deletes those files with the database.
+`UnsentWorkRepository` counts what never reached the server; every sign-out warns with `SignOutDialog` when that
+is not zero, across all organizations on the device.
 
 WorkManager uses `HandoverWorkerFactory`; the app disables the default initializer and provides
 the configuration from `HandoverApplication`.
@@ -72,7 +78,8 @@ the configuration from `HandoverApplication`.
 
 - Scanning: `QrPayload.parse` → `AssetRepository.resolveQr` → Asset details. Online, `resolve_qr`
   decides (an asset of another of the user's organizations switches to it and pulls). Offline, the
-  token is looked up among stored assets; otherwise the scanner says it cannot check now.
+  token is looked up among stored assets; otherwise the scanner says it cannot check now. A scan fails, and can
+  be tried again, when its asset could not be pulled.
 - `handover://a/<token>` opens the same resolution; a link opened while signed out waits, like an
   invite, until the main screen is shown.
 - Labels are rendered by `QrLabelExporter` (PNG or PDF) and shared with the system share sheet.

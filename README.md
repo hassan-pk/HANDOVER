@@ -45,7 +45,7 @@ Typical uses:
 | Web dashboard: assets, handovers, team, reports, import/export, branding, labels | Done ([live](https://handover-web-brown.vercel.app)) |
 | Account deletion (keeps the ledger, anonymizes the person) | Done |
 | Physically based motion system and liquid "Add asset" button | Done ([docs](docs/android/motion.md)) |
-| Push notifications | Built; needs a Firebase project to deploy |
+| Push notifications | Server side built; the Android app does not receive push yet. |
 | Paid plans with Google Play Billing | Built; needs a Play Console account to deploy |
 
 ## Architecture
@@ -213,7 +213,7 @@ read nor write another organization's rows. See [supabase/tests/README.md](supab
 | M4 | Handover flows (app) | Done |
 | M5 | Receipts, history, web dashboard | Done |
 | M6 | MVP hardening: automated E2E testing, performance, polish | In progress |
-| Phase 2 | Team management, push notifications, reports | Done (push needs Firebase) |
+| Phase 2 | Team management, push notifications, reports | Done, except push: server side built; the Android app does not receive push yet. |
 | Phase 3 | Import/export, branding, billing | Done (billing needs Play Console) |
 
 ### Before launch

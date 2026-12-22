@@ -44,8 +44,10 @@ Each command writes its optimistic rows and its outbox entries in one Room trans
   response returns the existing handover. Network errors retry with backoff; rule codes mark the
   handover `Failed`.
 - A refused submission offers **Edit and resubmit** (a new draft with new client ids, the refused
-  copy removed) or **Discard**. A refused answer or cancellation offers **Retry** or **Discard**
-  (back to the server's version).
+  copy removed) or **Discard**. A refused answer or cancellation offers **Retry** or **Remove**
+  (back to the server's version). The server's version is read first, and nothing is dropped when that fails. A
+  submission with an unknown outcome is looked up before it is discarded, cancelled or resubmitted. A
+  cancellation is not held back by a refusal.
 - Upload entries for handovers carry a `bucket` and are routed to the handover handler; asset photo
   uploads keep going to `AssetOutboxHandler`.
 
@@ -72,10 +74,15 @@ After the asset tables, `HandoverPullSyncer` reads:
 - **Receiver**: Inspect (condition, accessory verification, discrepancies, photos, notes) → Decide
   (Accept, Accept with discrepancies, Reject) following `ResponseRules`. Missing accessories are
   reported as `missing_accessory` discrepancies automatically.
-- **Details**: record banner, timeline, parties, both inspections side by side, accessories,
+- **Details**: record banner, time strip (started, confirmed, ended), timeline, parties, both inspections side by side, accessories,
   discrepancies, photos and signatures (downloaded through signed URLs and kept), receipt card
   (open in a PDF viewer or share through the app's FileProvider; “being generated” until
   `receipt_path` is set), Cancel for the initiator or Manager+.
-- **Tabs**: Handovers (Needs my action / In progress / Completed with badges), Home (summary, my
-  pending actions, my assets with Return, recent activity, Scan and New handover), Activity (my
-  feed and notifications; opening one marks it read and opens its handover).
+- **Handovers**: Needs my action / In progress / Completed, a search over asset, tag, person and receipt
+  number that narrows all three, and on each row the deadline, receipt number and open problems. An unsent or
+  refused record says so and never “Waiting for response”.
+- **Home**: the first handover waiting for you, unsent and refused work with a way to it, the assets with you.
+  It counts what the device knows once it has synced, and says when nothing could be loaded. A manager of an
+  organization without assets is offered “Add your first asset”.
+- **Activity** (behind the bell on Home): my feed and notifications; opening one marks it read and opens its
+  handover.

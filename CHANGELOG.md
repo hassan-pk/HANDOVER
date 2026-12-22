@@ -22,9 +22,19 @@ merged; the app is in device testing with optimized preview builds.
 - A finished handover prints its receipt; until the server has recorded it, the page says so.
 - Asset details show who has had the item, and scanning offers "Details" and "Hand over" at once.
 - Profile: totals, and a choice between light, dark and following the phone.
+- "Get started" at the end of the introduction opens "Create your account"; "Skip" still opens sign-in.
+- After sign-up the app no longer claims that an email was sent when the address may already have an account.
+- The push notification status is corrected: only the server side exists; the Android app does not receive push yet.
 
 ### Added
 
+- **Handovers:** search over asset, tag, person and receipt number; deadlines, receipt numbers and open
+  problems in the list; a strip of times on the receipt.
+- **Home:** unsent and refused records with a way to each, and "Add your first asset" for managers of an empty
+  organization.
+- **Sign-in:** send the confirmation link again, and open an invitation by pasting its link or code. An
+  invitation for another address offers to sign out and use that one.
+- **Profile:** change your name.
 - **M1, authentication and organizations:** email sign-up and sign-in, onboarding, create
   organization with departments, invitations by link, join, roles.
 - **M2, assets:** asset register with photos, QR labels (share and print), in-app QR scanner,
@@ -53,6 +63,13 @@ merged; the app is in device testing with optimized preview builds.
 
 ### Fixed
 
+- Offline work is never stuck: editing a refused change corrects and resends it, changes that do not build on
+  a refused one are sent, and discarding drops nothing until the server's version has been read.
+- Signing out and deleting the account warn when records on the phone never reached the server.
+- Unsent and refused handovers were called "Waiting for response".
+- A double tap could open a screen twice or close Home and leave an empty page.
+- Accessibility: contrast, visible keyboard focus, headings, announcements, and layouts at double-size text and in
+  landscape.
 - A field's validation error (for example "This field is required.") stayed red while the user
   typed the fix, until the next submit. Every form now hides a field's error as soon as that
   field is edited: forgot and set-new password, invitation sign-up, create organization, join,
