@@ -35,7 +35,7 @@ class InviteCodeViewModel @Inject constructor(
 
     fun submit() {
         val input = code.text.toString()
-        val token = InviteLinks.parseToken(input)
+        val token = InviteLinks.findToken(input)
         edits.validated(code)
         _error.value = when {
             input.isBlank() -> InviteCodeError.Required

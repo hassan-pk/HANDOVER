@@ -4,6 +4,7 @@ import androidx.lifecycle.SavedStateHandle
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.handover.core.common.result.AppError
+import com.handover.core.common.result.AuthFailure
 import com.handover.core.common.result.Outcome
 import com.handover.core.data.auth.AuthRepository
 import dagger.hilt.android.lifecycle.HiltViewModel
@@ -32,6 +33,7 @@ data class ConfirmEmailUiState(
 class ConfirmEmailViewModel @Inject constructor(
     savedStateHandle: SavedStateHandle,
     private val authRepository: AuthRepository,
+    private val links: ConfirmationLinks,
 ) : ViewModel() {
 
     private val _uiState = MutableStateFlow(
@@ -43,26 +45,34 @@ class ConfirmEmailViewModel @Inject constructor(
     val uiState: StateFlow<ConfirmEmailUiState> = _uiState.asStateFlow()
 
     init {
-        // After sign-up a link has just been sent; from sign-in the user came here to get one.
-        if (_uiState.value.isFromSignIn) resend() else startWaiting()
+        val email = _uiState.value.email
+        // After sign-up a link has just been sent. From sign-in the user came here to get one, unless it is on its way already.
+        if (!_uiState.value.isFromSignIn) links.onSent(email)
+        val wait = links.waitSeconds(email)
+        if (wait > 0) startWaiting(wait) else resend()
     }
 
     fun resend() {
         if (_uiState.value.isSending || _uiState.value.waitSeconds > 0) return
         _uiState.update { it.copy(isSending = true, isResent = false, error = null) }
         viewModelScope.launch {
-            when (val result = authRepository.resendConfirmation(_uiState.value.email)) {
+            val email = _uiState.value.email
+            when (val result = authRepository.resendConfirmation(email)) {
                 is Outcome.Success -> {
                     _uiState.update { it.copy(isSending = false, isResent = true) }
+                    links.onSent(email)
                     startWaiting()
                 }
-                is Outcome.Failure -> _uiState.update { it.copy(isSending = false, error = result.error) }
+                is Outcome.Failure -> {
+                    _uiState.update { it.copy(isSending = false, error = result.error) }
+                    if (result.error == AppError.Auth(AuthFailure.RateLimited)) startWaiting()
+                }
             }
         }
     }
 
-    private fun startWaiting() {
-        _uiState.update { it.copy(waitSeconds = RESEND_WAIT_SECONDS) }
+    private fun startWaiting(seconds: Int = ConfirmationLinks.WAIT_SECONDS.toInt()) {
+        _uiState.update { it.copy(waitSeconds = seconds) }
         viewModelScope.launch {
             while (_uiState.value.waitSeconds > 0) {
                 delay(1_000)
@@ -74,8 +84,5 @@ class ConfirmEmailViewModel @Inject constructor(
     companion object {
         const val EMAIL_ARG = "email"
         const val FROM_SIGN_IN_ARG = "fromSignIn"
-
-        /** Supabase Auth sends one email a minute to an address. */
-        const val RESEND_WAIT_SECONDS = 60
     }
 }

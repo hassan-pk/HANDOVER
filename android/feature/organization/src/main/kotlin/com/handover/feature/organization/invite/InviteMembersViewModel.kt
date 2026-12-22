@@ -110,6 +110,11 @@ class InviteMembersViewModel @Inject constructor(
             departments = departments,
             // A department archived since it was picked is dropped from the selection.
             departmentId = form.departmentId?.takeIf { it in departmentNames },
+            // The email is sent after the invitation is made: say what became of it, as the list below does.
+            sent = form.sent?.let { sent ->
+                val status = invitations.firstOrNull { it.id == sent.invitation.invitationId }?.emailStatus ?: return@let sent
+                sent.copy(invitation = sent.invitation.copy(emailStatus = status))
+            },
             pending = invitations.map {
                 PendingInvitationItem(
                     invitation = it,

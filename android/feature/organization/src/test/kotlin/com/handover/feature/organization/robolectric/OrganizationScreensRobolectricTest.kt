@@ -1,6 +1,12 @@
 package com.handover.feature.organization.robolectric
 
 import androidx.compose.foundation.text.input.TextFieldState
+import androidx.compose.runtime.Composable
+import androidx.compose.ui.semantics.LiveRegionMode
+import androidx.compose.ui.semantics.SemanticsProperties
+import androidx.compose.ui.test.SemanticsMatcher
+import androidx.compose.ui.test.assert
+import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import com.handover.core.common.result.AppError
 import com.handover.core.model.CreatedInvitation
@@ -101,20 +107,34 @@ class OrganizationScreensRobolectricTest : ScreenTest() {
         )
     }
 
-    @Test
-    fun inviteSent() = draw("org-invite-sent") {
-        val sent = CreatedInvitation("i1", "token", "daniel@nordbau.example", MemberRole.Member, later, InvitationEmailStatus.Queued)
-        InviteMembersScreen(
-            InviteMembersUiState(
-                organizationName = "Nordbau GmbH", isRefreshing = false, sent = SentInvitation(sent, isResend = false),
-                pending = listOf(
-                    PendingInvitationItem(
-                        PendingInvitation("i1", "o", "daniel@nordbau.example", MemberRole.Member, null, later, Instant.EPOCH),
-                        departmentName = null, isExpired = false, isRevoking = false,
-                    ),
-                ),
+    private fun sent(status: InvitationEmailStatus) = InviteMembersUiState(
+        organizationName = "Nordbau GmbH", isRefreshing = false,
+        sent = SentInvitation(CreatedInvitation("i1", "token", "daniel@nordbau.example", MemberRole.Member, later, status), isResend = false),
+        pending = listOf(
+            PendingInvitationItem(
+                PendingInvitation("i1", "o", "daniel@nordbau.example", MemberRole.Member, null, later, Instant.EPOCH, emailStatus = status),
+                departmentName = null, isExpired = false, isRevoking = false,
             ),
-            TextFieldState(), {}, {}, {}, {}, {}, {}, {}, {}, {}, {},
-        )
+        ),
+    )
+
+    @Composable
+    private fun Invite(state: InviteMembersUiState) = InviteMembersScreen(state, TextFieldState(), {}, {}, {}, {}, {}, {}, {}, {}, {}, {})
+
+    @Test fun inviteSent() = draw("org-invite-sent") { Invite(sent(InvitationEmailStatus.Queued)) }
+
+    @Test
+    fun inviteNotEmailed() {
+        draw("org-invite-not-emailed") { Invite(sent(InvitationEmailStatus.NotConfigured)) }
+        // A screen reader says it once the card has been there for a moment.
+        compose.mainClock.advanceTimeBy(500)
+        val spoken = "Couldn’t email daniel@nordbau.example. Invitation emails aren’t set up yet. Share the link yourself."
+        compose.onNodeWithContentDescription(spoken).assert(SemanticsMatcher.expectValue(SemanticsProperties.LiveRegion, LiveRegionMode.Polite))
+    }
+
+    @Test
+    fun loadingHasAName() {
+        draw("org-join-loading") { JoinOrganizationScreen(JoinOrganizationUiState(isLoadingPreview = true), TextFieldState(), {}, {}, {}, {}, {}) }
+        compose.onNodeWithContentDescription("Loading").assertExists()
     }
 }

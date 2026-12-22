@@ -4,7 +4,6 @@ import android.content.Context
 import android.content.Intent
 import android.content.res.Resources
 import androidx.compose.foundation.layout.Arrangement
-import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -12,13 +11,13 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.text.input.TextFieldState
 import androidx.compose.material3.AlertDialog
-import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.key
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
@@ -27,7 +26,6 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalResources
 import androidx.compose.ui.res.stringResource
-import androidx.compose.ui.semantics.error
 import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.tooling.preview.Preview
@@ -52,7 +50,9 @@ import com.handover.core.ui.MessageBanner
 import com.handover.core.ui.OptionField
 import com.handover.core.ui.labelRes
 import com.handover.core.ui.message
+import com.handover.core.ui.system.announced
 import com.handover.core.ui.tone
+import com.handover.feature.organization.Loading
 import com.handover.feature.organization.R
 import com.handover.feature.organization.asRoleRes
 import com.handover.feature.organization.formatDate
@@ -158,7 +158,8 @@ internal fun InviteMembersScreen(
         }
         uiState.error?.let { MessageBanner(it.message()) }
         HoButton(stringResource(R.string.invite_create), onInvite, loading = uiState.isInviting)
-        uiState.sent?.let { SentCard(it, onShareSent, onDismissSent) }
+        // A new card for each one, so that a second invitation to the same address is announced too.
+        uiState.sent?.let { key(it.invitation.token) { SentCard(it, onShareSent, onDismissSent) } }
 
         SectionHeader(stringResource(R.string.invite_pending))
         PendingInvitations(uiState, onRevokeRequest = { confirmRevoke = it }, onResend = onResend, onRetry = onRetry)
@@ -197,29 +198,27 @@ private fun SentCard(sent: SentInvitation, onShare: () -> Unit, onDismiss: () ->
     val invitation = sent.invitation
     val emailed = invitation.emailStatus == InvitationEmailStatus.Queued || invitation.emailStatus == InvitationEmailStatus.Sent
     val status = HandoverTheme.statusColors
+    val title = stringResource(
+        when {
+            !emailed -> R.string.invite_sent_not_emailed_title
+            sent.isResend -> R.string.invite_resent_title
+            else -> R.string.invite_sent_title
+        },
+        invitation.email,
+    )
+    val body = stringResource(
+        when (invitation.emailStatus) {
+            InvitationEmailStatus.Queued -> R.string.invite_sent_body
+            InvitationEmailStatus.Sent -> R.string.invite_sent_emailed_body
+            InvitationEmailStatus.NotConfigured -> R.string.invite_sent_not_configured_body
+            else -> R.string.invite_sent_failed_body
+        },
+    )
     HoCard(color = if (emailed) status.infoContainer else status.warningContainer) {
-        Text(
-            stringResource(
-                when {
-                    !emailed -> R.string.invite_sent_not_emailed_title
-                    sent.isResend -> R.string.invite_resent_title
-                    else -> R.string.invite_sent_title
-                },
-                invitation.email,
-            ),
-            style = MaterialTheme.typography.titleSmall,
-        )
-        Text(
-            stringResource(
-                when (invitation.emailStatus) {
-                    InvitationEmailStatus.Queued, InvitationEmailStatus.Sent -> R.string.invite_sent_body
-                    InvitationEmailStatus.NotConfigured -> R.string.invite_sent_not_configured_body
-                    else -> R.string.invite_sent_failed_body
-                },
-            ),
-            style = MaterialTheme.typography.bodyMedium,
-            modifier = Modifier.padding(top = Spacing.xs),
-        )
+        Column(Modifier.announced("$title. $body"), verticalArrangement = Arrangement.spacedBy(Spacing.xs)) {
+            Text(title, style = MaterialTheme.typography.titleSmall)
+            Text(body, style = MaterialTheme.typography.bodyMedium)
+        }
         Row(
             modifier = Modifier.fillMaxWidth().padding(top = Spacing.md),
             horizontalArrangement = Arrangement.spacedBy(Spacing.sm, Alignment.End),
@@ -256,7 +255,7 @@ private fun PendingInvitations(
     }
     when {
         uiState.pending.isEmpty() && uiState.isRefreshing ->
-            Box(Modifier.fillMaxWidth().padding(Spacing.lg), contentAlignment = Alignment.Center) { CircularProgressIndicator() }
+            Loading(Modifier.padding(Spacing.lg))
         uiState.pending.isEmpty() -> Text(
             stringResource(R.string.invite_none_pending),
             style = MaterialTheme.typography.bodyMedium,

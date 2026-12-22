@@ -1,6 +1,7 @@
 package com.handover.feature.auth.login
 
 import androidx.activity.compose.BackHandler
+import androidx.activity.compose.LocalActivity
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
@@ -12,6 +13,7 @@ import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.rememberCoroutineScope
@@ -21,9 +23,7 @@ import androidx.compose.ui.autofill.ContentType
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.contentType
-import androidx.compose.ui.semantics.error
 import androidx.compose.ui.semantics.semantics
-import androidx.compose.ui.semantics.text
 import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.text.style.TextAlign
@@ -67,6 +67,11 @@ internal fun LoginRoute(
     val isAccountDeleted by viewModel.isAccountDeleted.collectAsStateWithLifecycle()
     LaunchedEffect(prefillEmail) { prefillEmail?.let(viewModel::prefillEmail) }
     if (onBackToInvite != null) BackHandler(onBack = onBackToInvite)
+    val activity = LocalActivity.current
+    DisposableEffect(viewModel) {
+        // Whichever way the user goes on, the next person to see this screen may be someone else.
+        onDispose { if (activity?.isChangingConfigurations != true) viewModel.dismissAccountDeleted() }
+    }
     val context = LocalContext.current
     val scope = rememberCoroutineScope()
     LoginScreen(
@@ -87,10 +92,7 @@ internal fun LoginRoute(
                 }
             }
         },
-        onRegister = {
-            viewModel.dismissAccountDeleted()
-            onRegister()
-        },
+        onRegister = onRegister,
         onForgotPassword = onForgotPassword,
         onSendConfirmation = { onConfirmationNeeded(viewModel.email.text.toString().trim()) },
         onInviteCode = onInviteCode,

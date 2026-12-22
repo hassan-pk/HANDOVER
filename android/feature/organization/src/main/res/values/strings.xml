@@ -12,7 +12,7 @@
     <string name="setup_subtitle">Handover keeps the records of one organization: your company, school or team.</string>
     <string name="setup_create">Create an organization</string>
     <string name="setup_create_body">Start fresh and invite your team. You’ll be the owner.</string>
-    <string name="setup_join">Join with an invite</string>
+    <string name="setup_join">Join with an invitation</string>
     <string name="setup_join_body">Use the link or code someone shared with you.</string>
     <string name="setup_sign_out">Sign out</string>
 
@@ -43,13 +43,13 @@
     <string name="created_invite">Invite your team</string>
     <string name="created_skip">Skip for now</string>
 
-    <string name="join_title">Join with an invite</string>
-    <string name="join_subtitle">Paste the invite link or code that was shared with you.</string>
-    <string name="join_code_label">Invite link or code</string>
+    <string name="join_title">Join with an invitation</string>
+    <string name="join_subtitle">Paste the link, the code or the whole message you were sent.</string>
+    <string name="join_code_label">Invitation link or code</string>
     <string name="join_code_hint">The link from your invitation email, or just the code.</string>
     <string name="join_continue">Continue</string>
-    <string name="join_error_code_required">Paste your invite link or code.</string>
-    <string name="join_error_code_invalid">That doesn’t look like an invite code. Check that you copied all of it.</string>
+    <string name="join_error_code_required">Paste your invitation link or code.</string>
+    <string name="join_error_code_invalid">That doesn’t look like an invitation. Check that you copied all of it.</string>
     <string name="join_preview_title">You’re invited</string>
     <string name="join_preview_headline">Join %1$s as %2$s</string>
     <string name="join_invited_by">Invited by %1$s</string>
@@ -101,6 +101,7 @@
     <string name="invite_resent_title">Invitation sent again to %1$s</string>
     <string name="invite_sent_not_emailed_title">Couldn’t email %1$s</string>
     <string name="invite_sent_body">We’re emailing them a link to join. You can also share it yourself.</string>
+    <string name="invite_sent_emailed_body">We emailed them a link to join. You can also share it yourself.</string>
     <string name="invite_sent_not_configured_body">Invitation emails aren’t set up yet. Share the link yourself.</string>
     <string name="invite_sent_failed_body">Sending the email failed. Share the link yourself, or resend it later.</string>
     <string name="invite_sent_dismiss">OK</string>

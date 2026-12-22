@@ -28,6 +28,14 @@ class InviteCodeViewModelTest {
     }
 
     @Test
+    fun `the whole shared message is enough`() {
+        vm.code.setTextAndPlaceCursorAtEnd("Open this link:\nhttps://web.example/invite/$token\n\nOr paste this code:\n$token\n\nIt expires on Jan 5.")
+        vm.submit()
+        assertNull(vm.error.value)
+        assertEquals(token, store.token.value)
+    }
+
+    @Test
     fun `nothing and junk are explained`() {
         vm.submit()
         assertEquals(InviteCodeError.Required, vm.error.value)

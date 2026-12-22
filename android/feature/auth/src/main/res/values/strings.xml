@@ -48,7 +48,7 @@
     <string name="confirm_email_other_address">Use another address</string>
 
     <string name="invite_code_title">Open your invitation</string>
-    <string name="invite_code_subtitle">Paste the link or the code you were sent.</string>
+    <string name="invite_code_subtitle">Paste the link, the code or the whole message you were sent.</string>
     <string name="invite_code_label">Invitation link or code</string>
     <string name="invite_code_continue">Continue</string>
     <string name="invite_code_error_required">Paste your invitation link or code.</string>
