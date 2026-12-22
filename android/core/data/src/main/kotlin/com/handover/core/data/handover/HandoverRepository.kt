@@ -65,6 +65,9 @@ interface HandoverRepository {
 
     suspend fun saveDraft(draft: HandoverDraft)
 
+    /** The newest unfinished handover in the active organization other than [exceptDraftId], once an asset was chosen. */
+    suspend fun latestDraft(exceptDraftId: String): HandoverDraft? = null
+
     /** Removes a draft and its photos. */
     suspend fun deleteDraft(draftId: String)
 

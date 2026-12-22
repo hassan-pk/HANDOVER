@@ -1,6 +1,7 @@
 package com.handover.core.ui.thread
 
 import androidx.compose.animation.core.Animatable
+import androidx.compose.animation.core.animateDpAsState
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Row
@@ -27,6 +28,8 @@ import androidx.compose.ui.graphics.PathMeasure
 import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.layout.LayoutCoordinates
+import androidx.compose.ui.layout.onGloballyPositioned
 import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.ui.platform.LocalLayoutDirection
 import androidx.compose.ui.semantics.clearAndSetSemantics
@@ -51,6 +54,10 @@ data class ThreadPerson(val name: String, val isMe: Boolean = false)
  * along it. The thread draws itself from sender to receiver, then the item moves to [stage]; when
  * the stage changes later (the receiver accepts), the item continues from where it was.
  *
+ * @param reserveDrop keeps the room under the avatars that an item at rest needs, so nothing below
+ *   moves when it arrives. Set it where the stage can change while the screen is open.
+ * @param onReceiverPlaced where the receiver's avatar is, for effects that start there.
+ *
  * Decorative: say who hands what to whom in text next to it. Mirrored for right-to-left layouts.
  */
 @Composable
@@ -65,6 +72,9 @@ fun HandoverThread(
     ring: Color = MaterialTheme.colorScheme.surface,
     avatarSize: Dp = 48.dp,
     receiverRing: Color? = null,
+    senderRing: Color? = null,
+    reserveDrop: Boolean = false,
+    onReceiverPlaced: ((LayoutCoordinates) -> Unit)? = null,
 ) {
     val motion = HandoverTheme.motion
     var played by rememberSaveable { mutableStateOf(false) }
@@ -72,14 +82,18 @@ fun HandoverThread(
     val item = remember { Animatable(if (played || motion.reduced) stage.at else ThreadStage.WithSender.at) }
     LaunchedEffect(motion) {
         played = true
-        line.animateTo(1f, motion.draw())
+        line.animateTo(1f, motion.draw(durationMillis = LINE_MILLIS))
     }
-    LaunchedEffect(stage, motion) { item.animateTo(stage.at, motion.unroll()) }
+    LaunchedEffect(stage, motion) {
+        // The first time the line leads the way; later the line is already there.
+        val wait = if (line.value < 1f) ITEM_DELAY_MILLIS else 0
+        item.animateTo(stage.at, motion.draw(delayMillis = wait))
+    }
 
     val rtl = LocalLayoutDirection.current == LayoutDirection.Rtl
     var bounds by remember { mutableStateOf(IntSize.Zero) }
     val tokenSize = avatarSize * 0.92f
-    val drop = if (stage == ThreadStage.Between) 0.dp else avatarSize * DROP
+    val drop by animateDpAsState(if (stage == ThreadStage.Between && !reserveDrop) 0.dp else avatarSize * DROP, motion.gentle(), label = "drop")
     Box(
         modifier.fillMaxWidth().height(avatarSize + LIFT + drop).clearAndSetSemantics {}.onSizeChanged { bounds = it },
         contentAlignment = Alignment.BottomStart,
@@ -101,8 +115,17 @@ fun HandoverThread(
                     }
                 },
         )
-        PersonAvatar(sender.name, Modifier.align(Alignment.BottomStart).padding(bottom = drop), size = avatarSize, isMe = sender.isMe)
-        PersonAvatar(receiver.name, Modifier.align(Alignment.BottomEnd).padding(bottom = drop), size = avatarSize, isMe = receiver.isMe, ring = receiverRing)
+        PersonAvatar(sender.name, Modifier.align(Alignment.BottomStart).padding(bottom = drop), size = avatarSize, isMe = sender.isMe, ring = senderRing)
+        PersonAvatar(
+            receiver.name,
+            Modifier
+                .align(Alignment.BottomEnd)
+                .padding(bottom = drop)
+                .then(if (onReceiverPlaced != null) Modifier.onGloballyPositioned(onReceiverPlaced) else Modifier),
+            size = avatarSize,
+            isMe = receiver.isMe,
+            ring = receiverRing,
+        )
         Box(
             Modifier
                 .align(Alignment.TopStart)
@@ -110,7 +133,7 @@ fun HandoverThread(
                     if (bounds.width == 0) return@graphicsLayer
                     val at = item.value
                     val token = tokenSize.toPx() + RING.toPx() * 2
-                    val along = threadPoint(at, bounds.width.toFloat(), bounds.height - drop.toPx(), avatarSize.toPx(), LIFT.toPx())
+                    val along = threadPoint(at, bounds.width.toFloat(), bounds.height - drop.toPx(), avatarSize.toPx(), LIFT.toPx(), sag = drop / (avatarSize * DROP))
                     translationX = (if (rtl) -(along.x - token / 2) else along.x - token / 2)
                     translationY = along.y - token / 2
                     // The item tilts a little while it moves and stands straight at rest.
@@ -126,7 +149,10 @@ private val LIFT = 14.dp
 private val RING = 4.dp
 
 /** Room under the avatars for an item that has arrived, as a part of the avatar's size. */
-private const val DROP = 0.45f
+private const val DROP = 0.57f
+
+private const val LINE_MILLIS = 420
+private const val ITEM_DELAY_MILLIS = 180
 
 /** The curve between the avatars: level at both ends, lifted in the middle. */
 private fun threadPath(width: Float, height: Float, avatar: Float, lift: Float): Path = Path().apply {
@@ -139,9 +165,10 @@ private fun threadPath(width: Float, height: Float, avatar: Float, lift: Float):
 
 /**
  * The item's centre at [t] (0 = sender, 1 = receiver) in the whole width. At the ends it sits on
- * the lower inner edge of the avatar, so the initials stay readable.
+ * the lower inner edge of the avatar, so the initials stay readable. Without room below ([sag] 0)
+ * it stays level with the avatar instead of covering the text under the thread.
  */
-private fun threadPoint(t: Float, width: Float, height: Float, avatar: Float, lift: Float): Offset {
+private fun threadPoint(t: Float, width: Float, height: Float, avatar: Float, lift: Float, sag: Float): Offset {
     val low = height - avatar / 2f
     val high = low - lift * 1.1f
     val start = avatar * 0.95f
@@ -149,7 +176,7 @@ private fun threadPoint(t: Float, width: Float, height: Float, avatar: Float, li
     // Same shape as the drawn curve: smoothstep up to the middle and down again.
     val u = (1f - abs(t - 0.5f) / 0.40f).coerceIn(0f, 1f)
     val s = u * u * (3 - 2 * u)
-    return Offset(x, low + (high - low) * s + avatar * 0.62f * (1f - s))
+    return Offset(x, low + (high - low) * s + avatar * 0.74f * sag * (1f - s))
 }
 
 /** Two small avatars joined by a short line, for tickets and rows. */

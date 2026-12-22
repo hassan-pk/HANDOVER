@@ -2,10 +2,12 @@ package com.handover.feature.handover.respond
 
 import androidx.activity.compose.BackHandler
 import androidx.compose.animation.AnimatedContent
+import androidx.compose.animation.animateContentSize
 import androidx.compose.animation.togetherWith
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.consumeWindowInsets
 import androidx.compose.foundation.layout.fillMaxSize
@@ -16,8 +18,6 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.text.input.TextFieldLineLimits
 import androidx.compose.foundation.verticalScroll
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.outlined.SearchOff
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.ModalBottomSheet
@@ -33,7 +33,6 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
-import androidx.compose.ui.semantics.error
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.core.net.toUri
@@ -47,6 +46,7 @@ import com.handover.core.designsystem.component.HoTextField
 import com.handover.core.designsystem.component.LoadingState
 import com.handover.core.designsystem.component.SectionHeader
 import com.handover.core.designsystem.component.SlideToConfirm
+import com.handover.core.designsystem.icon.HoIcons
 import com.handover.core.designsystem.illustration.ItemArt
 import com.handover.core.designsystem.motion.sharedAxisEnter
 import com.handover.core.designsystem.motion.sharedAxisExit
@@ -67,6 +67,8 @@ import com.handover.core.ui.asset.AssetPicture
 import com.handover.core.ui.condition.ConditionSelector
 import com.handover.core.ui.discrepancy.DiscrepancyDraft
 import com.handover.core.ui.discrepancy.DiscrepancyEditor
+import com.handover.core.ui.discrepancy.DiscrepancyEditorState
+import com.handover.core.ui.discrepancy.rememberDiscrepancyEditorState
 import com.handover.core.ui.label
 import com.handover.core.ui.message
 import com.handover.core.ui.photo.PhotoStrip
@@ -75,6 +77,7 @@ import com.handover.core.ui.signature.SignaturePad
 import com.handover.core.ui.signature.SignaturePadState
 import com.handover.core.ui.signature.rememberSignaturePadState
 import com.handover.core.ui.step.StepIndicator
+import com.handover.core.ui.system.screenInsets
 import com.handover.core.ui.thread.HandoverThread
 import com.handover.feature.handover.R
 import com.handover.feature.handover.common.PhotoCaptureDialog
@@ -93,7 +96,6 @@ internal fun RespondRoute(
     LaunchedEffect(uiState.isDone) {
         if (uiState.isDone) uiState.details?.handover?.key?.let(onDone)
     }
-    BackHandler { if (!viewModel.back()) onBack() }
     RespondScreen(
         uiState = uiState,
         actions = RespondActions(
@@ -131,16 +133,23 @@ internal data class RespondActions(
 @Composable
 internal fun RespondScreen(uiState: RespondUiState, actions: RespondActions) {
     val signature = rememberSignaturePadState()
+    val problem = rememberDiscrepancyEditorState()
     val motion = HandoverTheme.motion
     var showReject by rememberSaveable { mutableStateOf(false) }
-    val answering = !uiState.isLoading && uiState.canRespond
+    val answering = uiState.isAnswering
     val deciding = answering && uiState.form.step == RespondStep.Decide
-    val png = { if (signature.isEmpty) null else signature.exportPng() }
+    // Leaving keeps a problem that is typed but not added: it goes into the saved answer.
+    val leave = {
+        if (problem.hasContent) problem.take()?.let(actions.onAddDiscrepancy)
+        actions.onBack()
+    }
+    BackHandler(onBack = leave)
     Scaffold(
         containerColor = MaterialTheme.colorScheme.background,
+        contentWindowInsets = screenInsets,
         topBar = {
             Column {
-                HoTopAppBar(stringResource(if (deciding) R.string.respond_decide_heading else R.string.respond_title), actions.onBack)
+                HoTopAppBar(stringResource(if (deciding) R.string.respond_decide_heading else R.string.respond_title), leave)
                 if (answering) {
                     StepIndicator(
                         steps = listOf(stringResource(R.string.respond_step_inspect), stringResource(R.string.respond_step_decide)),
@@ -151,19 +160,19 @@ internal fun RespondScreen(uiState: RespondUiState, actions: RespondActions) {
             }
         },
         bottomBar = {
-            if (answering) RespondBottomBar(uiState, signature, actions, onReject = { showReject = true })
+            if (answering) RespondBottomBar(uiState, signature, problem, actions, onReject = { showReject = true })
         },
     ) { padding ->
         Box(Modifier.fillMaxSize().padding(padding).consumeWindowInsets(padding).imePadding()) {
             when {
                 uiState.isLoading -> LoadingState()
                 uiState.details == null -> EmptyState(
-                    Icons.Outlined.SearchOff,
+                    HoIcons.SearchOff,
                     stringResource(R.string.details_not_found_title),
                     stringResource(R.string.details_not_found_message),
                 )
-                !uiState.canRespond -> EmptyState(
-                    Icons.Outlined.SearchOff,
+                !answering -> EmptyState(
+                    HoIcons.SearchOff,
                     stringResource(R.string.respond_unavailable_title),
                     stringResource(R.string.respond_unavailable_message),
                 )
@@ -178,7 +187,7 @@ internal fun RespondScreen(uiState: RespondUiState, actions: RespondActions) {
                         modifier = Modifier.weight(1f),
                     ) { step ->
                         when (step) {
-                            RespondStep.Inspect -> InspectStep(uiState, actions)
+                            RespondStep.Inspect -> InspectStep(uiState, problem, actions)
                             RespondStep.Decide -> DecideStep(uiState, signature)
                         }
                     }
@@ -193,19 +202,35 @@ internal fun RespondScreen(uiState: RespondUiState, actions: RespondActions) {
             onDismiss = { showReject = false },
             onReject = {
                 showReject = false
-                actions.onReject(png())
+                actions.onReject(signature.pngOrNull())
             },
         )
     }
 }
 
 @Composable
-private fun RespondBottomBar(uiState: RespondUiState, signature: SignaturePadState, actions: RespondActions, onReject: () -> Unit) {
-    BottomActions {
+private fun RespondBottomBar(
+    uiState: RespondUiState,
+    signature: SignaturePadState,
+    problem: DiscrepancyEditorState,
+    actions: RespondActions,
+    onReject: () -> Unit,
+) {
+    BottomActions(Modifier.animateContentSize(HandoverTheme.motion.size)) {
         when (uiState.form.step) {
             RespondStep.Inspect -> HoButton(
                 stringResource(R.string.respond_continue),
-                actions.onNext,
+                onClick = {
+                    // A problem that is typed but not added is taken along; an incomplete one stops here and says why.
+                    if (!problem.hasContent) {
+                        actions.onNext()
+                    } else {
+                        problem.take()?.let {
+                            actions.onAddDiscrepancy(it)
+                            actions.onNext()
+                        }
+                    }
+                },
                 enabled = uiState.form.condition != null && !uiState.notesTooLong,
             )
             RespondStep.Decide -> {
@@ -222,18 +247,19 @@ private fun RespondBottomBar(uiState: RespondUiState, signature: SignaturePadSta
                 }
                 SlideToConfirm(
                     text = stringResource(if (clean) R.string.respond_slide else R.string.respond_slide_with_problems),
-                    accessibleLabel = stringResource(if (clean) R.string.respond_accept else R.string.respond_accept_with_discrepancies),
-                    onConfirm = { actions.onAccept(if (signature.isEmpty) null else signature.exportPng()) },
+                    accessibleLabel = stringResource(if (clean) R.string.respond_accept else R.string.respond_accept_with_problems),
+                    onConfirm = { actions.onAccept(signature.pngOrNull()) },
                     enabled = uiState.canAccept && !signatureMissing,
-                    loading = uiState.isWorking,
+                    loading = uiState.isBusy,
+                    tapAgainText = stringResource(R.string.respond_tap_again),
                 )
-                HoButton(stringResource(R.string.respond_reject_why), onReject, style = HoButtonStyle.Text, enabled = !uiState.isWorking)
+                HoButton(stringResource(R.string.respond_reject_why), onReject, style = HoButtonStyle.Text, enabled = !uiState.isBusy)
             }
         }
     }
 }
 
-/** Rejecting needs a reason: the notes, or a discrepancy reported in the inspection. */
+/** Rejecting needs a reason: the notes, or a problem reported in the inspection. The field says which. */
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 private fun RejectSheet(uiState: RespondUiState, onNotesChange: (String) -> Unit, onDismiss: () -> Unit, onReject: () -> Unit) {
@@ -252,6 +278,9 @@ private fun RejectSheet(uiState: RespondUiState, onNotesChange: (String) -> Unit
             HoTextField(
                 state = notes,
                 label = stringResource(R.string.respond_reject_reason),
+                supportingText = stringResource(
+                    if (uiState.reportedDiscrepancies.isEmpty()) R.string.respond_reject_needs_reason else R.string.respond_reject_has_problems,
+                ),
                 error = if (uiState.notesTooLong) stringResource(R.string.wizard_notes_too_long) else null,
                 lineLimits = TextFieldLineLimits.MultiLine(minHeightInLines = 3, maxHeightInLines = 6),
             )
@@ -267,7 +296,7 @@ private fun RejectSheet(uiState: RespondUiState, onNotesChange: (String) -> Unit
 }
 
 @Composable
-private fun InspectStep(uiState: RespondUiState, actions: RespondActions) {
+private fun InspectStep(uiState: RespondUiState, problem: DiscrepancyEditorState, actions: RespondActions) {
     val details = uiState.details ?: return
     val handover = details.handover
     val sender = details.acknowledgement(PartyRole.Sender)
@@ -282,6 +311,7 @@ private fun InspectStep(uiState: RespondUiState, actions: RespondActions) {
         val name = handover.assetName ?: stringResource(R.string.handover_unknown_asset)
         StepTitle(
             stringResource(R.string.respond_inspect_heading),
+            announce = true,
             subtitle = stringResource(R.string.respond_item_from, name, handover.senderName ?: stringResource(R.string.handover_unknown_person)),
         )
         handover.notes?.let { SenderNotes(it) }
@@ -296,6 +326,7 @@ private fun InspectStep(uiState: RespondUiState, actions: RespondActions) {
                         stringResource(R.string.respond_sender_condition, it.condition.label()),
                         style = MaterialTheme.typography.bodyMedium,
                         color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        textAlign = TextAlign.Center,
                         modifier = Modifier.padding(bottom = Spacing.sm),
                     )
                 }
@@ -306,12 +337,17 @@ private fun InspectStep(uiState: RespondUiState, actions: RespondActions) {
         if (uiState.missingAccessories.isNotEmpty()) {
             Text(stringResource(R.string.respond_missing_reported), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
         }
-        SectionHeader(stringResource(R.string.respond_problem_heading), Modifier.padding(top = Spacing.sm))
+        val difference = uiState.sentCondition.takeIf { uiState.reportsCondition }?.let { sent ->
+            stringResource(R.string.respond_condition_worse, sent.label().lowercase(), uiState.form.condition?.label()?.lowercase().orEmpty())
+        }
         DiscrepancyEditor(
             discrepancies = uiState.form.discrepancies,
             onAdd = actions.onAddDiscrepancy,
             onRemove = actions.onRemoveDiscrepancy,
             accessories = sentItems.map { AccessoryItem(it.id, it.name, it.quantity) },
+            state = problem,
+            automatic = listOfNotNull(difference),
+            modifier = Modifier.padding(top = Spacing.sm),
         )
         SectionHeader(stringResource(R.string.wizard_photos), Modifier.padding(top = Spacing.sm))
         PhotoStrip(
@@ -347,34 +383,47 @@ private fun DecideStep(uiState: RespondUiState, signature: SignaturePadState) {
     val myId = uiState.settings?.myMemberId
     val name = handover.assetName ?: stringResource(R.string.handover_unknown_asset)
     val isReturn = handover.type == HandoverType.Return
-    Column(
-        Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(horizontal = Spacing.screen, vertical = Spacing.md),
-        verticalArrangement = Arrangement.spacedBy(Spacing.lg),
-    ) {
-        uiState.error?.let { MessageBanner(it.message()) }
-        HandoverThread(handover.sender(myId), handover.receiver(myId), ItemArt.forAsset(null, name), avatarSize = 54.dp)
-        val count = uiState.reportedDiscrepancies.size
-        val condition = uiState.form.condition?.label()?.lowercase().orEmpty()
-        StepTitle(
-            stringResource(if (isReturn) R.string.respond_take_back else R.string.respond_take_over, name),
-            subtitle = if (count == 0) {
-                stringResource(R.string.respond_summary_clean, condition)
-            } else {
-                pluralStringResource(R.plurals.respond_summary_problems, count, condition, count)
-            },
-            centered = true,
-        )
-        SignaturePad(
-            signature,
-            title = stringResource(if (uiState.requireSignature) R.string.respond_signature_required else R.string.wizard_signature_optional),
-        )
-        Text(
-            stringResource(
-                if (isReturn) R.string.respond_disclaimer_return else R.string.respond_disclaimer,
-                handover.senderName?.substringBefore(' ') ?: stringResource(R.string.handover_unknown_person),
-            ),
-            style = MaterialTheme.typography.bodyMedium,
-            color = MaterialTheme.colorScheme.onSurfaceVariant,
-        )
+    BoxWithConstraints(Modifier.fillMaxSize()) {
+        // On a small phone everything moves closer together, so that the pad is within reach.
+        val low = maxHeight < LOW_PAGE
+        Column(
+            Modifier
+                .fillMaxSize()
+                .verticalScroll(rememberScrollState())
+                .padding(horizontal = Spacing.screen, vertical = if (low) Spacing.xs else Spacing.md),
+            verticalArrangement = Arrangement.spacedBy(if (low) Spacing.sm else Spacing.lg),
+        ) {
+            uiState.error?.let { MessageBanner(it.message()) }
+            HandoverThread(handover.sender(myId), handover.receiver(myId), ItemArt.forAsset(null, name), avatarSize = if (low) 40.dp else 54.dp)
+            val count = uiState.reportedDiscrepancies.size
+            val condition = uiState.form.condition?.label()?.lowercase().orEmpty()
+            StepTitle(
+                stringResource(if (isReturn) R.string.respond_take_back else R.string.respond_take_over, name),
+                announce = true,
+                subtitle = if (count == 0) {
+                    stringResource(R.string.respond_summary_clean, condition)
+                } else {
+                    pluralStringResource(R.plurals.respond_summary_problems, count, condition, count)
+                },
+                centered = true,
+            )
+            SignaturePad(
+                signature,
+                title = stringResource(if (uiState.requireSignature) R.string.respond_signature_required else R.string.wizard_signature_optional),
+                height = if (low) LOW_PAD else 180.dp,
+                enabled = !uiState.isBusy,
+            )
+            Text(
+                stringResource(
+                    if (isReturn) R.string.respond_disclaimer_return else R.string.respond_disclaimer,
+                    handover.senderName?.substringBefore(' ') ?: stringResource(R.string.handover_unknown_person),
+                ),
+                style = MaterialTheme.typography.bodyMedium,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+            )
+        }
     }
 }
+
+private val LOW_PAGE = 460.dp
+private val LOW_PAD = 140.dp

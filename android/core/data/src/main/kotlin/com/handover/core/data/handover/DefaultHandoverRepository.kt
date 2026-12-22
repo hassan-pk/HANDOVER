@@ -256,6 +256,13 @@ internal class DefaultHandoverRepository @Inject constructor(
         )
     }
 
+    override suspend fun latestDraft(exceptDraftId: String): HandoverDraft? {
+        val organizationId = currentSettings()?.organizationId ?: return null
+        return dao.getDrafts(organizationId, DraftKinds.CREATE).firstNotNullOfOrNull { row ->
+            row.draftId.takeIf { it != exceptDraftId }?.let { loadDraft(it) }?.takeIf { it.assetKey != null }
+        }
+    }
+
     override suspend fun deleteDraft(draftId: String) {
         dao.deleteDraft(draftId)
         // The draft's folder holds only its own photos until it is submitted.

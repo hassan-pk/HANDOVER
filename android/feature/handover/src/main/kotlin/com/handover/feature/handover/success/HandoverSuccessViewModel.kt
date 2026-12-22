@@ -5,9 +5,12 @@ import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.handover.core.common.result.AppError
 import com.handover.core.common.result.Outcome
+import com.handover.core.common.result.map
 import com.handover.core.data.handover.HandoverRepository
 import com.handover.core.model.Handover
 import com.handover.core.model.HandoverDetails
+import com.handover.core.model.PartyRole
+import com.handover.core.model.SyncState
 import dagger.hilt.android.lifecycle.HiltViewModel
 import javax.inject.Inject
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -16,6 +19,7 @@ import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.filterNotNull
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
@@ -23,7 +27,9 @@ import kotlinx.coroutines.launch
 sealed interface SuccessEvent {
     data class Resubmit(val draftId: String) : SuccessEvent
     data object Discarded : SuccessEvent
-    data class Failed(val error: AppError) : SuccessEvent
+
+    /** The server turned out to have it: it stands, and the page now shows it as recorded. */
+    data object AlreadyRecorded : SuccessEvent
 }
 
 data class HandoverSuccessUiState(
@@ -34,6 +40,8 @@ data class HandoverSuccessUiState(
     val myMemberId: String? = null,
     val isResponse: Boolean = false,
     val isWorking: Boolean = false,
+    /** Why "Edit and resubmit" or "Discard" could not be done; the page keeps its buttons to try again. */
+    val failure: AppError? = null,
     val event: SuccessEvent? = null,
 ) {
     val handover: Handover? get() = details?.handover
@@ -58,6 +66,7 @@ class HandoverSuccessViewModel @Inject constructor(
 
     private data class Transient(
         val isWorking: Boolean = false,
+        val failure: AppError? = null,
         val event: SuccessEvent? = null,
         val evidenceFiles: Map<String, String> = emptyMap(),
     )
@@ -76,6 +85,7 @@ class HandoverSuccessViewModel @Inject constructor(
             myMemberId = settings?.myMemberId,
             isResponse = isResponse,
             isWorking = state.isWorking,
+            failure = state.failure,
             event = state.event,
         )
     }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), HandoverSuccessUiState())
@@ -93,23 +103,32 @@ class HandoverSuccessViewModel @Inject constructor(
         viewModelScope.launch { handoverRepository.retry(handoverKey) }
     }
 
-    fun editAndResubmit() = perform({ SuccessEvent.Resubmit(it) }) { handoverRepository.prepareResubmission(handoverKey) }
+    fun editAndResubmit() = perform { handoverRepository.prepareResubmission(handoverKey).map { SuccessEvent.Resubmit(it) } }
 
-    fun discard() = perform({ SuccessEvent.Discarded }) { handoverRepository.discard(handoverKey) }
+    fun discard() = perform { handoverRepository.discard(handoverKey).map { SuccessEvent.Discarded } }
 
     fun onEventHandled() = transient.update { it.copy(event = null) }
 
-    private fun <T> perform(onSuccess: (T) -> SuccessEvent, block: suspend () -> Outcome<T>) {
+    private fun perform(block: suspend () -> Outcome<SuccessEvent>) {
         if (transient.value.isWorking) return
-        transient.update { it.copy(isWorking = true) }
+        transient.update { it.copy(isWorking = true, failure = null) }
         viewModelScope.launch {
-            val event = when (val result = block()) {
-                is Outcome.Success -> onSuccess(result.value)
-                is Outcome.Failure -> SuccessEvent.Failed(result.error)
+            val result = block()
+            // Both ask the server first when an earlier attempt to send may have reached it.
+            val isRecorded = details.first()?.let(::isOnRecord) == true
+            transient.update {
+                when {
+                    isRecorded -> it.copy(isWorking = false, event = SuccessEvent.AlreadyRecorded)
+                    result is Outcome.Success -> it.copy(isWorking = false, event = result.value)
+                    else -> it.copy(isWorking = false, failure = (result as Outcome.Failure).error)
+                }
             }
-            transient.update { it.copy(isWorking = false, event = event) }
         }
     }
+
+    /** What this page is about (the handover, or the user's answer to it) is on the server's record. */
+    private fun isOnRecord(details: HandoverDetails): Boolean =
+        details.handover.syncState == SyncState.Recorded && (!isResponse || details.acknowledgement(PartyRole.Receiver) != null)
 
     companion object {
         const val HANDOVER_KEY_ARG = "handoverKey"

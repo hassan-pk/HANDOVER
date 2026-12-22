@@ -155,4 +155,53 @@ class RespondViewModelTest {
         assertEquals(RespondStep.Decide, restored.step)
         assertTrue(restored.checks.first { it.sent.id == "acc-1" }.isMissing)
     }
+
+    @Test
+    fun `a worse condition than the sender recorded is always reported`() = runTest {
+        repository.handovers.value = listOf(details())
+        val vm = viewModel()
+        vm.selectCondition(AssetCondition.Damaged)
+        assertTrue(vm.uiState.value.reportsCondition)
+        assertEquals(AckDecision.AcceptedWithDiscrepancies, vm.uiState.value.acceptDecision)
+        assertTrue(vm.uiState.value.canAccept)
+        vm.accept(signaturePng = null)
+
+        val response = repository.responses.single()
+        // The server refuses "accepted with discrepancies" without a described one.
+        assertEquals(AckDecision.AcceptedWithDiscrepancies, response.decision)
+        assertEquals(DiscrepancyType.Damage, response.discrepancies.single().type)
+        assertEquals("Sent as fair, received as damaged.", response.discrepancies.single().description)
+    }
+
+    @Test
+    fun `the user's own words replace the reported condition, a missing accessory does not`() = runTest {
+        repository.handovers.value = listOf(details())
+        val vm = viewModel()
+        vm.selectCondition(AssetCondition.Poor)
+        vm.addDiscrepancy(DiscrepancyDraft("d1", DiscrepancyType.MissingAccessory, "", "acc-1"))
+        assertEquals(2, vm.uiState.value.reportedDiscrepancies.size)
+        vm.addDiscrepancy(DiscrepancyDraft("d2", DiscrepancyType.Other, "The battery is worn out"))
+        assertFalse(vm.uiState.value.reportsCondition)
+        assertEquals(2, vm.uiState.value.reportedDiscrepancies.size)
+    }
+
+    @Test
+    fun `the same or a better condition is nothing to report`() = runTest {
+        repository.handovers.value = listOf(details())
+        val vm = viewModel()
+        vm.selectCondition(AssetCondition.Good)
+        assertEquals(AckDecision.Confirmed, vm.uiState.value.acceptDecision)
+    }
+
+    @Test
+    fun `the form stays while the answer is queued and the handover already counts as answered`() = runTest {
+        repository.handovers.value = listOf(details())
+        val vm = viewModel()
+        vm.accept(signaturePng = null)
+        repository.handovers.value = listOf(details(syncState = SyncState.Pending))
+        val state = vm.uiState.value
+        assertFalse(state.canRespond)
+        assertTrue(state.isAnswering)
+        assertTrue(state.isBusy)
+    }
 }

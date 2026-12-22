@@ -86,8 +86,8 @@ class HandoverMotion(val reduced: Boolean) {
     val root: FiniteAnimationSpec<Float> get() = tween(if (reduced) REDUCED_FADE_MILLIS else ROOT_FADE_MILLIS)
 
     /** Lines that draw themselves: the thread between two people, a custody chain, a signature. */
-    fun <T> draw(delayMillis: Int = 0): FiniteAnimationSpec<T> =
-        if (reduced) snap() else tween(DRAW_MILLIS, delayMillis, DrawEasing)
+    fun <T> draw(delayMillis: Int = 0, durationMillis: Int = DRAW_MILLIS): FiniteAnimationSpec<T> =
+        if (reduced) snap() else tween(durationMillis, delayMillis, DrawEasing)
 
     /** A paper receipt feeding out of its slot, or a number counting up: slower, no overshoot. */
     fun <T> unroll(delayMillis: Int = 0): FiniteAnimationSpec<T> =

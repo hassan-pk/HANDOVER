@@ -204,6 +204,9 @@ internal class FakeHandoverDao : HandoverDao() {
 
     override suspend fun getDraft(draftId: String): HandoverDraftEntity? = drafts.value[draftId]
 
+    override suspend fun getDrafts(organizationId: String, kind: String): List<HandoverDraftEntity> =
+        drafts.value.values.filter { it.organizationId == organizationId && it.kind == kind }.sortedByDescending { it.updatedAt }
+
     override suspend fun upsertDraft(draft: HandoverDraftEntity) {
         drafts.value += draft.draftId to draft
     }

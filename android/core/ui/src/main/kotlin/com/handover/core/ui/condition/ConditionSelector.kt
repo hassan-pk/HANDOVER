@@ -14,6 +14,7 @@ import androidx.compose.foundation.gestures.awaitEachGesture
 import androidx.compose.foundation.gestures.awaitFirstDown
 import androidx.compose.foundation.gestures.awaitHorizontalTouchSlopOrCancellation
 import androidx.compose.foundation.gestures.horizontalDrag
+import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -27,8 +28,6 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.selection.selectable
 import androidx.compose.foundation.selection.selectableGroup
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.outlined.History
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -58,10 +57,15 @@ import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.unit.dp
 import com.handover.core.designsystem.component.HoActionChip
+import com.handover.core.designsystem.component.HoButton
+import com.handover.core.designsystem.component.HoButtonStyle
 import com.handover.core.designsystem.component.HoCard
+import com.handover.core.designsystem.icon.HoIcons
+import com.handover.core.designsystem.motion.focusRing
 import com.handover.core.designsystem.theme.ConditionScaleColors
 import com.handover.core.designsystem.theme.HandoverTheme
 import com.handover.core.designsystem.theme.Spacing
+import com.handover.core.designsystem.theme.isLargeText
 import com.handover.core.model.AssetCondition
 import com.handover.core.ui.R
 import com.handover.core.ui.colors
@@ -104,13 +108,14 @@ fun ConditionSelector(
                 Text(stringResource(R.string.ui_condition_new), style = style, color = color)
             }
             if (previous != null && previous != selected) {
-                HoActionChip(
-                    stringResource(R.string.ui_condition_same_as_before, previous.label()),
-                    onClick = { onSelect(previous) },
-                    enabled = enabled,
-                    leadingIcon = Icons.Outlined.History,
-                    modifier = Modifier.padding(top = Spacing.xs),
-                )
+                val same = stringResource(R.string.ui_condition_same_as_before, previous.label())
+                val modifier = Modifier.padding(top = Spacing.xs)
+                if (isLargeText()) {
+                    // A chip has one line and would cut off the condition.
+                    HoButton(same, onClick = { onSelect(previous) }, modifier, style = HoButtonStyle.Text, enabled = enabled)
+                } else {
+                    HoActionChip(same, onClick = { onSelect(previous) }, modifier, enabled = enabled, leadingIcon = HoIcons.History)
+                }
             }
         }
     }
@@ -221,13 +226,14 @@ private fun ConditionScale(selected: AssetCondition?, onSelect: (AssetCondition)
         Row(Modifier.matchParentSize().selectableGroup()) {
             Scale.forEach { condition ->
                 val label = condition.label()
+                val interactions = remember { MutableInteractionSource() }
                 Box(
                     Modifier
                         .weight(1f)
                         .fillMaxHeight()
                         .selectable(
                             selected = condition == selected,
-                            interactionSource = null,
+                            interactionSource = interactions,
                             indication = null,
                             enabled = enabled,
                             role = Role.RadioButton,
@@ -236,6 +242,7 @@ private fun ConditionScale(selected: AssetCondition?, onSelect: (AssetCondition)
                                 onSelect(condition)
                             },
                         )
+                        .focusRing(interactions, MaterialTheme.shapes.small, inside = true)
                         .semantics { contentDescription = label },
                 )
             }

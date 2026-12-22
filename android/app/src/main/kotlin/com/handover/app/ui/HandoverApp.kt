@@ -191,6 +191,7 @@ fun HandoverApp(
                 onSubmitted = { key ->
                     navigator.replace<CreateHandoverRoute>(HandoverSuccessRoute(key))
                 },
+                onAddAsset = { navigator.replace<CreateHandoverRoute>(AssetEditRoute()) },
             )
             handoverDetailsScreen(
                 onBack = navigator::back,

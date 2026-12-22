@@ -186,7 +186,7 @@ class HandoverScreensRobolectricTest : ScreenTest() {
                     accessories = listOf(AccessoryItem("1", "Case", 1, true), AccessoryItem("2", "Battery", 2, true), AccessoryItem("3", "Drill bits", 8, true)),
                 ),
                 asset = drill, assetCandidates = listOf(drill) + held, eligibility = HandoverEligibility.Allowed(HandoverType.Issue), previousCondition = AssetCondition.Good,
-                receivers = listOf(daniel, TeamMember("m-lena", "Lena Fischer", MemberRole.Manager, "Office", null, null)), settings = settings,
+                receivers = listOf(daniel, TeamMember("m-lena", "Lena Fischer", MemberRole.Manager, "Office", null, null)), settings = settings, myName = "Omar Said",
             ),
             WizardActions(),
         )
