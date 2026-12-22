@@ -1,5 +1,6 @@
 package com.handover.core.testing.ui
 
+import android.content.res.Configuration
 import android.graphics.Bitmap
 import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
@@ -11,11 +12,14 @@ import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.key
 import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.runtime.snapshots.Snapshot
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.asAndroidBitmap
+import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.platform.LocalResources
 import androidx.compose.ui.semantics.SemanticsActions
 import androidx.compose.ui.semantics.SemanticsNode
 import androidx.compose.ui.semantics.SemanticsProperties
@@ -76,6 +80,7 @@ abstract class ScreenTest {
         compose.setContent {
             key(look) {
                 val density = LocalDensity.current
+                if (dialog) WindowFontScale(look.fontScale)
                 CompositionLocalProvider(LocalDensity provides Density(density.density, look.fontScale)) {
                     HandoverTheme(darkTheme = look.dark, reduceMotion = look.reduceMotion) {
                         // As HandoverRoot does; it also sets the colour of plain text.
@@ -100,6 +105,20 @@ abstract class ScreenTest {
             problems += compose.onAllNodes(hasClickAction()).fetchSemanticsNodes().mapNotNull { node -> node.problem()?.let { p -> "${it.suffix}: $p" } }
         }
         assertEquals("Controls of $name", emptyList<String>(), problems)
+    }
+
+    /** A dialog takes the size of its text from the activity, not from the composition that opened it. */
+    @Composable
+    private fun WindowFontScale(fontScale: Float) {
+        val resources = LocalResources.current
+        val configuration = LocalConfiguration.current
+        remember {
+            @Suppress("DEPRECATION")
+            Configuration(configuration).also {
+                it.fontScale = fontScale
+                resources.updateConfiguration(it, null)
+            }
+        }
     }
 
     private fun save(name: String, drawn: SemanticsNodeInteraction) {

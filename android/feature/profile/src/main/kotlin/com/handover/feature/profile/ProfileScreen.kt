@@ -198,6 +198,8 @@ internal fun ProfileScreen(
 internal fun NameDialog(state: NameEditState, name: TextFieldState, onSave: () -> Unit, onDismiss: () -> Unit) {
     AlertDialog(
         onDismissRequest = { if (!state.isSaving) onDismiss() },
+        // The usual dialog colour is that of a field in the dark theme, where the field would disappear.
+        containerColor = MaterialTheme.colorScheme.surface,
         title = { Text(stringResource(R.string.profile_name_title)) },
         text = {
             Column(verticalArrangement = Arrangement.spacedBy(Spacing.md)) {
