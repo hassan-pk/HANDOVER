@@ -11,7 +11,7 @@ import org.robolectric.annotation.Config
 @RunWith(AndroidJUnit4::class)
 @Config(qualifiers = "w412dp-h915dp-xhdpi")
 class OnboardingScreensRobolectricTest : ScreenTest() {
-    @Test fun record() = draw("onboarding-1") { OnboardingScreen({}, startPage = 0) }
-    @Test fun scan() = draw("onboarding-2") { OnboardingScreen({}, startPage = 1) }
-    @Test fun confirm() = draw("onboarding-3") { OnboardingScreen({}, startPage = 2) }
+    @Test fun record() = draw("onboarding-1") { OnboardingScreen({}, {}, startPage = 0) }
+    @Test fun scan() = draw("onboarding-2") { OnboardingScreen({}, {}, startPage = 1) }
+    @Test fun confirm() = draw("onboarding-3") { OnboardingScreen({}, {}, startPage = 2) }
 }

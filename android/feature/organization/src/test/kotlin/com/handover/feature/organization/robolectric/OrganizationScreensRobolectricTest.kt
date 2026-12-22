@@ -2,7 +2,10 @@ package com.handover.feature.organization.robolectric
 
 import androidx.compose.foundation.text.input.TextFieldState
 import androidx.test.ext.junit.runners.AndroidJUnit4
+import com.handover.core.common.result.AppError
+import com.handover.core.model.CreatedInvitation
 import com.handover.core.model.Department
+import com.handover.core.model.InvitationEmailStatus
 import com.handover.core.model.InvitationPreview
 import com.handover.core.model.MemberRole
 import com.handover.core.model.PendingInvitation
@@ -13,6 +16,7 @@ import com.handover.feature.organization.create.CreateOrganizationUiState
 import com.handover.feature.organization.invite.InviteMembersScreen
 import com.handover.feature.organization.invite.InviteMembersUiState
 import com.handover.feature.organization.invite.PendingInvitationItem
+import com.handover.feature.organization.invite.SentInvitation
 import com.handover.feature.organization.join.JoinOrganizationScreen
 import com.handover.feature.organization.join.JoinOrganizationUiState
 import com.handover.feature.organization.setup.OrganizationChoiceScreen
@@ -31,7 +35,7 @@ class OrganizationScreensRobolectricTest : ScreenTest() {
 
     private val later = Instant.parse("2027-01-05T00:00:00Z")
 
-    @Test fun choice() = draw("org-choice") { OrganizationChoiceScreen({}, {}, {}) }
+    @Test fun choice() = draw("org-choice") { OrganizationChoiceScreen("Omar Said", {}, {}, {}) }
     @Test fun created() = draw("org-created") { OrganizationCreatedScreen("Nordbau GmbH", false, null, {}, {}) }
 
     @Test
@@ -60,8 +64,8 @@ class OrganizationScreensRobolectricTest : ScreenTest() {
     @Test
     fun join() = draw("org-join") {
         JoinOrganizationScreen(
-            JoinOrganizationUiState(token = "t", preview = InvitationPreview("Nordbau GmbH", MemberRole.Manager, "Sara Haddad", "omar@nordbau.example", later)),
-            TextFieldState(), {}, {}, {}, {},
+            JoinOrganizationUiState(token = "t", preview = InvitationPreview("Nordbau GmbH", MemberRole.Manager, "Sara Haddad", "omar@nordbau.example", later), userName = "Omar Said"),
+            TextFieldState(), {}, {}, {}, {}, {},
         )
     }
 
@@ -69,7 +73,48 @@ class OrganizationScreensRobolectricTest : ScreenTest() {
     fun signup() = draw("invite-signup") {
         InviteSignupScreen(
             InviteSignupUiState(token = "t", isLoading = false, invitation = PublicInvitation.Pending("Nordbau GmbH", MemberRole.Member, "Sara Haddad", "o•••@nordbau.example", later)),
-            TextFieldState("Omar Said"), TextFieldState("abcdefg1"), {}, {}, {}, {}, {},
+            TextFieldState("Omar Said"), TextFieldState("kiosk-tree"), {}, {}, {}, {}, {},
+        )
+    }
+
+    @Test
+    fun joinWithAnotherAddress() = draw("org-join-other-address") {
+        JoinOrganizationScreen(
+            JoinOrganizationUiState(
+                token = "t", isForDifferentEmail = true, userName = "Omar Said",
+                preview = InvitationPreview("Nordbau GmbH", MemberRole.Admin, "Sara Haddad", "daniel@nordbau.example", later),
+            ),
+            TextFieldState(), {}, {}, {}, {}, {},
+        )
+    }
+
+    @Test
+    fun joinOffline() = draw("org-join-offline") {
+        JoinOrganizationScreen(JoinOrganizationUiState(error = AppError.Network, userName = "Omar Said"), TextFieldState("AbCdEfGhIjKlMnOpQrStUvWxYz012345"), {}, {}, {}, {}, {})
+    }
+
+    @Test
+    fun signupEmpty() = draw("invite-signup-empty") {
+        InviteSignupScreen(
+            InviteSignupUiState(token = "t", isLoading = false, invitation = PublicInvitation.Pending("Nordbau GmbH", MemberRole.Member, "Sara Haddad", "o•••@nordbau.example", later)),
+            TextFieldState(), TextFieldState(), {}, {}, {}, {}, {},
+        )
+    }
+
+    @Test
+    fun inviteSent() = draw("org-invite-sent") {
+        val sent = CreatedInvitation("i1", "token", "daniel@nordbau.example", MemberRole.Member, later, InvitationEmailStatus.Queued)
+        InviteMembersScreen(
+            InviteMembersUiState(
+                organizationName = "Nordbau GmbH", isRefreshing = false, sent = SentInvitation(sent, isResend = false),
+                pending = listOf(
+                    PendingInvitationItem(
+                        PendingInvitation("i1", "o", "daniel@nordbau.example", MemberRole.Member, null, later, Instant.EPOCH),
+                        departmentName = null, isExpired = false, isRevoking = false,
+                    ),
+                ),
+            ),
+            TextFieldState(), {}, {}, {}, {}, {}, {}, {}, {}, {}, {},
         )
     }
 }

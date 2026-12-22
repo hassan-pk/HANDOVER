@@ -12,6 +12,8 @@ import com.handover.core.model.MemberRole
 import com.handover.core.testing.MainDispatcherRule
 import com.handover.core.testing.data.FakeAuthRepository
 import com.handover.core.testing.data.FakeOrganizationRepository
+import com.handover.core.testing.data.FakePendingInviteStore
+import com.handover.core.testing.data.FakeUnsentWorkRepository
 import com.handover.core.testing.data.membership
 import com.handover.feature.organization.join.InviteCodeError
 import com.handover.feature.organization.join.JoinOrganizationViewModel
@@ -30,10 +32,11 @@ class JoinOrganizationViewModelTest {
 
     private val token = "AbCdEfGhIjKlMnOpQrStUvWxYz012345"
     private val repository = FakeOrganizationRepository()
+    private val invites = FakePendingInviteStore()
     private val auth = FakeAuthRepository(SessionState.SignedIn("user-1", "alex@example.com"))
 
     private fun viewModel(tokenArg: String? = null) =
-        JoinOrganizationViewModel(SavedStateHandle(mapOf(JoinOrganizationViewModel.TOKEN_ARG to tokenArg)), repository, auth)
+        JoinOrganizationViewModel(SavedStateHandle(mapOf(JoinOrganizationViewModel.TOKEN_ARG to tokenArg)), repository, auth, invites, FakeUnsentWorkRepository())
 
     /** Opens the preview by typing the code, as a user would without a link (no auto-accept). */
     private fun viewModelWithTypedCode(): JoinOrganizationViewModel = viewModel().apply {
@@ -179,5 +182,40 @@ class JoinOrganizationViewModelTest {
 
         vm.code.type("h")
         assertNull(vm.uiState.value.codeError)
+    }
+
+    @Test
+    fun `a link opened while offline keeps the invitation for another try`() {
+        repository.previewResult = Outcome.Failure(AppError.Network)
+        repository.serverMemberships = listOf(membership("org-joined"))
+        val vm = viewModel(token)
+        assertEquals(AppError.Network, vm.uiState.value.error)
+        assertEquals(token, vm.code.text.toString())
+
+        repository.previewResult = Outcome.Success(
+            InvitationPreview("Acme", MemberRole.Member, null, "alex@example.com", Instant.parse("2027-01-01T00:00:00Z")),
+        )
+        vm.submitCode()
+        // Still the opened link, so it is accepted without another tap.
+        assertTrue(vm.uiState.value.isJoined)
+    }
+
+    @Test
+    fun `signing out for another address leaves the invitation waiting`() {
+        repository.previewResult = Outcome.Success(
+            InvitationPreview("Acme", MemberRole.Admin, null, "someone@else.com", Instant.parse("2027-01-01T00:00:00Z")),
+        )
+        val vm = viewModel(token)
+        vm.signOutForInvitation()
+        assertEquals(1, auth.signOutCount)
+        assertEquals(token, invites.token.value)
+    }
+
+    @Test
+    fun `typing clears the server's answer about the last code`() {
+        repository.previewResult = Outcome.Failure(AppError.Rule(RuleCode.InvitationExpired))
+        val vm = viewModelWithTypedCode()
+        vm.code.type("another")
+        assertNull(vm.uiState.value.error)
     }
 }

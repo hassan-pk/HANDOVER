@@ -18,6 +18,9 @@ interface OrganizationRemoteDataSource {
 
     suspend fun fetchProfile(userId: String): Outcome<ProfileDto?>
 
+    /** Changes the name on [userId]'s own profile, which is all row-level security allows. */
+    suspend fun updateFullName(userId: String, fullName: String): Outcome<ProfileDto>
+
     /** Departments of an organization that are not archived. */
     suspend fun fetchDepartments(organizationId: String): Outcome<List<DepartmentDto>>
 

@@ -172,4 +172,27 @@ class InviteSignupViewModelTest {
         vm.password.type("c")
         assertNull(vm.uiState.value.passwordError)
     }
+
+    @Test
+    fun `opening a used invitation again in the same run starts afresh`() {
+        val vm = viewModel()
+        vm.fill()
+        vm.join()
+        assertTrue(vm.uiState.value.isSubmitting)
+
+        repository.publicPreviewResult = Outcome.Success(PublicInvitation.Accepted)
+        vm.load(token)
+        assertFalse(vm.uiState.value.isSubmitting)
+        assertEquals(PublicInvitation.Accepted, vm.uiState.value.invitation)
+        assertEquals("", vm.password.text.toString())
+    }
+
+    @Test
+    fun `a password over the server's limit is refused with that reason`() {
+        val vm = viewModel()
+        vm.fill(password = "x".repeat(73))
+        vm.join()
+        assertEquals(SignupFieldError.PasswordTooLong, vm.uiState.value.passwordError)
+        assertTrue(repository.signupCalls.isEmpty())
+    }
 }

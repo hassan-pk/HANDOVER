@@ -32,21 +32,21 @@ import com.handover.core.designsystem.illustration.ItemArt
 import com.handover.core.designsystem.motion.popIn
 import com.handover.core.designsystem.motion.rememberEntrance
 import com.handover.core.designsystem.theme.HandoverTheme
-import com.handover.core.designsystem.theme.Sizes
 import com.handover.core.designsystem.theme.Spacing
 import com.handover.core.ui.FormScreen
 import com.handover.core.ui.HeroThread
 import com.handover.core.ui.MessageBanner
 import com.handover.core.ui.message
+import com.handover.feature.organization.EXAMPLE_SENDER
 import com.handover.feature.organization.R
 
 /** First step after sign-in for a user without an organization. */
 @Composable
-internal fun OrganizationChoiceScreen(onCreate: () -> Unit, onJoin: () -> Unit, onSignOut: () -> Unit) {
+internal fun OrganizationChoiceScreen(userName: String, onCreate: () -> Unit, onJoin: () -> Unit, onSignOut: () -> Unit) {
     FormScreen(
         heading = stringResource(R.string.setup_title),
         subtitle = stringResource(R.string.setup_subtitle),
-        hero = { HeroThread("Sara", "Omar", ItemArt.Tool) },
+        hero = { HeroThread(EXAMPLE_SENDER, userName, ItemArt.Tool) },
     ) {
         ChoiceCard(HoIcons.Building, stringResource(R.string.setup_create), stringResource(R.string.setup_create_body), onCreate)
         ChoiceCard(HoIcons.Team, stringResource(R.string.setup_join), stringResource(R.string.setup_join_body), onJoin)
@@ -58,13 +58,21 @@ internal fun OrganizationChoiceScreen(onCreate: () -> Unit, onJoin: () -> Unit, 
 private fun ChoiceCard(icon: ImageVector, title: String, body: String, onClick: () -> Unit) {
     HoCard(onClick = onClick) {
         Row(horizontalArrangement = Arrangement.spacedBy(Spacing.lg), verticalAlignment = Alignment.CenterVertically) {
-            Icon(icon, contentDescription = null, tint = MaterialTheme.colorScheme.primary, modifier = Modifier.size(Sizes.iconLg))
+            IconTile(icon)
             Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(Spacing.xs)) {
                 Text(title, style = MaterialTheme.typography.titleMedium)
                 Text(body, style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
             }
             Icon(HoIcons.Chevron, contentDescription = null, tint = MaterialTheme.colorScheme.onSurfaceVariant)
         }
+    }
+}
+
+/** An icon in a tinted square, so that it keeps the line weight it has everywhere else. */
+@Composable
+internal fun IconTile(icon: ImageVector) {
+    Box(Modifier.size(52.dp).background(MaterialTheme.colorScheme.primaryContainer, MaterialTheme.shapes.small), contentAlignment = Alignment.Center) {
+        Icon(icon, contentDescription = null, tint = MaterialTheme.colorScheme.onPrimaryContainer, modifier = Modifier.size(28.dp))
     }
 }
 
@@ -107,7 +115,7 @@ internal fun OrganizationCreatedScreen(
 
 @Preview
 @Composable
-private fun ChoicePreview() = HandoverTheme { OrganizationChoiceScreen({}, {}, {}) }
+private fun ChoicePreview() = HandoverTheme { OrganizationChoiceScreen("Omar Khan", {}, {}, {}) }
 
 @Preview
 @Composable

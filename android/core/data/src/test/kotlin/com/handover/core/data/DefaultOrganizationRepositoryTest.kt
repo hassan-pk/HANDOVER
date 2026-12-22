@@ -217,4 +217,15 @@ class DefaultOrganizationRepositoryTest {
         remote.signup = Outcome.Success(InvitationSignupResponse.AccountExists("ivy@example.com"))
         assertEquals(Outcome.Success(InvitationSignup.AccountExists("ivy@example.com")), repository.signUpWithInvitation("t", "Ivy", "pw-123456"))
     }
+
+    @Test
+    fun `a changed name is stored once the server has it`() = runTest {
+        assertEquals(Outcome.Success(Unit), repository.updateFullName(" Sam Lee "))
+        assertEquals(listOf("user-1" to "Sam Lee"), remote.updateNameCalls)
+        assertEquals("Sam Lee", repository.observeProfile().first()?.fullName)
+
+        remote.updatedProfile = Outcome.Failure(AppError.Network)
+        assertEquals(Outcome.Failure(AppError.Network), repository.updateFullName("Someone"))
+        assertEquals("Sam Lee", repository.observeProfile().first()?.fullName)
+    }
 }

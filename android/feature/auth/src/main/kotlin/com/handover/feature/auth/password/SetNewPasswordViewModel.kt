@@ -6,15 +6,21 @@ import androidx.lifecycle.viewModelScope
 import com.handover.core.common.result.AppError
 import com.handover.core.common.result.Outcome
 import com.handover.core.data.auth.AuthRepository
+import com.handover.core.data.sync.UnsentWork
+import com.handover.core.data.sync.UnsentWorkRepository
 import com.handover.core.ui.form.FieldEdits
+import com.handover.core.ui.form.afterEdit
 import com.handover.feature.auth.common.FieldError
+import com.handover.feature.auth.common.afterPasswordEdit
 import com.handover.feature.auth.common.validateConfirmation
 import com.handover.feature.auth.common.validateNewPassword
 import dagger.hilt.android.lifecycle.HiltViewModel
 import javax.inject.Inject
 import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 
@@ -30,6 +36,7 @@ data class SetNewPasswordUiState(
 @HiltViewModel
 class SetNewPasswordViewModel @Inject constructor(
     private val authRepository: AuthRepository,
+    unsentWork: UnsentWorkRepository,
 ) : ViewModel() {
 
     val password = TextFieldState()
@@ -39,9 +46,14 @@ class SetNewPasswordViewModel @Inject constructor(
     val uiState: StateFlow<SetNewPasswordUiState> = _uiState.asStateFlow()
 
     private val edits = FieldEdits(viewModelScope).apply {
-        watch(password) { _uiState.update { it.copy(passwordError = null) } }
-        watch(confirmPassword) { _uiState.update { it.copy(confirmPasswordError = null) } }
+        watch(password) {
+            _uiState.update { it.copy(passwordError = null, confirmPasswordError = it.confirmPasswordError.afterPasswordEdit(), error = it.error.afterEdit()) }
+        }
+        watch(confirmPassword) { _uiState.update { it.copy(confirmPasswordError = null, error = it.error.afterEdit()) } }
     }
+
+    /** What signing out instead would delete from this phone. */
+    val unsent: StateFlow<UnsentWork> = unsentWork.observeAll().stateIn(viewModelScope, SharingStarted.Eagerly, UnsentWork())
 
     fun save() {
         if (_uiState.value.isSaving) return

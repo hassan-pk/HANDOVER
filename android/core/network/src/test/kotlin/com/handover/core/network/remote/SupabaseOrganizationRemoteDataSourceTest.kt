@@ -135,4 +135,20 @@ class SupabaseOrganizationRemoteDataSourceTest {
         val remote = remote { jsonResponse(HttpStatusCode.InternalServerError, """{"error":{"code":"INTERNAL","message":"x"}}""") }
         assertTrue((remote.signUpWithInvitation(token, "Ivy", "correct horse") as Outcome.Failure).error is AppError.Unexpected)
     }
+
+    @Test
+    fun theNameIsChangedOnTheOwnProfileOnly() = runTest {
+        val remote = remote { jsonResponse(HttpStatusCode.OK, """[{"id":"u1","full_name":"Sam Lee","email":"sam@example.com"}]""") }
+        assertEquals("Sam Lee", (remote.updateFullName("u1", "Sam Lee") as Outcome.Success).value.fullName)
+        val request = requests.single()
+        assertEquals(HttpMethod.Patch, request.method)
+        assertEquals("eq.u1", request.url.parameters["id"])
+        assertEquals(setOf("full_name"), request.bodyJson().keys)
+    }
+
+    @Test
+    fun aRefusedNameChangeIsAFailure() = runTest {
+        // Row-level security leaves no row to change.
+        assertTrue(remote { jsonResponse(HttpStatusCode.OK, "[]") }.updateFullName("u1", "Sam Lee") is Outcome.Failure)
+    }
 }

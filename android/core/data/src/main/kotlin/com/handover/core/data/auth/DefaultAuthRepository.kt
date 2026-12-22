@@ -37,6 +37,8 @@ internal class DefaultAuthRepository @Inject constructor(
             if (signedIn) SignUpResult.SignedIn else SignUpResult.ConfirmationRequired
         }
 
+    override suspend fun resendConfirmation(email: String): Outcome<Unit> = remote.resendConfirmation(email.trim())
+
     override suspend fun signIn(email: String, password: String): Outcome<Unit> = remote.signIn(email.trim(), password)
 
     override suspend fun signInWithGoogle(idToken: String, rawNonce: String): Outcome<Unit> =

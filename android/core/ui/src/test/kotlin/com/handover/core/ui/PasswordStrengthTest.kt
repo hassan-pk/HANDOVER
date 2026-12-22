@@ -14,12 +14,21 @@ class PasswordStrengthTest {
 
     @Test
     fun `length and variety each add to it`() {
-        assertEquals(1, strength("abcdefgh"))
-        assertEquals(2, strength("abcdefg1"))
-        assertEquals(3, strength("Abcdefg1"))
-        assertEquals(4, strength("Abcdefg1-hijk"))
+        assertEquals(1, strength("kvbmqzxw"))
+        assertEquals(2, strength("kvbmqzx1"))
+        assertEquals(3, strength("Kvbmqzx1"))
+        assertEquals(4, strength("Kvbmqzx1-hijk"))
     }
 
     @Test
     fun `repeating a few characters is weak however long it is`() = assertEquals(1, strength("Aa1-Aa1-Aa1-Aa1-"))
+
+    @Test
+    fun `a common password stays weak with a capital, a number or lookalikes`() {
+        for (password in listOf("Password1", "P@ssw0rd!", "12345678", "Qwerty123", "Welcome2026", "Handover1!")) {
+            assertEquals(password, 1, strength(password))
+        }
+        // Enough of its own around the common word.
+        assertEquals(4, strength("Password-of-my-Kiosk"))
+    }
 }

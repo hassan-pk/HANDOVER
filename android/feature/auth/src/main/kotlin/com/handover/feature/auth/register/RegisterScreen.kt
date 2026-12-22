@@ -33,12 +33,14 @@ import com.handover.core.ui.PasswordStrengthMeter
 import com.handover.core.ui.ValidTick
 import com.handover.core.ui.message
 import com.handover.feature.auth.R
+import com.handover.feature.auth.common.EXAMPLE_SENDER
 import com.handover.feature.auth.common.message
 
 @Composable
 internal fun RegisterRoute(
     onBack: () -> Unit,
     onConfirmationSent: (email: String) -> Unit,
+    onInviteCode: (() -> Unit)? = null,
     viewModel: RegisterViewModel = hiltViewModel(),
 ) {
     val uiState by viewModel.uiState.collectAsStateWithLifecycle()
@@ -56,6 +58,7 @@ internal fun RegisterRoute(
         confirmPassword = viewModel.confirmPassword,
         onRegister = viewModel::register,
         onBack = onBack,
+        onInviteCode = onInviteCode,
     )
 }
 
@@ -68,13 +71,14 @@ internal fun RegisterScreen(
     confirmPassword: TextFieldState,
     onRegister: () -> Unit,
     onBack: () -> Unit,
+    onInviteCode: (() -> Unit)? = null,
 ) {
     val enabled = !uiState.isSubmitting
     FormScreen(
         heading = stringResource(R.string.register_title),
         subtitle = stringResource(R.string.register_subtitle),
         onBack = onBack,
-        hero = { HeroThread("Sara", "Omar", ItemArt.Key) },
+        hero = { HeroThread(EXAMPLE_SENDER, fullName.text.toString(), ItemArt.Key) },
     ) {
         HoTextField(
             state = fullName,
@@ -121,6 +125,9 @@ internal fun RegisterScreen(
             style = HoButtonStyle.Text,
             enabled = enabled,
         )
+        if (onInviteCode != null) {
+            HoButton(stringResource(R.string.auth_have_invite_code), onInviteCode, style = HoButtonStyle.Text, enabled = enabled)
+        }
     }
 }
 

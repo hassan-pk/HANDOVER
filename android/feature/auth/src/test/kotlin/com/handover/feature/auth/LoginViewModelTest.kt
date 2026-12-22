@@ -1,9 +1,12 @@
 package com.handover.feature.auth
 
+import androidx.compose.foundation.text.input.TextFieldState
 import androidx.compose.foundation.text.input.setTextAndPlaceCursorAtEnd
+import androidx.compose.runtime.snapshots.Snapshot
 import com.handover.core.common.result.AppError
 import com.handover.core.common.result.AuthFailure
 import com.handover.core.common.result.Outcome
+import com.handover.core.data.auth.AccountDeletedNotice
 import com.handover.core.testing.MainDispatcherRule
 import com.handover.core.testing.data.FakeAuthRepository
 import com.handover.feature.auth.common.FieldError
@@ -22,9 +25,10 @@ class LoginViewModelTest {
     val mainDispatcherRule = MainDispatcherRule()
 
     private val auth = FakeAuthRepository()
+    private val notice = AccountDeletedNotice()
 
     private fun viewModel(email: String = "sam@example.com", password: String = "secret-pass") =
-        LoginViewModel(auth).apply {
+        LoginViewModel(auth, notice).apply {
             this.email.setTextAndPlaceCursorAtEnd(email)
             this.password.setTextAndPlaceCursorAtEnd(password)
         }
@@ -102,5 +106,34 @@ class LoginViewModelTest {
         vm.signIn()
         assertFalse(vm.onGoogleSignInStarted())
         assertEquals(1, auth.signInCalls.size)
+    }
+
+    /** Types into a field the way the keyboard does: the edit is applied, then observers hear of it. */
+    private fun TextFieldState.type(text: String) {
+        setTextAndPlaceCursorAtEnd(text)
+        Snapshot.sendApplyNotifications()
+    }
+
+    @Test
+    fun `editing a field clears the server's answer but not being offline`() {
+        auth.signInResult = Outcome.Failure(AppError.Auth(AuthFailure.InvalidCredentials))
+        val vm = viewModel()
+        vm.signIn()
+        vm.password.type("another-pass")
+        assertNull(vm.uiState.value.error)
+
+        auth.signInResult = Outcome.Failure(AppError.Network)
+        vm.signIn()
+        vm.password.type("secret-pass")
+        assertEquals(AppError.Network, vm.uiState.value.error)
+    }
+
+    @Test
+    fun `a deleted account is reported until the user goes on`() {
+        notice.show()
+        val vm = viewModel()
+        assertTrue(vm.isAccountDeleted.value)
+        vm.signIn()
+        assertFalse(vm.isAccountDeleted.value)
     }
 }

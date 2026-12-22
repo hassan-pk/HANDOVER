@@ -16,7 +16,9 @@ import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.stringResource
@@ -50,6 +52,8 @@ fun HandoverRoot(viewModel: AppViewModel) {
     val inviteSignIn by viewModel.isInviteSignInChosen.collectAsStateWithLifecycle()
     val inviteSignInEmail by viewModel.inviteSignInEmail.collectAsStateWithLifecycle()
 
+    // "Get started" leads a first-time user to creating an account rather than to "Welcome back".
+    var openRegister by rememberSaveable { mutableStateOf(false) }
     val motion = HandoverTheme.motion
     Surface(modifier = Modifier.fillMaxSize(), color = MaterialTheme.colorScheme.background) {
         AnimatedContent(
@@ -69,7 +73,7 @@ fun HandoverRoot(viewModel: AppViewModel) {
                     title = stringResource(R.string.root_not_configured_title),
                     message = stringResource(R.string.root_not_configured_message),
                 )
-                RootPart.Onboarding -> OnboardingRoute()
+                RootPart.Onboarding -> OnboardingRoute(onGetStarted = { openRegister = true })
                 RootPart.InviteSignup -> screen.inviteToken?.let { token ->
                     InviteSignupRoute(
                         token = token,
@@ -82,6 +86,8 @@ fun HandoverRoot(viewModel: AppViewModel) {
                     hasPendingInvite = screen.inviteToken != null,
                     prefillEmail = inviteSignInEmail.takeIf { screen.inviteToken != null },
                     onBackToInvite = if (screen.inviteToken != null) viewModel::onBackToInviteSignup else null,
+                    openRegister = openRegister && screen.inviteToken == null,
+                    onRegisterOpened = { openRegister = false },
                 )
                 RootPart.PasswordRecovery -> SetNewPasswordRoute(
                     onDone = viewModel::onPasswordRecoveryFinished,

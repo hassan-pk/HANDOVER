@@ -16,12 +16,15 @@ import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.handover.core.designsystem.component.HoButton
 import com.handover.core.designsystem.component.HoTextField
+import com.handover.core.designsystem.illustration.ItemArt
 import com.handover.core.designsystem.theme.HandoverTheme
 import com.handover.core.ui.FormScreen
+import com.handover.core.ui.HeroThread
 import com.handover.core.ui.MessageBanner
 import com.handover.core.ui.message
 import com.handover.feature.auth.R
-import com.handover.feature.auth.common.CheckEmailContent
+import com.handover.feature.auth.common.CheckEmailScreen
+import com.handover.feature.auth.common.EXAMPLE_SENDER
 import com.handover.feature.auth.common.message
 
 @Composable
@@ -39,14 +42,12 @@ internal fun ForgotPasswordScreen(
 ) {
     val sentTo = uiState.sentTo
     if (sentTo != null) {
-        FormScreen(heading = "", onBack = onBack) {
-            CheckEmailContent(
-                title = stringResource(R.string.check_email_title),
-                message = stringResource(R.string.forgot_password_sent, sentTo),
-                hint = stringResource(R.string.check_email_hint),
-                actionLabel = stringResource(R.string.check_email_back_to_sign_in),
-                onAction = onBack,
-            )
+        CheckEmailScreen(
+            message = stringResource(R.string.forgot_password_sent, sentTo),
+            hint = stringResource(R.string.check_email_hint),
+            onBack = onBack,
+        ) {
+            HoButton(stringResource(R.string.check_email_back_to_sign_in), onBack)
         }
         return
     }
@@ -54,6 +55,7 @@ internal fun ForgotPasswordScreen(
         heading = stringResource(R.string.forgot_password_title),
         subtitle = stringResource(R.string.forgot_password_subtitle),
         onBack = onBack,
+        hero = { HeroThread(EXAMPLE_SENDER, "", ItemArt.Key) },
     ) {
         HoTextField(
             state = email,

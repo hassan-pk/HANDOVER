@@ -2,6 +2,7 @@
     <string name="auth_email">Email</string>
     <string name="auth_password">Password</string>
     <string name="auth_or">or</string>
+    <string name="auth_have_invite_code">I have an invitation code</string>
     <string name="auth_pending_invite">Sign in or create an account to accept your invitation.</string>
 
     <string name="auth_error_required">This field is required.</string>
@@ -12,6 +13,7 @@
     </plurals>
     <string name="auth_error_passwords_do_not_match">The passwords don’t match.</string>
     <string name="auth_error_too_long">This is too long.</string>
+    <string name="auth_error_password_too_long">This password is too long. Use at most %1$d characters; accents and emoji count more than once.</string>
 
     <string name="login_title">Welcome back</string>
     <string name="login_subtitle">Sign in to record and confirm handovers.</string>
@@ -20,6 +22,8 @@
     <string name="login_continue_with_google">Continue with Google</string>
     <string name="login_no_account">New to Handover?</string>
     <string name="login_create_account">Create an account</string>
+    <string name="login_send_confirmation">Send the link again</string>
+    <string name="login_account_deleted">Your account was deleted and you are signed out.</string>
 
     <string name="google_error_no_account">No Google account was found on this device. Add one in Settings, or sign in with email.</string>
     <string name="google_error_unavailable">Google sign-in isn’t available right now. Try again, or sign in with email.</string>
@@ -34,7 +38,21 @@
     <string name="register_confirm_password">Confirm password</string>
     <string name="register_create_account">Create account</string>
     <string name="register_have_account">I already have an account</string>
-    <string name="register_confirmation_sent">We sent a confirmation link to %1$s. Open it to activate your account.</string>
+    <string name="register_confirmation_sent">If %1$s is new to Handover, we sent it a confirmation link. Open it to activate your account.</string>
+    <string name="register_confirmation_hint">Open the link on this phone. It can take a minute; check your spam folder too.\n\nNothing arrived? You may already have an account with this address: sign in, or reset your password there.</string>
+
+    <string name="confirm_email_waiting">Open the link sent to %1$s to activate your account. Then sign in.</string>
+    <string name="confirm_email_resent">A new link is on its way if this address still needs confirming.</string>
+    <string name="confirm_email_send_again">Send again</string>
+    <string name="confirm_email_send_again_in">Send again in %1$d s</string>
+    <string name="confirm_email_other_address">Use another address</string>
+
+    <string name="invite_code_title">Open your invitation</string>
+    <string name="invite_code_subtitle">Paste the link or the code you were sent.</string>
+    <string name="invite_code_label">Invitation link or code</string>
+    <string name="invite_code_continue">Continue</string>
+    <string name="invite_code_error_required">Paste your invitation link or code.</string>
+    <string name="invite_code_error_invalid">That doesn’t look like an invitation. Check that you copied all of it.</string>
 
     <string name="forgot_password_title">Reset your password</string>
     <string name="forgot_password_subtitle">Enter your account’s email and we’ll send you a link to choose a new password.</string>

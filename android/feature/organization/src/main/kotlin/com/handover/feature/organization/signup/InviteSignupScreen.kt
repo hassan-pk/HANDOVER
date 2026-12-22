@@ -49,9 +49,10 @@ import com.handover.core.ui.FormScreen
 import com.handover.core.ui.HeroThread
 import com.handover.core.ui.MessageBanner
 import com.handover.core.ui.PasswordStrengthMeter
-import com.handover.core.ui.labelRes
 import com.handover.core.ui.message
+import com.handover.feature.organization.EXAMPLE_SENDER
 import com.handover.feature.organization.R
+import com.handover.feature.organization.asRoleRes
 import com.handover.feature.organization.formatDate
 import java.time.Instant
 
@@ -136,12 +137,12 @@ private fun SignupForm(
     onJoin: () -> Unit,
     onSignIn: () -> Unit,
 ) {
-    val role = stringResource(invitation.role.labelRes())
+    val role = stringResource(invitation.role.asRoleRes())
     FormScreen(
         heading = stringResource(R.string.signup_title, invitation.organizationName),
         subtitle = invitation.invitedByName?.let { stringResource(R.string.signup_subtitle_invited_by, it, role) }
             ?: stringResource(R.string.signup_subtitle, role),
-        hero = { HeroThread(invitation.invitedByName ?: "Sara", "Omar", ItemArt.Key) },
+        hero = { HeroThread(invitation.invitedByName ?: EXAMPLE_SENDER, fullName.text.toString(), ItemArt.Key) },
     ) {
         Column(verticalArrangement = Arrangement.spacedBy(Spacing.md)) {
             HoValueField(
@@ -206,6 +207,7 @@ private fun SignupFieldError.message(): String = when (this) {
     SignupFieldError.NameRequired -> stringResource(R.string.signup_error_name_required)
     SignupFieldError.NameTooLong -> stringResource(R.string.signup_error_name_too_long)
     SignupFieldError.PasswordTooShort -> stringResource(R.string.signup_error_password_too_short)
+    SignupFieldError.PasswordTooLong -> stringResource(R.string.signup_error_password_too_long, Validation.MAX_PASSWORD_BYTES)
 }
 
 @Preview

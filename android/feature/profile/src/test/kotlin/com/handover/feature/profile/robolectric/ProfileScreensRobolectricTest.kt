@@ -1,7 +1,10 @@
 package com.handover.feature.profile.robolectric
 
 import androidx.compose.foundation.text.input.TextFieldState
+import androidx.compose.ui.test.onNodeWithText
 import androidx.test.ext.junit.runners.AndroidJUnit4
+import com.handover.core.model.DeletionBlocker
+import com.handover.core.model.DeletionBlockerCode
 import com.handover.core.model.DeletionPreflight
 import com.handover.core.model.MemberRole
 import com.handover.core.testing.data.membership
@@ -29,7 +32,7 @@ class ProfileScreensRobolectricTest : ScreenTest() {
                 isLoading = false, fullName = "Omar Said", email = "omar@nordbau.example", active = nordbau, totals = ProfileTotals(2, 17, 9),
                 otherOrganizations = listOf(membership("org-2", "Fischer Events", MemberRole.Member)),
             ),
-            { _, _ -> }, {}, {}, {}, {}, {},
+            {}, { _, _ -> }, {}, {}, {}, {}, {},
         )
     }
 
@@ -37,7 +40,33 @@ class ProfileScreensRobolectricTest : ScreenTest() {
     fun deleteAccount() = draw("delete-account") {
         DeleteAccountScreen(
             DeleteAccountUiState(isLoading = false, preflight = DeletionPreflight(true, false, emptyList(), listOf("My Solo Org"), 1, 2)),
-            TextFieldState(), false, {}, {}, {},
+            TextFieldState(), false, "handover.example", {}, {}, {},
         )
+    }
+
+    @Test
+    fun deleteAccountBlocked() {
+        val blockers = listOf(
+            DeletionBlocker(DeletionBlockerCode.MemberHoldsAssets, "org-2", "Fischer Events", "You still hold 2 assets in Fischer Events."),
+            DeletionBlocker(DeletionBlockerCode.OwnerMustTransfer, "org-1", "Nordbau GmbH", "You are the owner of Nordbau GmbH."),
+        )
+        draw("delete-account-blocked") {
+            DeleteAccountScreen(
+                DeleteAccountUiState(isLoading = false, preflight = DeletionPreflight(false, false, blockers, emptyList(), 0, 0), blockers = blockers),
+                TextFieldState(), false, "handover.example", {}, {}, {},
+            )
+        }
+        compose.onNodeWithText("sign in at handover.example", substring = true).assertExists()
+    }
+
+    @Test
+    fun deleteAccountWithUnsentRecords() {
+        draw("delete-account-unsent") {
+            DeleteAccountScreen(
+                DeleteAccountUiState(isLoading = false, preflight = DeletionPreflight(true, false, emptyList(), emptyList(), 0, 0)),
+                TextFieldState(), false, "handover.example", {}, {}, {}, unsentCount = 3,
+            )
+        }
+        compose.onNodeWithText("3 records on this phone never reached the server.", substring = true).assertExists()
     }
 }

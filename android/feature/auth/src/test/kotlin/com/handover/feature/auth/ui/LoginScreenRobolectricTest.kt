@@ -13,6 +13,7 @@ import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performTextClearance
 import androidx.compose.ui.test.performTextInput
 import androidx.test.ext.junit.runners.AndroidJUnit4
+import com.handover.core.data.auth.AccountDeletedNotice
 import com.handover.core.designsystem.theme.HandoverTheme
 import com.handover.core.testing.data.FakeAuthRepository
 import com.handover.feature.auth.login.LoginScreen
@@ -33,7 +34,7 @@ class LoginScreenRobolectricTest {
     val compose = createComposeRule()
 
     private val auth = FakeAuthRepository()
-    private val viewModel = LoginViewModel(auth)
+    private val viewModel = LoginViewModel(auth, AccountDeletedNotice())
 
     private fun show() = compose.setContent {
         val uiState by viewModel.uiState.collectAsState()

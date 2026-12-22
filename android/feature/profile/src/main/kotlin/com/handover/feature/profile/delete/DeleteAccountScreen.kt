@@ -8,8 +8,6 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.text.input.TextFieldState
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.outlined.Block
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
@@ -18,8 +16,11 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalUriHandler
 import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.heading
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.input.KeyboardCapitalization
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
@@ -31,6 +32,7 @@ import com.handover.core.designsystem.component.HoButtonStyle
 import com.handover.core.designsystem.component.HoCard
 import com.handover.core.designsystem.component.HoTextField
 import com.handover.core.designsystem.component.SectionHeader
+import com.handover.core.designsystem.icon.HoIcons
 import com.handover.core.designsystem.theme.HandoverTheme
 import com.handover.core.designsystem.theme.Spacing
 import com.handover.core.model.DeletionBlocker
@@ -53,13 +55,16 @@ fun NavGraphBuilder.deleteAccountScreen(onBack: () -> Unit) {
 @Composable
 internal fun DeleteAccountRoute(onBack: () -> Unit, viewModel: DeleteAccountViewModel = hiltViewModel()) {
     val uiState by viewModel.uiState.collectAsStateWithLifecycle()
+    val unsent by viewModel.unsent.collectAsStateWithLifecycle()
     DeleteAccountScreen(
         uiState = uiState,
         confirmation = viewModel.confirmation,
         isConfirmed = viewModel.isConfirmed(),
+        webHost = viewModel.webHost,
         onDelete = viewModel::delete,
         onReload = viewModel::loadPreflight,
         onBack = onBack,
+        unsentCount = unsent.waiting + unsent.refused,
     )
 }
 
@@ -68,9 +73,11 @@ internal fun DeleteAccountScreen(
     uiState: DeleteAccountUiState,
     confirmation: TextFieldState,
     isConfirmed: Boolean,
+    webHost: String,
     onDelete: () -> Unit,
     onReload: () -> Unit,
     onBack: () -> Unit,
+    unsentCount: Int = 0,
 ) {
     FormScreen(heading = stringResource(R.string.delete_title), onBack = onBack) {
         val preflight = uiState.preflight
@@ -83,22 +90,23 @@ internal fun DeleteAccountScreen(
                 MessageBanner(stringResource(R.string.delete_load_failed) + " " + uiState.loadError.message())
                 HoButton(stringResource(R.string.delete_try_again), onReload)
             }
-            uiState.isBlocked -> Blocked(uiState, onReload)
-            preflight != null -> ReadyToDelete(uiState, preflight, confirmation, isConfirmed, onDelete)
+            uiState.isBlocked -> Blocked(uiState, webHost, onReload)
+            preflight != null -> ReadyToDelete(uiState, preflight, unsentCount, confirmation, isConfirmed, onDelete)
         }
     }
 }
 
 @Composable
-private fun Blocked(uiState: DeleteAccountUiState, onReload: () -> Unit) {
-    Text(stringResource(R.string.delete_blocked_title), style = MaterialTheme.typography.titleMedium)
-    uiState.blockers.forEach { BlockerCard(it) }
+private fun Blocked(uiState: DeleteAccountUiState, webHost: String, onReload: () -> Unit) {
+    Text(stringResource(R.string.delete_blocked_title), style = MaterialTheme.typography.titleMedium, modifier = Modifier.semantics { heading() })
+    uiState.blockers.forEach { BlockerCard(it, webHost) }
     if (uiState.isBlockedByRace) MessageBanner(stringResource(R.string.delete_blocker_race))
     HoButton(stringResource(R.string.delete_check_again), onReload, style = HoButtonStyle.Secondary)
 }
 
 @Composable
-private fun BlockerCard(blocker: DeletionBlocker) {
+private fun BlockerCard(blocker: DeletionBlocker, webHost: String) {
+    val browser = LocalUriHandler.current
     val organization = blocker.organizationName.orEmpty()
     val text = when (blocker.code) {
         DeletionBlockerCode.MemberHoldsAssets -> stringResource(R.string.delete_blocker_holds_assets, organization)
@@ -107,13 +115,21 @@ private fun BlockerCard(blocker: DeletionBlocker) {
     }
     HoCard {
         Row(horizontalArrangement = Arrangement.spacedBy(Spacing.md)) {
-            Icon(Icons.Outlined.Block, contentDescription = null, tint = MaterialTheme.colorScheme.error)
+            Icon(HoIcons.Block, contentDescription = null, tint = MaterialTheme.colorScheme.error)
             Column(verticalArrangement = Arrangement.spacedBy(Spacing.xs)) {
                 Text(text, style = MaterialTheme.typography.bodyLarge)
-                blocker.detail?.takeIf { blocker.code != DeletionBlockerCode.Other }?.let {
-                    Text(it, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                if (blocker.code == DeletionBlockerCode.OwnerMustTransfer) {
+                    Text(stringResource(R.string.delete_blocker_owner_steps, webHost), style = MaterialTheme.typography.bodyLarge)
                 }
             }
+        }
+        if (blocker.code == DeletionBlockerCode.OwnerMustTransfer) {
+            HoButton(
+                stringResource(R.string.delete_open_team),
+                // Without a browser nothing opens; the address is written above.
+                onClick = { runCatching { browser.openUri("https://$webHost/team") } },
+                modifier = Modifier.padding(top = Spacing.md),
+            )
         }
     }
 }
@@ -122,6 +138,7 @@ private fun BlockerCard(blocker: DeletionBlocker) {
 private fun ReadyToDelete(
     uiState: DeleteAccountUiState,
     preflight: DeletionPreflight,
+    unsentCount: Int,
     confirmation: TextFieldState,
     isConfirmed: Boolean,
     onDelete: () -> Unit,
@@ -143,6 +160,7 @@ private fun ReadyToDelete(
     SectionHeader(stringResource(R.string.delete_what_is_kept))
     Bullet(stringResource(R.string.delete_kept_records))
 
+    if (unsentCount > 0) MessageBanner(pluralStringResource(R.plurals.delete_unsent, unsentCount, unsentCount))
     if (uiState.isIncomplete) {
         MessageBanner(stringResource(R.string.delete_incomplete))
     } else {
@@ -182,6 +200,7 @@ private fun DeleteAccountPreview() = HandoverTheme {
         ),
         confirmation = TextFieldState(),
         isConfirmed = false,
+        webHost = "handover.example",
         onDelete = {}, onReload = {}, onBack = {},
     )
 }
@@ -194,6 +213,7 @@ private fun DeleteAccountBlockedPreview() = HandoverTheme {
         uiState = DeleteAccountUiState(isLoading = false, preflight = DeletionPreflight(false, false, listOf(blocker), emptyList(), 0, 0), blockers = listOf(blocker)),
         confirmation = TextFieldState(),
         isConfirmed = false,
+        webHost = "handover.example",
         onDelete = {}, onReload = {}, onBack = {},
     )
 }

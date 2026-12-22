@@ -7,6 +7,7 @@ import com.handover.core.common.result.AppError
 import com.handover.core.common.result.Outcome
 import com.handover.core.data.auth.AuthRepository
 import com.handover.core.ui.form.FieldEdits
+import com.handover.core.ui.form.afterEdit
 import com.handover.feature.auth.common.FieldError
 import com.handover.feature.auth.common.validateEmail
 import dagger.hilt.android.lifecycle.HiltViewModel
@@ -36,7 +37,7 @@ class ForgotPasswordViewModel @Inject constructor(
     val uiState: StateFlow<ForgotPasswordUiState> = _uiState.asStateFlow()
 
     private val edits = FieldEdits(viewModelScope).apply {
-        watch(email) { _uiState.update { it.copy(emailError = null) } }
+        watch(email) { _uiState.update { it.copy(emailError = null, error = it.error.afterEdit()) } }
     }
 
     fun sendResetLink() {

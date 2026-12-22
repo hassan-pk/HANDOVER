@@ -84,8 +84,9 @@ fun HoTextField(
     onKeyboardAction: KeyboardActionHandler? = null,
     leadingIcon: (@Composable () -> Unit)? = null,
     trailingIcon: (@Composable () -> Unit)? = null,
+    interactionSource: MutableInteractionSource? = null,
 ) {
-    val interactions = remember { MutableInteractionSource() }
+    val interactions = interactionSource ?: remember { MutableInteractionSource() }
     BasicTextField(
         state = state,
         modifier = modifier.fieldLayout(error),
