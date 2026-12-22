@@ -24,7 +24,8 @@ How the app implements [docs/api/handovers.md](../api/handovers.md), the Activit
 - Children are keyed to the handover's client id. Acknowledgements keep their `client_id`
   (the sender's and the receiver's idempotency keys), photos their storage path.
 - `sync_state` is `Pending` while a submission, answer or cancellation is queued (“Not sent
-  yet”), `Failed` (“Refused”) with the server's rule code when it was refused, and
+  yet”), `Failed` (“Refused”, or “Could not
+  be sent” without a refusal) with the server's rule code when it was refused, and
   `Recorded` only once the server's answer replaced the local rows.
 
 ## Commands and the outbox
@@ -39,7 +40,8 @@ Each command writes its optimistic rows and its outbox entries in one Room trans
 | Mark read | `MarkNotificationsRead` (the notifications are read locally at once) |
 
 - Uploads use `upsert = false` on deterministic paths; “already exists” is success. A missing file
-  fails with `FILE_MISSING`.
+  fails with `FILE_MISSING`. The sender's signature is `sender.png`; each answer has its own,
+  `receiver-<answer id>.png`, because an uploaded file is never replaced and an answer can be made again.
 - Both client ids are generated once per draft and reused for every retry, so a replay after a lost
   response returns the existing handover. Network errors retry with backoff; rule codes mark the
   handover `Failed`.
@@ -47,7 +49,8 @@ Each command writes its optimistic rows and its outbox entries in one Room trans
   copy removed) or **Discard**. A refused answer or cancellation offers **Retry** or **Remove**
   (back to the server's version). The server's version is read first, and nothing is dropped when that fails. A
   submission with an unknown outcome is looked up before it is discarded, cancelled or resubmitted. A
-  cancellation is not held back by a refusal.
+  cancellation is not held back by a refusal. A submission that failed without a refusal offers **Retry** instead: it is
+  sent again as it is, with the same client id.
 - Upload entries for handovers carry a `bucket` and are routed to the handover handler; asset photo
   uploads keep going to `AssetOutboxHandler`.
 
@@ -87,7 +90,7 @@ After the asset tables, `HandoverPullSyncer` reads:
   (open in a PDF viewer or share through the app's FileProvider; “being generated” until
   `receipt_path` is set), Cancel for the initiator or Manager+,
   also before it is sent: it is then deleted from the phone, or cancelled on the server later if it may have arrived.
-- **Handovers**: Needs my action / In progress / Completed, a search over asset, tag, person and receipt
+- **Handovers**: Needs my action / In progress / Completed, a search over asset, tag, serial number, person and receipt
   number that narrows all three, and on each row the deadline, receipt number and open problems. A chip on
   Completed shows only those with open problems. Until the first sync the tab shows that it is loading, or that nothing
   could be loaded, never that there is nothing. An unsent or

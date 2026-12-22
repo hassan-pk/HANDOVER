@@ -166,7 +166,7 @@ Errors, in the order they are checked:
   "decision": "confirmed | accepted_with_discrepancies | rejected",
   "condition": "new | good | fair | poor | damaged | unusable (required)",
   "notes": "≤2000 | null",
-  "signature_path": "{org}/{handover client_id}/receiver.png | null",
+  "signature_path": "{org}/{handover client_id}/receiver-{answer client_id}.png | null",
   "device_info": {},
   "accessories": [{"id": "accessory uuid of this handover", "present_at_receipt": true}],
   "discrepancies": [{"type": "missing_accessory", "description": "1-1000", "accessory_id": "uuid | null",
@@ -283,7 +283,7 @@ The `send-push` Edge Function sets `pushed_at` once, using the service role.
 | Bucket | Object name | Upload | Read |
 |---|---|---|---|
 | `handover-photos` (5 MB; jpeg, png, webp) | `{org}/{handover client_id}/{uuid}.jpg` | any active member of `{org}` | Manager+ of `{org}`, or a party of the handover whose `client_id` is the second segment |
-| `signatures` (1 MB; png, jpeg, webp) | `{org}/{handover client_id}/{sender\|receiver}.png` | same | same |
+| `signatures` (1 MB; png, jpeg, webp) | `{org}/{handover client_id}/sender.png`, `…/receiver-{answer client_id}.png` (older apps: `receiver.png`) | same | same |
 | `receipts` (10 MB; pdf) | `{org}/{handover id}.pdf` | service role only | Manager+ of `{org}` or a party of that handover |
 
 - Upload **before** calling the RPC. Use `upsert = false`, and treat "already exists" as success.

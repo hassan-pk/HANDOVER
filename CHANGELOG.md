@@ -22,7 +22,8 @@ merged; the app is in device testing with optimized preview builds.
 - A finished handover prints its receipt; until the server has recorded it, the page says so.
 - Asset details show who has had the item, and scanning offers "Details" and "Hand over" at once.
 - Profile: totals, and a choice between light, dark and following the phone.
-- One word for each state everywhere: "Not sent yet" until the server has a record, "Refused" when it did not accept it.
+- One word for each state everywhere: "Not sent yet" until the server has a record, "Refused" when it did not accept it,
+  "Could not be sent" with Retry when it failed for another reason.
 - "Get started" at the end of the introduction opens "Create your account"; "Skip" still opens sign-in.
 - After sign-up the app no longer claims that an email was sent when the address may already have an account.
 - The push notification status is corrected: only the server side exists; the Android app does not receive push yet.
@@ -31,7 +32,7 @@ merged; the app is in device testing with optimized preview builds.
 
 - **Assets:** answer a handover from the scanner or the asset, open a receipt from the list of who has had it, see how
   many assets a filter shows, and whom to ask for an item.
-- **Handovers:** search over asset, tag, person and receipt number; deadlines, receipt numbers and open
+- **Handovers:** search over asset, tag, serial number, person and receipt number; deadlines, receipt numbers and open
   problems in the list; a strip of times on the receipt.
 - **Signature:** type your full name instead of drawing. The receipt PDF labels both "Signature" (not deployed yet).
 - A condition worse than the sender recorded is reported as a problem automatically.
@@ -78,6 +79,10 @@ merged; the app is in device testing with optimized preview builds.
 - The scanner gives no reason against a handover before the server has answered.
 - Members saw "Not assigned" on an asset whose holder they may not see.
 - The asset form asks before it drops unsaved input, and the scanner and the list say when their data is old.
+- Being offline when the login expires no longer signs you out, and nothing is sent without a valid login. Records that
+  an earlier version wrongly marked as refused for that reason are sent again automatically.
+- An answer that is made again has its own signature file.
+- Saving an asset form changes only what you changed, not what someone else changed in the meantime.
 - Offline work is never stuck: editing a refused change corrects and resends it, changes that do not build on
   a refused one are sent, and discarding drops nothing until the server's version has been read.
 - Signing out and deleting the account warn when records on the phone never reached the server.

@@ -21,7 +21,7 @@ the in-app account deletion of [docs/api/account-deletion.md](../api/account-del
   `<photo_client_id>.jpg`, the last segment of the deterministic storage path
   `<org>/<asset id>/<photo_client_id>.jpg`, so local and server rows match.
 - Each row has `sync_state` (`Recorded`, `Pending`, `Failed`) and the server's code when failed. The
-  UI shows `Pending` as “Not sent yet” and `Failed` as “Refused”, never as recorded.
+  UI shows `Pending` as “Not sent yet” and `Failed` as “Refused” or “Could not be sent”, never as recorded.
 
 ## Pull (`PullSyncer`, `PullSyncWorker`)
 
@@ -44,6 +44,12 @@ Triggers: when an organization becomes active, on return to the foreground, pull
 request replaces sync work that waits in backoff, and the periodic pull sends what is queued first.
 Each completed sync also fetches the dashboard summary and stores its time (`observeLastSyncedAt`).
 
+## Session
+
+The stored session decides who is signed in (`SessionKeeper`), not the state of supabase-kt. It ends with a sign-out or
+when the server refuses the refresh token. Offline with an expired login the user therefore stays signed in and can go
+on working; queued work waits. Calls in the user's name go through a client that never falls back to the public key.
+
 ## Push (`OutboxProcessor`, `OutboxWorker`)
 
 Commands write the optimistic row and an outbox entry in one transaction. Entries for the same asset are
@@ -58,11 +64,14 @@ chained with `depends_on`, so they reach the server in order: `CreateAsset` → 
 | `DeleteAssetPhoto` | `DELETE /asset_photos?id=eq.` then the object | a missing object counts as deleted |
 | `SetPrimaryAssetPhoto` | `PATCH /asset_photos` `is_primary=true` | — |
 
-Network and session errors are retried with exponential backoff (the drain stops at the first
+The outbox asks for a valid session before each entry (`SessionGate`): without a login nothing is sent and no
+attempt counts. Network and session errors are retried with exponential backoff (the drain stops at the first
 one); business rules (`P0001`, `42501`) mark the entry `Failed` with its code and mark the asset failed. A
 refused change holds back only what builds on it: everything when the asset itself was refused, else changes to
 the same field or photo. Editing the asset corrects the refused change, which is then sent again
-(`AssetOutbox`). Unexplained errors are retried 5 times. Details offers **Retry** and **Discard**: discard reads
+(`AssetOutbox`). Unexplained errors are retried 5 times; after
+that the app says “Could not be sent” with **Retry**, and “Refused” only when the server gave a reason (`isRefused`).
+Entries that an earlier version sent without a login and then marked refused are found and sent again. Details offers **Retry** and **Discard**: discard reads
 the server's version first and drops nothing when that fails; an asset never recorded is removed.
 
 Captured photos are processed into the cache by `ImageProcessor`, copied to `files/outbox/` before
