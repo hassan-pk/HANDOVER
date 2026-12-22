@@ -21,7 +21,7 @@ tags: [organization]
 - tapOn: "Their email"
 - inputText: ${UI_INVITEE_EMAIL}
 - hideKeyboard
-- tapOn: "Create invitation"
+- tapOn: "Send invitation"
 # The local stack has the email wiring (pg_net + Vault) but no Resend key: the email is queued.
 - extendedWaitUntil:
     visible: "Invitation sent to ${UI_INVITEE_EMAIL}"

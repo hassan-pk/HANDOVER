@@ -28,7 +28,7 @@ tags: [organization, invite]
 - extendedWaitUntil:
     visible: "You.re invited to join ${ORG_NAME}"
     timeout: 60000
-- assertVisible: "Olivia Owner invited you as Member.*"
+- assertVisible: "Olivia Owner invited you as a Member.*"
 - assertVisible: "e•••@example.com"
 - takeScreenshot: 17_invite_signup_form
 - tapOn: "Your name"
