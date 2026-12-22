@@ -1,5 +1,5 @@
 # Offline-first: with the network off, a new asset is saved on the phone and shown honestly as
-# "Not yet recorded" (and is NOT on the server). When the network returns, the outbox sends it and
+# "Not sent yet" (and is NOT on the server). When the network returns, the outbox sends it and
 # the app shows it recorded; the server then has exactly one copy.
 appId: com.handover.app.debug
 tags: [assets, offline, robustness]
@@ -35,7 +35,7 @@ onFlowComplete:
     element: "Offline Laptop ${RUN_ID}"
     direction: UP
     timeout: 15000
-- assertVisible: "Not yet recorded"
+- assertVisible: "Not sent yet"
 - takeScreenshot: 11_offline_list_pending
 - runScript:
     file: ../scripts/assert_asset.js
@@ -44,7 +44,7 @@ onFlowComplete:
       COUNT: "0"
 - setAirplaneMode: disabled
 - extendedWaitUntil:
-    notVisible: "Not yet recorded"
+    notVisible: "Not sent yet"
     timeout: 180000
 - takeScreenshot: 11_offline_recorded_after_reconnect
 - runScript:

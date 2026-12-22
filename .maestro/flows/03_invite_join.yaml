@@ -1,6 +1,6 @@
 # The owner creates an invitation in the app (Profile › Invite people): the server records it and
-# queues the invitation email ("Invitation sent to …"); the link can still be shared (the system
-# share sheet is dismissed). A second invitation is created through the API to capture its one-time
+# queues the invitation email. Without a mail key it cannot be sent, the app says so ("Couldn’t email
+# …"), and the link is shared instead (the system share sheet is dismissed). A second invitation is created through the API to capture its one-time
 # token, and a signed-in user without an organization opens handover://invite/<token>: the
 # invitation is for their address, so it is accepted without a tap ("Joining …").
 appId: com.handover.app.debug
@@ -22,9 +22,10 @@ tags: [organization]
 - inputText: ${UI_INVITEE_EMAIL}
 - hideKeyboard
 - tapOn: "Send invitation"
-# The local stack has the email wiring (pg_net + Vault) but no Resend key: the email is queued.
+# The local stack has the email wiring (pg_net + Vault) but no Resend key. The card says "Invitation
+# sent to …" while the email is queued and, once the app has read the outcome (4 to 12 s later), this:
 - extendedWaitUntil:
-    visible: "Invitation sent to ${UI_INVITEE_EMAIL}"
+    visible: "Couldn.t email ${UI_INVITEE_EMAIL}"
     timeout: 30000
 - takeScreenshot: 03_invite_sent
 # The share-link fallback opens the Android share sheet with the invitation message; close it.
@@ -40,7 +41,7 @@ tags: [organization]
     timeout: 30000
 - takeScreenshot: 03_invite_share_sheet
 - back
-- scrollUntilVisible:          # the pending list is below the "Invitation sent" card
+- scrollUntilVisible:          # the pending list is below that card
     element: ${UI_INVITEE_EMAIL}
     timeout: 30000
 - takeScreenshot: 03_invite_pending

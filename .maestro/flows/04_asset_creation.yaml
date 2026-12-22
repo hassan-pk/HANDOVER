@@ -40,5 +40,5 @@ tags: [assets]
     element: "E2E Laptop ${RUN_ID}"
     direction: UP
     timeout: 30000
-- assertNotVisible: "Not yet recorded"
+- assertNotVisible: "Not sent yet"
 - takeScreenshot: 04_asset_in_list

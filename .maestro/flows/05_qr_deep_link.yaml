@@ -20,6 +20,6 @@ tags: [assets, qr]
 - back
 - openLink: "handover://a/AAAAAAAAAAAAAAAAAAAAAA"
 - extendedWaitUntil:
-    visible: "Not in your organization"
+    visible: "Not in your organization.*"   # one element: "title. message"
     timeout: 60000
 - takeScreenshot: 05_qr_unknown_token
