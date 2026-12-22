@@ -8,6 +8,7 @@ import androidx.compose.ui.text.font.Font
 import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontVariation
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.LineBreak
 import androidx.compose.ui.unit.em
 import androidx.compose.ui.unit.sp
 import com.handover.core.designsystem.R
@@ -24,20 +25,24 @@ private val Onest = FontFamily(
     },
 )
 
-private fun style(size: Int, line: Int, weight: Int, tracking: Double = 0.0) = TextStyle(
+private fun style(size: Int, line: Int, weight: Int, tracking: Double = 0.0, lineBreak: LineBreak = LineBreak.Unspecified) = TextStyle(
     fontFamily = Onest,
     fontWeight = FontWeight(weight),
     fontSize = size.sp,
     lineHeight = line.sp,
     letterSpacing = tracking.em,
+    lineBreak = lineBreak,
 )
 
+/** Large text breaks into lines of similar length, instead of leaving one word on the last line. */
+private fun headline(size: Int, line: Int, tracking: Double) = style(size, line, 700, tracking, LineBreak.Heading)
+
 internal val HandoverTypography = Typography(
-    displaySmall = style(34, 40, 700, -0.025),
-    headlineLarge = style(32, 38, 700, -0.025),
-    headlineMedium = style(28, 34, 700, -0.02),
-    headlineSmall = style(24, 30, 700, -0.02),
-    titleLarge = style(20, 26, 700, -0.01),
+    displaySmall = headline(34, 40, -0.025),
+    headlineLarge = headline(32, 38, -0.025),
+    headlineMedium = headline(28, 34, -0.02),
+    headlineSmall = headline(24, 30, -0.02),
+    titleLarge = headline(20, 26, -0.01),
     titleMedium = style(17, 23, 700, -0.005),
     titleSmall = style(15, 20, 600),
     bodyLarge = style(16, 24, 400),

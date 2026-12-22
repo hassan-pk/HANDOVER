@@ -33,18 +33,19 @@ import androidx.core.view.WindowCompat
 import com.handover.core.designsystem.theme.HandoverTheme
 
 /**
- * Which colour the clock and battery have. Screens with a coloured top ask for one with
- * [StatusBarIcons]; the most recently shown one wins, and without a request it follows the theme.
+ * Which colour the clock, the battery and the navigation buttons have. Screens with a coloured top
+ * ask for one with [StatusBarIcons]; the most recently shown one wins, and without a request they
+ * follow the theme.
  */
 @Stable
 class StatusBarRequests internal constructor() {
-    private class Request(val light: Boolean)
+    internal class Request(val light: Boolean, val wholeScreen: Boolean)
 
     private val requests = mutableStateListOf<Request>()
-    internal val current: Boolean? get() = requests.lastOrNull()?.light
+    internal val current: Request? get() = requests.lastOrNull()
 
-    internal fun add(light: Boolean): () -> Unit {
-        val request = Request(light)
+    internal fun add(light: Boolean, wholeScreen: Boolean): () -> Unit {
+        val request = Request(light, wholeScreen)
         requests += request
         return { requests -= request }
     }
@@ -57,23 +58,28 @@ private val LocalStatusBarRequests = staticCompositionLocalOf<StatusBarRequests?
 fun SystemBarsHost(darkTheme: Boolean, content: @Composable () -> Unit) {
     val requests = remember { StatusBarRequests() }
     val view = LocalView.current
-    val light = requests.current ?: darkTheme
+    val request = requests.current
+    val lightStatus = request?.light ?: darkTheme
+    val lightNavigation = if (request?.wholeScreen == true) request.light else darkTheme
     SideEffect {
         val window = view.context.findActivity()?.window ?: return@SideEffect
         WindowCompat.getInsetsController(window, view).apply {
-            isAppearanceLightStatusBars = !light
-            isAppearanceLightNavigationBars = !darkTheme
+            isAppearanceLightStatusBars = !lightStatus
+            isAppearanceLightNavigationBars = !lightNavigation
         }
     }
     CompositionLocalProvider(LocalStatusBarRequests provides requests, content = content)
 }
 
-/** While this is shown, the status bar has white icons when [light], dark ones otherwise. */
+/**
+ * While this is shown, the status bar has white icons when [light], dark ones otherwise. Set
+ * [wholeScreen] when the colour also reaches behind the navigation buttons at the bottom.
+ */
 @Composable
-fun StatusBarIcons(light: Boolean) {
+fun StatusBarIcons(light: Boolean, wholeScreen: Boolean = false) {
     val requests = LocalStatusBarRequests.current ?: return
-    DisposableEffect(requests, light) {
-        val remove = requests.add(light)
+    DisposableEffect(requests, light, wholeScreen) {
+        val remove = requests.add(light, wholeScreen)
         onDispose(remove)
     }
 }

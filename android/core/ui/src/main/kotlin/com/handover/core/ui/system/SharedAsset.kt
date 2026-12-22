@@ -20,9 +20,9 @@ private val LocalScreenScope = compositionLocalOf<AnimatedVisibilityScope?> { nu
 fun ProvideSharedTransitions(scope: SharedTransitionScope, content: @Composable () -> Unit) =
     CompositionLocalProvider(LocalSharedScope provides scope, content = content)
 
-/** Provided around each destination that takes part. */
+/** Provided around each destination that takes part; with a null [scope] its pictures stay where they are. */
 @Composable
-fun ProvideScreenScope(scope: AnimatedVisibilityScope, content: @Composable () -> Unit) =
+fun ProvideScreenScope(scope: AnimatedVisibilityScope?, content: @Composable () -> Unit) =
     CompositionLocalProvider(LocalScreenScope provides scope, content = content)
 
 /**

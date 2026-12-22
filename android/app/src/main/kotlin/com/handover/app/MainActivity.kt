@@ -1,13 +1,15 @@
 package com.handover.app
 
 import android.content.Intent
-import android.os.Build
+import android.graphics.Color
 import android.os.Bundle
 import androidx.activity.ComponentActivity
+import androidx.activity.SystemBarStyle
 import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
 import androidx.activity.viewModels
 import androidx.compose.foundation.isSystemInDarkTheme
+import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
@@ -46,8 +48,6 @@ class MainActivity : ComponentActivity() {
         // Keep the splash up until we know which part of the app to show, and in which colours.
         splashScreen.setKeepOnScreenCondition { viewModel.uiState.value == RootState.Loading || appearance == null }
         enableEdgeToEdge()
-        // Screens draw behind the navigation bar themselves; no grey strip over them.
-        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) window.isNavigationBarContrastEnforced = false
         // After a configuration change the link was already handled.
         if (savedInstanceState == null) handleLink(intent)
         setContent {
@@ -55,6 +55,13 @@ class MainActivity : ComponentActivity() {
                 Appearance.Light -> false
                 Appearance.Dark -> true
                 Appearance.System, null -> isSystemInDarkTheme()
+            }
+            // Screens draw behind the system bars themselves: no strip over them, in the colours chosen
+            // in the app rather than the phone's. SystemBarsHost then keeps their icons readable.
+            DisposableEffect(darkTheme) {
+                val style = if (darkTheme) SystemBarStyle.dark(Color.TRANSPARENT) else SystemBarStyle.light(Color.TRANSPARENT, Color.TRANSPARENT)
+                enableEdgeToEdge(style, style)
+                onDispose {}
             }
             HandoverTheme(darkTheme = darkTheme) {
                 SystemBarsHost(darkTheme) { HandoverRoot(viewModel) }
