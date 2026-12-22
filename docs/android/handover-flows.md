@@ -70,10 +70,16 @@ After the asset tables, `HandoverPullSyncer` reads:
   “Return” on Home) it starts at Receiver. The type is chosen by `HandoverPolicy` from the asset's
   holder, the user's role and `allow_peer_transfers`; return receivers are Manager+. Condition and
   accessories are prefilled from the last handover. The draft is saved to Room on every change and
-  restored after process death; the signature pad survives through its saver.
+  restored after process death; the signature pad survives through its saver. A draft left unfinished is
+  offered again when the wizard opens (“Go on” or discard).
+- **Signature**: drawn, or the full name typed instead. Both are sent as the same kind of picture, and a typed one carries
+  the words “Typed name”; the data does not tell them apart, so texts only say “Signature of X”.
 - **Receiver**: Inspect (condition, accessory verification, discrepancies, photos, notes) → Decide
-  (Accept, Accept with discrepancies, Reject) following `ResponseRules`. Missing accessories are
-  reported as `missing_accessory` discrepancies automatically.
+  (Accept, Accept with problems, Reject) following `ResponseRules`. The app says “problem” for what the
+  data calls a discrepancy. Missing accessories are reported as `missing_accessory` automatically, and so is a condition
+  worse than the sender's. Accepting is a slide, two taps, or a plain button ([motion.md](motion.md)).
+- **After sending or answering**: “Handover sent” and “on record” appear only once the server has confirmed;
+  until then the page says that it is saved on this phone.
 - **Details**: record banner, time strip (started, confirmed, ended), timeline, parties, both inspections side by side, accessories,
   discrepancies, photos and signatures (downloaded through signed URLs and kept), receipt card
   (open in a PDF viewer or share through the app's FileProvider; “being generated” until

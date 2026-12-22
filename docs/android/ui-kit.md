@@ -17,7 +17,7 @@ Add them to a feature module with `implementation(projects.core.ui)` / `implemen
 
 ```kotlin
 val signature = rememberSignaturePadState()          // survives rotation
-SignaturePad(signature)                               // "Sign here" hint, Clear button
+SignaturePad(signature)                               // "Sign here" hint, Clear button, "Type your name instead"
 HoButton("Confirm", onClick = { upload(signature.exportPng()) }, enabled = !signature.isEmpty)
 ```
 
@@ -112,7 +112,8 @@ Who hands what to whom, as a picture. Decorative: always say it in text too. See
 
 ### PrintedReceipt / Stamp
 
-The paper slip on the success screen, and the "Completed" stamp on a receipt.
+The paper slip on the success screen, and the "Completed" stamp on a receipt. The stamp is at rest; pass
+`fresh = true` only when the record ended in front of the user.
 
 ### Navigator
 

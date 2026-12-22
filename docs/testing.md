@@ -39,7 +39,7 @@ ubuntu-latest (KVM enabled)
 │   └─ scripts/e2e/run-on-emulator.sh
 │        1. ./gradlew connectedDebugAndroidTest     Room migration + DAO tests (core:database)
 │        2. adb install app-debug.apk
-│        3. scripts/e2e/run-maestro.sh               Maestro flows (requires-m4 excluded)
+│        3. scripts/e2e/run-maestro.sh               all Maestro flows, on the preview (R8) APK
 │        4. adb logcat (streamed + final `logcat -d`)
 ├─ scripts/e2e/summarize.py           job summary: PASSED / FAILED / NOT RUN per test and flow
 └─ artifacts (always uploaded)
@@ -48,11 +48,6 @@ ubuntu-latest (KVM enabled)
      e2e-logs                   build/e2e: logcat, Supabase container logs, functions-serve.log,
                                 pg_net responses, stage logs, receipt PDF, summary.md
 ```
-
-On the `claude/e2e-ci` branch the job also runs as a second matrix variant, **`m4-preview`**: the
-same harness and backend, but `android/` is taken from `claude/m4-android` and every flow runs,
-including `requires-m4` (`.maestro/config-full.yaml`). Its summary and artifacts
-(`e2e-m4-preview-*`) are reported separately; the `main` variant is the one of record.
 
 The job fails if the backend checks or any emulator stage (instrumented tests, install, Maestro)
 failed. Each stage still runs when an earlier one failed, so one failure does not hide the others.
@@ -130,7 +125,7 @@ free plan's 3-member limit does not interfere. The owner also creates `QR Laptop
 
 ```
 .maestro/
-├─ config.yaml          workspace config: flows/*, excludes tag requires-m4, fixed order
+├─ config.yaml          workspace config: flows/*, fixed order
 ├─ flows/               one file per scenario (the JUnit test name is the file name)
 ├─ subflows/            fresh_start, login, login_no_org, sign_in, fill_asset_form, open_add_asset
 └─ scripts/             JavaScript backend assertions (Maestro `runScript` + `http`)
@@ -165,7 +160,7 @@ free plan's 3-member limit does not interfere. The owner also creates `QR Laptop
 | `03_invite_join` | owner creates an invitation in Profile › Invite people → "Invitation sent to …" (emailed), then the **Share link** fallback (share sheet dismissed); a signed-in user without an org opens `handover://invite/<token>` for their own address and is joined without a tap | pending invitation; new active member |
 | `04_asset_creation` | add asset with fields → recorded (server tag `AST-…`, QR label) → in list | exactly one row, tag, QR token, serial |
 | `05_qr_deep_link` | `handover://a/<qr_token>` resolves to Asset details; an unknown token shows "Not in your organization" | (seeded asset) |
-| `06`–`10`, `14` | handover initiation, acceptance, rejection, return, receipt, conflicting handovers | tagged `requires-m4`, excluded (see below) |
+| `06`–`10`, `14` | handover initiation, acceptance, rejection, return, receipt, conflicting handovers (see below) | handover status, receipt |
 | `11_offline_asset` | airplane mode → asset saved on the phone as "Not yet recorded" and absent from the server → network back → recorded | 0 rows offline, 1 row after |
 | `12_duplicate_submission` | "Save asset" tapped twice quickly → one asset | exactly one row |
 | `13_member_permissions` | a member sees assets but no "Add asset", no Edit / More actions, no "Invite people" | member `create_asset`, direct insert and `create_invitation` are refused |
@@ -177,16 +172,16 @@ free plan's 3-member limit does not interfere. The owner also creates `QR Laptop
 label). It is reported as NOT RUN; flow 05 covers everything after the decode (the QR content is the
 same `handover://a/<token>` link).
 
-**M4 flows** (`06_handover_initiation`, `07_receiver_acceptance`, `08_rejection`, `09_return`,
-`10_receipt_generation`, `14_conflicting_handovers`) use the texts and navigation of
-`claude/m4-android` (`feature/handover` strings, `docs/android/handover-flows.md`): Asset details ›
-Hand over / Return → wizard (Receiver › Inspection › Review › "Confirm handover") → "Handover sent";
-Handovers tab → handover › "Inspect and respond" → Continue → Accept / Reject → "Answer sent";
+**Handover flows** (`06_handover_initiation`, `07_receiver_acceptance`, `08_rejection`, `09_return`,
+`10_receipt_generation`, `14_conflicting_handovers`) use the texts of
+`feature/handover` ([android/handover-flows.md](android/handover-flows.md)): Asset details ›
+Hand over / Return → wizard (Receiver › Inspection › Review › "Confirm handover") → "Handover sent",
+which appears only once the server has confirmed;
+Handovers tab → handover › "Inspect and respond" → Continue → "Accept", or "Reject and say why"
+with a reason → "Your answer is part of the record.";
 `handover://h/<id>` → receipt card ("Receipt <number>", "Open PDF"). State they need (a pending or
 completed handover) is prepared through the M3 RPCs as the seeded users
 (`m4_handover_via_api.js`), and results are checked on the server (`m4_assert_handover.js`).
-On `main` they are tagged `requires-m4` and excluded (NOT RUN, "feature not merged"); the
-`m4-preview` variant runs them. When M4 merges: drop the tag and the `excludeTags` entry.
 
 The email's link is the App Link `https://<web>/invite/<token>`; it opens the same screen as
 `handover://invite/<token>`. The emulator cannot verify the App Link (the CI debug key is not in
@@ -211,7 +206,7 @@ SUPABASE_ANON_KEY="$(sed -n 's/^ANON_KEY=//p' ../build/e2e/seed.env)" \
   ./gradlew installDebug
 cd ..
 
-scripts/e2e/run-maestro.sh                      # all non-M4 flows, results in build/maestro
+scripts/e2e/run-maestro.sh                      # all flows, results in build/maestro
 scripts/e2e/run-maestro.sh --include-tags assets            # a subset
 MAESTRO_TARGET=.maestro/flows/04_asset_creation.yaml scripts/e2e/run-maestro.sh   # one flow
 ```
@@ -219,9 +214,6 @@ MAESTRO_TARGET=.maestro/flows/04_asset_creation.yaml scripts/e2e/run-maestro.sh 
 `local.properties` wins over the environment variables: comment out `supabase.url` / `supabase.anonKey`
 there (or point them at the local stack) before building. On a physical device use
 `adb reverse tcp:54321 tcp:54321` and `SUPABASE_URL=http://localhost:54321` (also allowed in debug).
-
-`maestro test .maestro/flows` (the folder, without the workspace config) works too, but then runs the
-M4 flows as well unless you add `--exclude-tags requires-m4`.
 
 `scripts/e2e/run-on-emulator.sh` runs the whole device part (instrumented tests, install, Maestro,
 logcat) against whatever device `adb` sees, exactly as CI does.
@@ -254,7 +246,7 @@ With an emulator running and the app installed (as above), an agent can inspect 
 to find the exact texts to select, try steps interactively, and then write them down as a flow in
 `.maestro/flows`. The flow file in the repository, run by CI, remains the test of record.
 
-## Status (last CI run)
+## Status on 2026-12-11 (before the redesign)
 
 
 Run [48889407883](https://github.com/hassan-pk/HANDOVER/actions/runs/48889407883) on `claude/e2e-ci`

@@ -17,8 +17,8 @@ merged; the app is in device testing with optimized preview builds.
   on its way. Every screen was rebuilt on it, in light and dark.
 - **New bottom bar:** Home, Assets, Scan, Handovers, Profile. Activity moved behind the bell on Home.
 - Home greets you and puts the first handover waiting for you on top.
-- Accepting is a slide, so it cannot happen by a stray tap; it stays a button for screen readers and
-  when animations are off. Rejecting asks for the reason in one step.
+- Accepting is a slide, or a tap and a second tap to confirm, so it cannot happen by accident; it stays a button
+  for screen readers and when animations are off. Rejecting asks for the reason in one step.
 - A finished handover prints its receipt; until the server has recorded it, the page says so.
 - Asset details show who has had the item, and scanning offers "Details" and "Hand over" at once.
 - Profile: totals, and a choice between light, dark and following the phone.
@@ -30,6 +30,9 @@ merged; the app is in device testing with optimized preview builds.
 
 - **Handovers:** search over asset, tag, person and receipt number; deadlines, receipt numbers and open
   problems in the list; a strip of times on the receipt.
+- **Signature:** type your full name instead of drawing. The receipt PDF labels both "Signature" (not deployed yet).
+- A condition worse than the sender recorded is reported as a problem automatically.
+- An unfinished handover is offered again when you start a new one.
 - **Home:** unsent and refused records with a way to each, and "Add your first asset" for managers of an empty
   organization.
 - **Sign-in:** send the confirmation link again, and open an invitation by pasting its link or code. An
@@ -67,6 +70,9 @@ merged; the app is in device testing with optimized preview builds.
   a refused one are sent, and discarding drops nothing until the server's version has been read.
 - Signing out and deleting the account warn when records on the phone never reached the server.
 - Unsent and refused handovers were called "Waiting for response".
+- The handover wizard crashed when there was nobody to hand to.
+- "Handover sent" and "on record" appear only after the server has confirmed; before, the page says "Saved on this
+  phone". The app says "problems" everywhere instead of "discrepancies".
 - A double tap could open a screen twice or close Home and leave an empty page.
 - Accessibility: contrast, visible keyboard focus, headings, announcements, and layouts at double-size text and in
   landscape.

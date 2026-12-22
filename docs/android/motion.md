@@ -124,7 +124,8 @@ text next to it says who hands what to whom. It is mirrored in right-to-left lay
 ### Slide to accept
 
 Accepting moves responsibility to another person, so it takes a deliberate gesture. `SlideToConfirm`
-confirms when the handle is let go past 86 % of the track, and springs back otherwise. The handle nudges
+confirms when the handle is let go past 86 % of the track, and springs back otherwise. Tapping it, or Enter on a
+keyboard, asks to tap again and then confirms; the second tap of a hasty double tap does not count. The handle nudges
 once when the control becomes available. For assistive technology it is one button with a plain name
 ("Accept"), and with reduced motion it is drawn as that button. The E2E emulator runs with animations
 off, so the flows tap the button; the gesture is covered by `SlideToConfirmRobolectricTest`.
