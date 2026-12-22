@@ -18,14 +18,10 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.layout.windowInsetsPadding
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.text.input.TextFieldLineLimits
 import androidx.compose.foundation.text.input.rememberTextFieldState
 import androidx.compose.foundation.verticalScroll
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.outlined.ErrorOutline
-import androidx.compose.material.icons.outlined.Share
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Scaffold
@@ -94,6 +90,7 @@ import com.handover.core.ui.receipt.ReceiptStatusBanner
 import com.handover.core.ui.receipt.ReceiptSyncState
 import com.handover.core.ui.receipt.Stamp
 import com.handover.core.ui.syncErrorMessageRes
+import com.handover.core.ui.system.sideInsets
 import com.handover.core.ui.thread.HandoverThread
 import com.handover.core.ui.thread.ThreadStage
 import com.handover.core.ui.time.Moments
@@ -106,7 +103,6 @@ import com.handover.feature.handover.common.problemsLabel
 import com.handover.feature.handover.common.receiptSyncState
 import com.handover.feature.handover.common.receiver
 import com.handover.feature.handover.common.sender
-import com.handover.feature.handover.common.sideInsets
 import com.handover.feature.handover.common.stateLabelRes
 import com.handover.feature.handover.common.stateTone
 import com.handover.feature.handover.common.tone
@@ -198,7 +194,7 @@ internal fun HandoverDetailsScreen(
     var confirmDiscard by rememberSaveable { mutableStateOf(false) }
     val details = uiState.details
     Scaffold(
-        modifier = Modifier.background(MaterialTheme.colorScheme.background).windowInsetsPadding(sideInsets),
+        modifier = Modifier.background(MaterialTheme.colorScheme.background).sideInsets(),
         containerColor = MaterialTheme.colorScheme.background,
         snackbarHost = { SnackbarHost(snackbarHostState) },
         topBar = {
@@ -216,7 +212,7 @@ internal fun HandoverDetailsScreen(
                 when {
                     key == 0 -> LoadingState()
                     key == 1 || details == null -> EmptyState(
-                        Icons.Outlined.ErrorOutline,
+                        HoIcons.Error,
                         stringResource(R.string.details_not_found_title),
                         uiState.loadError?.message() ?: stringResource(R.string.details_not_found_message),
                     )

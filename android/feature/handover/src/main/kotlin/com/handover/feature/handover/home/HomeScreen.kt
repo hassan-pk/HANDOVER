@@ -19,16 +19,12 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.layout.width
-import androidx.compose.foundation.layout.windowInsetsPadding
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.verticalScroll
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.outlined.CloudOff
-import androidx.compose.material.icons.outlined.ErrorOutline
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.ModalBottomSheet
@@ -102,6 +98,7 @@ import com.handover.core.ui.label
 import com.handover.core.ui.system.HeroStatusBar
 import com.handover.core.ui.system.dockClearance
 import com.handover.core.ui.system.sharedAssetPicture
+import com.handover.core.ui.system.sideInsets
 import com.handover.core.ui.thread.HandoverThread
 import com.handover.core.ui.time.Moments
 import com.handover.core.ui.time.momentLabel
@@ -113,7 +110,6 @@ import com.handover.feature.handover.common.canRespond
 import com.handover.feature.handover.common.labelRes
 import com.handover.feature.handover.common.receiver
 import com.handover.feature.handover.common.sender
-import com.handover.feature.handover.common.sideInsets
 import java.io.File
 import java.time.LocalTime
 
@@ -146,7 +142,7 @@ internal fun HomeScreen(uiState: HomeUiState, actions: HomeActions, onRefresh: (
     val scroll = rememberScrollState()
     val entrance = rememberEntrance(ready = !uiState.isLoading)
     var showUnsent by rememberSaveable { mutableStateOf(false) }
-    val sides = Modifier.windowInsetsPadding(sideInsets)
+    val sides = Modifier.sideInsets()
     var heroHeight by remember { mutableIntStateOf(0) }
     val overHero by remember { derivedStateOf { heroHeight == 0 || scroll.value < heroHeight } }
     Box(Modifier.fillMaxSize().background(MaterialTheme.colorScheme.background)) {
@@ -250,7 +246,7 @@ private fun NeedsYou(uiState: HomeUiState, actions: HomeActions, onRefresh: () -
     Column(
         Modifier
             .fillMaxWidth()
-            .shadow(18.dp, MaterialTheme.shapes.extraLarge, ambientColor = brand.shadow, spotColor = brand.shadow)
+            .shadow(24.dp, MaterialTheme.shapes.extraLarge, ambientColor = brand.shadow, spotColor = brand.shadow)
             .background(brand.raised, MaterialTheme.shapes.extraLarge)
             .animateContentSize(HandoverTheme.motion.size)
             .padding(18.dp),
@@ -347,7 +343,7 @@ private fun UnsentLines(unsent: UnsentWork, onOpen: () -> Unit, modifier: Modifi
         listOfNotNull(
             if (unsent.refused == 0) null else ({
                 HoListRow(
-                    Icons.Outlined.ErrorOutline,
+                    HoIcons.Error,
                     pluralStringResource(R.plurals.home_unsent_refused, unsent.refused, unsent.refused),
                     subtitle = stringResource(R.string.home_unsent_refused_detail),
                     tint = MaterialTheme.colorScheme.error,
@@ -356,7 +352,7 @@ private fun UnsentLines(unsent: UnsentWork, onOpen: () -> Unit, modifier: Modifi
             }),
             if (unsent.waiting == 0) null else ({
                 HoListRow(
-                    Icons.Outlined.CloudOff,
+                    HoIcons.CloudOff,
                     pluralStringResource(R.plurals.home_unsent_waiting, unsent.waiting, unsent.waiting),
                     subtitle = stringResource(R.string.home_unsent_waiting_detail),
                     onClick = onOpen,

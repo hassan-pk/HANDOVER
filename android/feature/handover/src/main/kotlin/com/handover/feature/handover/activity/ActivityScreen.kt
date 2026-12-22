@@ -11,15 +11,11 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.layout.windowInsetsPadding
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.verticalScroll
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.outlined.History
-import androidx.compose.material.icons.outlined.NotificationsNone
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
@@ -44,6 +40,7 @@ import com.handover.core.designsystem.component.HoSegmentedControl
 import com.handover.core.designsystem.component.ListSkeleton
 import com.handover.core.designsystem.component.StatusTone
 import com.handover.core.designsystem.component.colors
+import com.handover.core.designsystem.icon.HoIcons
 import com.handover.core.designsystem.motion.StateCrossfade
 import com.handover.core.designsystem.motion.animateListItem
 import com.handover.core.designsystem.theme.HandoverTheme
@@ -56,12 +53,12 @@ import com.handover.core.model.NotificationType
 import com.handover.core.model.PartyRole
 import com.handover.core.ui.HoTopAppBar
 import com.handover.core.ui.system.dockClearance
+import com.handover.core.ui.system.sideInsets
 import com.handover.core.ui.time.momentLabel
 import com.handover.feature.handover.R
 import com.handover.feature.handover.common.RefreshNote
 import com.handover.feature.handover.common.icon
 import com.handover.feature.handover.common.labelRes
-import com.handover.feature.handover.common.sideInsets
 import java.time.Instant
 
 /** Activity, behind the bell on Home: in-app notifications and the user's own feed (`my_activity`). */
@@ -99,7 +96,7 @@ internal fun ActivityScreen(
             TextButton(onClick = onMarkAllRead) { Text(stringResource(R.string.activity_mark_all_read)) }
         }
     }
-    Column(Modifier.fillMaxSize().background(MaterialTheme.colorScheme.background).windowInsetsPadding(sideInsets)) {
+    Column(Modifier.fillMaxSize().background(MaterialTheme.colorScheme.background).sideInsets()) {
         HoTopAppBar(stringResource(R.string.activity_title), onBack) { if (!large) markAllRead() }
         // Beside very large text the title would break in the middle of the word.
         if (large) Box(Modifier.padding(horizontal = Spacing.sm)) { markAllRead() }
@@ -139,7 +136,7 @@ private fun Feed(uiState: ActivityUiState, onOpenHandover: (String) -> Unit) {
                 ActivityNote(uiState)
                 // After a failed first load nobody knows whether there is any activity.
                 if (uiState.feed != null) {
-                    EmptyState(Icons.Outlined.History, stringResource(R.string.activity_empty_title), stringResource(R.string.activity_empty_message))
+                    EmptyState(HoIcons.History, stringResource(R.string.activity_empty_title), stringResource(R.string.activity_empty_message))
                 } else {
                     // Still something to pull down on.
                     Box(Modifier.fillMaxSize().verticalScroll(rememberScrollState()))
@@ -256,7 +253,7 @@ private fun Notifications(uiState: ActivityUiState, onOpen: (AppNotification) ->
         Column(Modifier.fillMaxSize().padding(horizontal = Spacing.screen)) {
             ActivityNote(uiState)
             EmptyState(
-                Icons.Outlined.NotificationsNone,
+                HoIcons.Bell,
                 stringResource(R.string.activity_notifications_empty_title),
                 stringResource(R.string.activity_notifications_empty_message),
             )

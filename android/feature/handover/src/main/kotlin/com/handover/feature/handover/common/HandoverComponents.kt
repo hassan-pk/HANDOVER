@@ -7,23 +7,13 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
-import androidx.compose.foundation.layout.WindowInsets
-import androidx.compose.foundation.layout.WindowInsetsSides
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
-import androidx.compose.foundation.layout.only
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.layout.safeDrawing
 import androidx.compose.foundation.layout.safeDrawingPadding
 import androidx.compose.foundation.layout.size
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.outlined.Close
-import androidx.compose.material.icons.outlined.CloudOff
-import androidx.compose.material.icons.outlined.ErrorOutline
-import androidx.compose.material.icons.outlined.PhotoLibrary
-import androidx.compose.material.icons.outlined.ReportProblem
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
@@ -101,11 +91,11 @@ internal fun HandoverTicket(
                                 Text(it, style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
                             }
                         }
-                        problemsLabel(handover)?.let { SyncLine(Icons.Outlined.ReportProblem, it, isError = handover.openProblemCount > 0) }
+                        problemsLabel(handover)?.let { SyncLine(HoIcons.Error, it, isError = handover.openProblemCount > 0) }
                         when (handover.syncState) {
                             SyncState.Recorded -> Unit
-                            SyncState.Pending -> SyncLine(Icons.Outlined.CloudOff, stringResource(R.string.handover_row_saved_locally))
-                            SyncState.Failed -> SyncLine(Icons.Outlined.ErrorOutline, stringResource(R.string.handover_row_failed), isError = true)
+                            SyncState.Pending -> SyncLine(HoIcons.CloudOff, stringResource(R.string.handover_row_saved_locally))
+                            SyncState.Failed -> SyncLine(HoIcons.Error, stringResource(R.string.handover_row_failed), isError = true)
                         }
                         if (large) StatusChip(stringResource(handover.type.labelRes()), handover.type.tone)
                     }
@@ -171,10 +161,6 @@ private fun ticketLine(handover: Handover, myMemberId: String?): String {
     }
     return stringResource(R.string.handovers_who_when, who, moment)
 }
-
-/** Keeps content clear of a side navigation bar or a camera cutout in landscape. */
-internal val sideInsets: WindowInsets
-    @Composable get() = WindowInsets.safeDrawing.only(WindowInsetsSides.Horizontal)
 
 /** When a final handover ended. */
 internal val Handover.endedAt: Instant
@@ -243,7 +229,7 @@ internal fun PhotoCaptureDialog(onPhoto: (File) -> Unit, onError: () -> Unit, on
                 }
                 Row(Modifier.align(Alignment.TopStart).safeDrawingPadding().padding(Spacing.lg), horizontalArrangement = Arrangement.spacedBy(Spacing.sm)) {
                     HoIconButton(HoIcons.Close, stringResource(R.string.handover_photo_close), onDismiss)
-                    HoIconButton(Icons.Outlined.PhotoLibrary, stringResource(R.string.handover_photo_gallery), pickFromGallery)
+                    HoIconButton(HoIcons.Photos, stringResource(R.string.handover_photo_gallery), pickFromGallery)
                 }
             }
         }

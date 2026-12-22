@@ -6,19 +6,11 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.layout.windowInsetsPadding
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.rememberScrollState
-import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.verticalScroll
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.outlined.CheckCircle
-import androidx.compose.material.icons.outlined.HourglassEmpty
-import androidx.compose.material.icons.outlined.Inbox
-import androidx.compose.material.icons.outlined.SearchOff
 import androidx.compose.material3.ExperimentalMaterial3Api
-import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.pulltorefresh.PullToRefreshBox
 import androidx.compose.runtime.Composable
@@ -33,7 +25,6 @@ import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
-import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.unit.dp
 import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
@@ -42,7 +33,7 @@ import com.handover.core.designsystem.component.HoIconButton
 import com.handover.core.designsystem.component.HoIconButtonStyle
 import com.handover.core.designsystem.component.HoSegment
 import com.handover.core.designsystem.component.HoSegmentedControl
-import com.handover.core.designsystem.component.HoTextField
+import com.handover.core.designsystem.component.HoSearchField
 import com.handover.core.designsystem.component.ListSkeleton
 import com.handover.core.designsystem.icon.HoIcons
 import com.handover.core.designsystem.illustration.ItemArt
@@ -56,11 +47,11 @@ import com.handover.core.model.HandoverSegment
 import com.handover.core.ui.TabHeader
 import com.handover.core.ui.rememberSyncedTextFieldState
 import com.handover.core.ui.system.dockClearance
+import com.handover.core.ui.system.sideInsets
 import com.handover.feature.handover.R
 import com.handover.feature.handover.common.HandoverTicket
 import com.handover.feature.handover.common.RefreshNote
 import com.handover.feature.handover.common.canRespond
-import com.handover.feature.handover.common.sideInsets
 
 /** The Handovers tab: For you / In progress / Completed. */
 @Composable
@@ -96,7 +87,7 @@ internal fun HandoversScreen(
 ) {
     val entrance = rememberEntrance(ready = !uiState.isLoading)
     var searching by rememberSaveable { mutableStateOf(uiState.query.isNotEmpty()) }
-    Column(Modifier.fillMaxSize().background(MaterialTheme.colorScheme.background).windowInsetsPadding(sideInsets)) {
+    Column(Modifier.fillMaxSize().background(MaterialTheme.colorScheme.background).sideInsets()) {
         TabHeader(stringResource(R.string.handovers_title)) {
             HoIconButton(
                 if (searching) HoIcons.Close else HoIcons.Search,
@@ -118,6 +109,7 @@ internal fun HandoversScreen(
                     // The archive only counts when it says how much a search found.
                     count = if (segment == HandoverSegment.Completed && uiState.query.isBlank()) 0 else count,
                     description = pluralStringResource(R.plurals.handovers_segment_count, count, label, count),
+                    needsAction = segment == HandoverSegment.NeedsMyAction,
                 )
             },
             selectedIndex = uiState.segment.ordinal,
@@ -137,12 +129,12 @@ internal fun HandoversScreen(
                 1 -> Column(Modifier.fillMaxSize().padding(bottom = dockClearance())) {
                     RefreshNote(uiState.refreshError, stringResource(R.string.handovers_offline), Modifier.padding(horizontal = Spacing.screen, vertical = Spacing.xs))
                     if (uiState.query.isNotBlank()) {
-                        EmptyState(Icons.Outlined.SearchOff, stringResource(R.string.handovers_no_match_title), stringResource(R.string.handovers_no_match_message))
+                        EmptyState(HoIcons.SearchOff, stringResource(R.string.handovers_no_match_title), stringResource(R.string.handovers_no_match_message))
                     } else EmptyState(
                         icon = when (uiState.segment) {
-                            HandoverSegment.NeedsMyAction -> Icons.Outlined.Inbox
-                            HandoverSegment.InProgress -> Icons.Outlined.HourglassEmpty
-                            HandoverSegment.Completed -> Icons.Outlined.CheckCircle
+                            HandoverSegment.NeedsMyAction -> HoIcons.Inbox
+                            HandoverSegment.InProgress -> HoIcons.Hourglass
+                            HandoverSegment.Completed -> HoIcons.CheckCircle
                         },
                         art = when (uiState.segment) {
                             HandoverSegment.NeedsMyAction -> ItemArt.Box
@@ -181,12 +173,10 @@ private fun SearchField(query: String, onSearch: (String) -> Unit) {
     val focus = remember { FocusRequester() }
     // Opened by a tap on the search button, so typing can start at once.
     LaunchedEffect(Unit) { if (query.isEmpty()) focus.requestFocus() }
-    HoTextField(
+    HoSearchField(
         state = state,
         label = stringResource(R.string.handovers_search),
         modifier = Modifier.padding(horizontal = Spacing.screen, vertical = Spacing.xs).focusRequester(focus),
-        leadingIcon = { Icon(HoIcons.Search, contentDescription = null) },
-        keyboardOptions = KeyboardOptions(imeAction = ImeAction.Search),
     )
 }
 

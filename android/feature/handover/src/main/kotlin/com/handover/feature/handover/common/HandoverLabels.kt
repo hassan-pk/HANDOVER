@@ -1,8 +1,6 @@
 package com.handover.feature.handover.common
 
 import androidx.annotation.StringRes
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.outlined.Schedule
 import androidx.compose.ui.graphics.vector.ImageVector
 import com.handover.core.designsystem.component.StatusTone
 import com.handover.core.designsystem.icon.HoIcons
@@ -134,7 +132,7 @@ internal val HandoverEvent.icon: ImageVector
         HandoverEvent.Requested -> HoIcons.Swap
         HandoverEvent.Completed, HandoverEvent.Returned -> HoIcons.Check
         HandoverEvent.Rejected, HandoverEvent.Cancelled -> HoIcons.Close
-        HandoverEvent.Expired -> Icons.Outlined.Schedule
+        HandoverEvent.Expired -> HoIcons.Clock
         HandoverEvent.Created, HandoverEvent.Archived, HandoverEvent.Restored -> HoIcons.Box
         HandoverEvent.Updated, HandoverEvent.StatusChanged, HandoverEvent.Other -> HoIcons.Edit
     }
