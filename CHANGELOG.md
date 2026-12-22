@@ -28,6 +28,8 @@ merged; the app is in device testing with optimized preview builds.
 
 ### Added
 
+- **Assets:** answer a handover from the scanner or the asset, open a receipt from the list of who has had it, see how
+  many assets a filter shows, and whom to ask for an item.
 - **Handovers:** search over asset, tag, person and receipt number; deadlines, receipt numbers and open
   problems in the list; a strip of times on the receipt.
 - **Signature:** type your full name instead of drawing. The receipt PDF labels both "Signature" (not deployed yet).
@@ -66,6 +68,8 @@ merged; the app is in device testing with optimized preview builds.
 
 ### Fixed
 
+- Members saw "Not assigned" on an asset whose holder they may not see.
+- The asset form asks before it drops unsaved input, and the scanner and the list say when their data is old.
 - Offline work is never stuck: editing a refused change corrects and resends it, changes that do not build on
   a refused one are sent, and discarding drops nothing until the server's version has been read.
 - Signing out and deleting the account warn when records on the phone never reached the server.

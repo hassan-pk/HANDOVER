@@ -74,12 +74,22 @@ is not zero, across all organizations on the device.
 WorkManager uses `HandoverWorkerFactory`; the app disables the default initializer and provides
 the configuration from `HandoverApplication`.
 
+## Assets tab and details
+
+- The list says how many assets are shown and because of which filters, and when it was last updated after a refresh
+  that failed. “No assets yet” appears only once the server has said so.
+- An asset with a handover under way says “Pending”. Its details and the scanner then offer “Inspect and respond” to
+  the receiver, and “Open the handover” to others on the details. If the user may not hand it over they say why and whom to ask.
+- The custody chain opens the receipt of each move. Members see only the moves they took part in, and
+  a hidden holder is never shown as “Not assigned”.
+- Leaving the asset form with unsaved input asks first.
+
 ## QR codes
 
 - Scanning: `QrPayload.parse` → `AssetRepository.resolveQr` → Asset details. Online, `resolve_qr`
   decides (an asset of another of the user's organizations switches to it and pulls). Offline, the
   token is looked up among stored assets; otherwise the scanner says it cannot check now. A scan fails, and can
-  be tried again, when its asset could not be pulled.
+  be tried again, when its asset could not be pulled. An answer from this phone's data says when it was last checked.
 - `handover://a/<token>` opens the same resolution; a link opened while signed out waits, like an
   invite, until the main screen is shown.
 - Labels are rendered by `QrLabelExporter` (PNG or PDF) and shared with the system share sheet.
