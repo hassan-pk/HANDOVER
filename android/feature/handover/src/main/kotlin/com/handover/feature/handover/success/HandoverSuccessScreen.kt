@@ -172,7 +172,7 @@ private fun OnRecord(uiState: HandoverSuccessUiState, details: HandoverDetails, 
     // Where the receiver's avatar is on this page: the seal and the confetti start there.
     var page by remember { mutableStateOf<LayoutCoordinates?>(null) }
     var receiverAt by remember { mutableStateOf(Offset.Zero) }
-    StatusBarIcons(light = true)
+    StatusBarIcons(light = true, wholeScreen = true)
     Box(
         Modifier.fillMaxSize().onGloballyPositioned { page = it }.background(field).drawBehind {
             val centre = Offset(size.width / 2, size.width * 0.34f + 24.dp.toPx())

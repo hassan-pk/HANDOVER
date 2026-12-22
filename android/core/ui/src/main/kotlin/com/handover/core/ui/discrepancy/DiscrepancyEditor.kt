@@ -16,8 +16,6 @@ import androidx.compose.foundation.text.input.TextFieldLineLimits
 import androidx.compose.foundation.text.input.TextFieldState
 import androidx.compose.foundation.text.input.clearText
 import androidx.compose.foundation.text.input.maxLengthTrim
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.outlined.Delete
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
@@ -293,7 +291,7 @@ private fun DiscrepancyCard(item: DiscrepancyDraft, accessoryName: String?, enab
                 }
             }
             IconButton(onClick = onRemove, enabled = enabled) {
-                Icon(Icons.Outlined.Delete, contentDescription = stringResource(R.string.ui_discrepancy_remove, item.type.label()))
+                Icon(HoIcons.Delete, contentDescription = stringResource(R.string.ui_discrepancy_remove, item.type.label()))
             }
         }
     }

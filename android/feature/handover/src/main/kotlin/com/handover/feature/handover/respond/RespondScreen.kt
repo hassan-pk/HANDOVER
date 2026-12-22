@@ -18,8 +18,6 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.text.input.TextFieldLineLimits
 import androidx.compose.foundation.verticalScroll
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.outlined.SearchOff
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.ModalBottomSheet
@@ -48,6 +46,7 @@ import com.handover.core.designsystem.component.HoTextField
 import com.handover.core.designsystem.component.LoadingState
 import com.handover.core.designsystem.component.SectionHeader
 import com.handover.core.designsystem.component.SlideToConfirm
+import com.handover.core.designsystem.icon.HoIcons
 import com.handover.core.designsystem.illustration.ItemArt
 import com.handover.core.designsystem.motion.sharedAxisEnter
 import com.handover.core.designsystem.motion.sharedAxisExit
@@ -78,8 +77,7 @@ import com.handover.core.ui.signature.SignaturePad
 import com.handover.core.ui.signature.SignaturePadState
 import com.handover.core.ui.signature.rememberSignaturePadState
 import com.handover.core.ui.step.StepIndicator
-import com.handover.core.ui.step.rememberStepMoved
-import com.handover.core.ui.step.stepFocus
+import com.handover.core.ui.system.screenInsets
 import com.handover.core.ui.thread.HandoverThread
 import com.handover.feature.handover.R
 import com.handover.feature.handover.common.PhotoCaptureDialog
@@ -140,7 +138,6 @@ internal fun RespondScreen(uiState: RespondUiState, actions: RespondActions) {
     var showReject by rememberSaveable { mutableStateOf(false) }
     val answering = uiState.isAnswering
     val deciding = answering && uiState.form.step == RespondStep.Decide
-    val moved = rememberStepMoved(uiState.form.step)
     // Leaving keeps a problem that is typed but not added: it goes into the saved answer.
     val leave = {
         if (problem.hasContent) problem.take()?.let(actions.onAddDiscrepancy)
@@ -149,6 +146,7 @@ internal fun RespondScreen(uiState: RespondUiState, actions: RespondActions) {
     BackHandler(onBack = leave)
     Scaffold(
         containerColor = MaterialTheme.colorScheme.background,
+        contentWindowInsets = screenInsets,
         topBar = {
             Column {
                 HoTopAppBar(stringResource(if (deciding) R.string.respond_decide_heading else R.string.respond_title), leave)
@@ -169,12 +167,12 @@ internal fun RespondScreen(uiState: RespondUiState, actions: RespondActions) {
             when {
                 uiState.isLoading -> LoadingState()
                 uiState.details == null -> EmptyState(
-                    Icons.Outlined.SearchOff,
+                    HoIcons.SearchOff,
                     stringResource(R.string.details_not_found_title),
                     stringResource(R.string.details_not_found_message),
                 )
                 !answering -> EmptyState(
-                    Icons.Outlined.SearchOff,
+                    HoIcons.SearchOff,
                     stringResource(R.string.respond_unavailable_title),
                     stringResource(R.string.respond_unavailable_message),
                 )
@@ -189,8 +187,8 @@ internal fun RespondScreen(uiState: RespondUiState, actions: RespondActions) {
                         modifier = Modifier.weight(1f),
                     ) { step ->
                         when (step) {
-                            RespondStep.Inspect -> InspectStep(uiState, problem, actions, moved)
-                            RespondStep.Decide -> DecideStep(uiState, signature, moved)
+                            RespondStep.Inspect -> InspectStep(uiState, problem, actions)
+                            RespondStep.Decide -> DecideStep(uiState, signature)
                         }
                     }
                 }
@@ -298,7 +296,7 @@ private fun RejectSheet(uiState: RespondUiState, onNotesChange: (String) -> Unit
 }
 
 @Composable
-private fun InspectStep(uiState: RespondUiState, problem: DiscrepancyEditorState, actions: RespondActions, moved: Boolean) {
+private fun InspectStep(uiState: RespondUiState, problem: DiscrepancyEditorState, actions: RespondActions) {
     val details = uiState.details ?: return
     val handover = details.handover
     val sender = details.acknowledgement(PartyRole.Sender)
@@ -313,7 +311,7 @@ private fun InspectStep(uiState: RespondUiState, problem: DiscrepancyEditorState
         val name = handover.assetName ?: stringResource(R.string.handover_unknown_asset)
         StepTitle(
             stringResource(R.string.respond_inspect_heading),
-            Modifier.stepFocus(moved),
+            announce = true,
             subtitle = stringResource(R.string.respond_item_from, name, handover.senderName ?: stringResource(R.string.handover_unknown_person)),
         )
         handover.notes?.let { SenderNotes(it) }
@@ -380,7 +378,7 @@ private fun SenderNotes(notes: String) {
 }
 
 @Composable
-private fun DecideStep(uiState: RespondUiState, signature: SignaturePadState, moved: Boolean) {
+private fun DecideStep(uiState: RespondUiState, signature: SignaturePadState) {
     val handover = uiState.details?.handover ?: return
     val myId = uiState.settings?.myMemberId
     val name = handover.assetName ?: stringResource(R.string.handover_unknown_asset)
@@ -401,7 +399,7 @@ private fun DecideStep(uiState: RespondUiState, signature: SignaturePadState, mo
             val condition = uiState.form.condition?.label()?.lowercase().orEmpty()
             StepTitle(
                 stringResource(if (isReturn) R.string.respond_take_back else R.string.respond_take_over, name),
-                Modifier.stepFocus(moved),
+                announce = true,
                 subtitle = if (count == 0) {
                     stringResource(R.string.respond_summary_clean, condition)
                 } else {

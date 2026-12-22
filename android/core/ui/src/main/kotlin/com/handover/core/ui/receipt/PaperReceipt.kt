@@ -21,8 +21,6 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.outlined.CloudOff
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
@@ -120,7 +118,7 @@ private fun RecordMark(recorded: Boolean) {
     Box(Modifier.size(30.dp), contentAlignment = Alignment.Center) {
         if (!recorded) {
             Box(Modifier.matchParentSize().background(PaperWaiting, CircleShape), contentAlignment = Alignment.Center) {
-                Icon(Icons.Outlined.CloudOff, contentDescription = null, tint = PaperWaitingInk, modifier = Modifier.size(18.dp))
+                Icon(HoIcons.CloudOff, contentDescription = null, tint = PaperWaitingInk, modifier = Modifier.size(18.dp))
             }
         }
         if (pop > 0f) {
@@ -146,7 +144,7 @@ fun PaperCrossfade(text: String, modifier: Modifier = Modifier, content: @Compos
         text,
         modifier,
         transitionSpec = {
-            fadeIn(motion.swapIn) togetherWith fadeOut(motion.swapOut) using SizeTransform(clip = false) { _, _ -> motion.size }
+            fadeIn(motion.arrive()) togetherWith fadeOut(motion.leave()) using SizeTransform(clip = false) { _, _ -> motion.size }
         },
         label = "paper-text",
     ) { content(it) }

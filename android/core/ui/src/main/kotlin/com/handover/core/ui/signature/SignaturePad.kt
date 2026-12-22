@@ -13,8 +13,6 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
-import androidx.compose.foundation.layout.heightIn
-import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.relocation.BringIntoViewRequester
 import androidx.compose.foundation.relocation.bringIntoViewRequester
@@ -22,12 +20,9 @@ import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.text.input.InputTransformation
 import androidx.compose.foundation.text.input.TextFieldState
 import androidx.compose.foundation.text.input.maxLength
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.outlined.Draw
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
-import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.Stable
@@ -68,10 +63,11 @@ import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.core.graphics.createBitmap
 import com.handover.core.designsystem.component.HoButton
+import com.handover.core.designsystem.component.HoButtonEdge
 import com.handover.core.designsystem.component.HoButtonStyle
 import com.handover.core.designsystem.component.HoTextField
+import com.handover.core.designsystem.icon.HoIcons
 import com.handover.core.designsystem.theme.HandoverTheme
-import com.handover.core.designsystem.theme.Sizes
 import com.handover.core.designsystem.theme.Spacing
 import com.handover.core.ui.R
 import java.io.ByteArrayOutputStream
@@ -256,11 +252,14 @@ fun SignaturePad(
         Row(verticalAlignment = Alignment.CenterVertically) {
             Text(title, style = MaterialTheme.typography.titleMedium, modifier = Modifier.weight(1f).semantics { heading() })
             if (!typing) {
-                TextButton(
+                HoButton(
+                    stringResource(R.string.ui_signature_clear),
                     onClick = state::clear,
+                    style = HoButtonStyle.Text,
                     enabled = enabled && state.hasInk,
-                    modifier = Modifier.heightIn(min = Sizes.minTouchTarget),
-                ) { Text(stringResource(R.string.ui_signature_clear)) }
+                    fullWidth = false,
+                    edge = HoButtonEdge.End,
+                )
             }
         }
         if (typing) TypedName(state, enabled, takeFocus = switched) else DrawingArea(state, height, enabled)
@@ -273,8 +272,7 @@ fun SignaturePad(
             style = HoButtonStyle.Text,
             enabled = enabled,
             fullWidth = false,
-            // The words, not their touch area, line up with the pad.
-            modifier = Modifier.offset(x = -Spacing.lg),
+            edge = HoButtonEdge.Start,
         )
     }
 }
@@ -339,7 +337,7 @@ private fun DrawingArea(state: SignaturePadState, height: Dp, enabled: Boolean) 
                 Modifier.align(Alignment.Center),
                 verticalAlignment = Alignment.CenterVertically,
             ) {
-                Icon(Icons.Outlined.Draw, contentDescription = null, tint = quiet)
+                Icon(HoIcons.Signature, contentDescription = null, tint = quiet)
                 Text(
                     stringResource(R.string.ui_signature_hint),
                     color = quiet,

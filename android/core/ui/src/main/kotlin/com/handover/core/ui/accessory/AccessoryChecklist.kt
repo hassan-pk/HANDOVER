@@ -24,10 +24,6 @@ import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.text.input.TextFieldState
 import androidx.compose.foundation.text.input.clearText
 import androidx.compose.foundation.text.input.rememberTextFieldState
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.outlined.Add
-import androidx.compose.material.icons.outlined.Delete
-import androidx.compose.material.icons.outlined.Remove
 import androidx.compose.material3.Checkbox
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
@@ -60,11 +56,13 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
 import com.handover.core.designsystem.component.HoButton
+import com.handover.core.designsystem.component.HoButtonEdge
 import com.handover.core.designsystem.component.HoButtonStyle
 import com.handover.core.designsystem.component.HoCard
 import com.handover.core.designsystem.component.HoTextField
 import com.handover.core.designsystem.component.StatusTone
 import com.handover.core.designsystem.icon.HoIcons
+import com.handover.core.designsystem.motion.focusRing
 import com.handover.core.designsystem.theme.HandoverTheme
 import com.handover.core.designsystem.theme.Sizes
 import com.handover.core.designsystem.theme.Spacing
@@ -124,6 +122,7 @@ fun AccessoryChecklist(
                 onClick = { editing = !editing },
                 style = HoButtonStyle.Text,
                 fullWidth = false,
+                edge = HoButtonEdge.Start,
             )
         }
         if (allowAdd && enabled) {
@@ -173,7 +172,7 @@ private fun ToggleChip(
     ) {
         Row(
             Modifier
-                .focusOutline(interactions, MaterialTheme.shapes.small)
+                .focusRing(interactions, MaterialTheme.shapes.small)
                 .background(container, MaterialTheme.shapes.small)
                 .heightIn(min = 42.dp)
                 .padding(horizontal = 14.dp, vertical = Spacing.sm),
@@ -308,7 +307,7 @@ private fun SenderRow(
         )
         val removeLabel = stringResource(R.string.ui_accessory_remove, item.name)
         IconButton(onClick = onRemove, enabled = enabled) {
-            Icon(Icons.Outlined.Delete, contentDescription = removeLabel)
+            Icon(HoIcons.Delete, contentDescription = removeLabel)
         }
     }
 }
@@ -321,7 +320,7 @@ private fun QuantityStepper(name: String, value: Int, min: Int, enabled: Boolean
     val spoken = stringResource(R.string.ui_quantity_spoken, name, value)
     Row(verticalAlignment = Alignment.CenterVertically) {
         IconButton(onClick = { onValueChange(value - 1) }, enabled = enabled && value > min) {
-            Icon(Icons.Outlined.Remove, contentDescription = decrease)
+            Icon(HoIcons.Minus, contentDescription = decrease)
         }
         Text(
             quantityText,
@@ -332,7 +331,7 @@ private fun QuantityStepper(name: String, value: Int, min: Int, enabled: Boolean
             },
         )
         IconButton(onClick = { onValueChange(value + 1) }, enabled = enabled && value < AccessoryChecklistLogic.MAX_QUANTITY) {
-            Icon(Icons.Outlined.Add, contentDescription = increase)
+            Icon(HoIcons.Plus, contentDescription = increase)
         }
     }
 }
@@ -356,7 +355,7 @@ private fun AddAccessoryRow(state: TextFieldState, onAdd: (String) -> Unit) {
             onKeyboardAction = { submit() },
         )
         IconButton(onClick = submit, enabled = state.text.isNotBlank()) {
-            Icon(Icons.Outlined.Add, contentDescription = addLabel)
+            Icon(HoIcons.Plus, contentDescription = addLabel)
         }
     }
 }

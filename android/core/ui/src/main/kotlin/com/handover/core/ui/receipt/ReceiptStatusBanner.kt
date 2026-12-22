@@ -15,10 +15,8 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
-import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.outlined.CheckCircle
 import androidx.compose.material.icons.outlined.CloudOff
-import androidx.compose.material.icons.outlined.ErrorOutline
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
@@ -34,6 +32,7 @@ import androidx.compose.ui.semantics.liveRegion
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.tooling.preview.Preview
 import com.handover.core.designsystem.component.StatusTone
+import com.handover.core.designsystem.icon.HoIcons
 import com.handover.core.designsystem.theme.HandoverTheme
 import com.handover.core.designsystem.theme.Sizes
 import com.handover.core.designsystem.theme.Spacing
@@ -73,9 +72,9 @@ fun ReceiptStatusBanner(
     onAction: (() -> Unit)? = null,
 ) {
     val (tone, icon, title) = when (state) {
-        ReceiptSyncState.SavedLocally -> Triple(StatusTone.Warning, Icons.Outlined.CloudOff, R.string.ui_receipt_saved_locally)
-        ReceiptSyncState.Recorded -> Triple(StatusTone.Success, Icons.Outlined.CheckCircle, R.string.ui_receipt_recorded)
-        ReceiptSyncState.Failed -> Triple(StatusTone.Error, Icons.Outlined.ErrorOutline, R.string.ui_receipt_failed)
+        ReceiptSyncState.SavedLocally -> Triple(StatusTone.Warning, HoIcons.CloudOff, R.string.ui_receipt_saved_locally)
+        ReceiptSyncState.Recorded -> Triple(StatusTone.Success, HoIcons.CheckCircle, R.string.ui_receipt_recorded)
+        ReceiptSyncState.Failed -> Triple(StatusTone.Error, HoIcons.Error, R.string.ui_receipt_failed)
     }
     val colors = tone.colors()
     // "Not yet recorded" → "Recorded": the colours blend, the icon swaps with a small pop and the

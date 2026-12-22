@@ -28,8 +28,6 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.selection.selectable
 import androidx.compose.foundation.selection.selectableGroup
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.outlined.History
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -62,13 +60,14 @@ import com.handover.core.designsystem.component.HoActionChip
 import com.handover.core.designsystem.component.HoButton
 import com.handover.core.designsystem.component.HoButtonStyle
 import com.handover.core.designsystem.component.HoCard
+import com.handover.core.designsystem.icon.HoIcons
+import com.handover.core.designsystem.motion.focusRing
 import com.handover.core.designsystem.theme.ConditionScaleColors
 import com.handover.core.designsystem.theme.HandoverTheme
 import com.handover.core.designsystem.theme.Spacing
 import com.handover.core.designsystem.theme.isLargeText
 import com.handover.core.model.AssetCondition
 import com.handover.core.ui.R
-import com.handover.core.ui.accessory.focusOutline
 import com.handover.core.ui.colors
 import com.handover.core.ui.descriptionRes
 import com.handover.core.ui.label
@@ -115,7 +114,7 @@ fun ConditionSelector(
                     // A chip has one line and would cut off the condition.
                     HoButton(same, onClick = { onSelect(previous) }, modifier, style = HoButtonStyle.Text, enabled = enabled)
                 } else {
-                    HoActionChip(same, onClick = { onSelect(previous) }, modifier, enabled = enabled, leadingIcon = Icons.Outlined.History)
+                    HoActionChip(same, onClick = { onSelect(previous) }, modifier, enabled = enabled, leadingIcon = HoIcons.History)
                 }
             }
         }
@@ -243,7 +242,7 @@ private fun ConditionScale(selected: AssetCondition?, onSelect: (AssetCondition)
                                 onSelect(condition)
                             },
                         )
-                        .focusOutline(interactions, MaterialTheme.shapes.small)
+                        .focusRing(interactions, MaterialTheme.shapes.small, inside = true)
                         .semantics { contentDescription = label },
                 )
             }

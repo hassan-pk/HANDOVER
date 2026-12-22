@@ -31,7 +31,6 @@ import androidx.compose.foundation.text.input.clearText
 import androidx.compose.foundation.text.input.rememberTextFieldState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.AlertDialog
-import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Text
@@ -40,6 +39,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
@@ -62,6 +62,7 @@ import com.handover.core.designsystem.component.EmptyState
 import com.handover.core.designsystem.component.HoButton
 import com.handover.core.designsystem.component.HoButtonStyle
 import com.handover.core.designsystem.component.HoCard
+import com.handover.core.designsystem.component.HoSearchField
 import com.handover.core.designsystem.component.HoTextField
 import com.handover.core.designsystem.component.LoadingState
 import com.handover.core.designsystem.component.SectionHeader
@@ -102,8 +103,8 @@ import com.handover.core.ui.signature.SignaturePad
 import com.handover.core.ui.signature.SignaturePadState
 import com.handover.core.ui.signature.rememberSignaturePadState
 import com.handover.core.ui.step.StepIndicator
-import com.handover.core.ui.step.rememberStepMoved
-import com.handover.core.ui.step.stepFocus
+import com.handover.core.ui.system.newStepHeading
+import com.handover.core.ui.system.screenInsets
 import com.handover.core.ui.thread.HandoverThread
 import com.handover.core.ui.thread.ThreadPerson
 import com.handover.feature.handover.R
@@ -207,11 +208,11 @@ internal data class WizardActions(
 internal fun CreateHandoverScreen(uiState: CreateHandoverUiState, actions: WizardActions) {
     val signature = rememberSignaturePadState()
     val newAccessory = rememberTextFieldState()
-    val moved = rememberStepMoved(uiState.step)
     val motion = HandoverTheme.motion
     val isReturn = uiState.type == HandoverType.Return || uiState.form?.intent == HandoverIntent.Return
     Scaffold(
         containerColor = MaterialTheme.colorScheme.background,
+        contentWindowInsets = screenInsets,
         topBar = {
             Column {
                 HoTopAppBar(
@@ -256,10 +257,10 @@ internal fun CreateHandoverScreen(uiState: CreateHandoverUiState, actions: Wizar
                         modifier = Modifier.weight(1f),
                     ) { step ->
                         when (step) {
-                            WizardStep.Asset -> AssetStep(uiState, actions, moved)
-                            WizardStep.Receiver -> ReceiverStep(uiState, actions, moved)
-                            WizardStep.Inspection -> InspectionStep(uiState, newAccessory, actions, moved)
-                            WizardStep.Review -> ReviewStep(uiState, signature, actions, moved)
+                            WizardStep.Asset -> AssetStep(uiState, actions)
+                            WizardStep.Receiver -> ReceiverStep(uiState, actions)
+                            WizardStep.Inspection -> InspectionStep(uiState, newAccessory, actions)
+                            WizardStep.Review -> ReviewStep(uiState, signature, actions)
                         }
                     }
                 }
@@ -332,21 +333,22 @@ private fun Hint(text: String) {
 // ── Step 1 ────────────────────────────────────────────────────────────────────────────────
 
 @Composable
-private fun AssetStep(uiState: CreateHandoverUiState, actions: WizardActions, moved: Boolean) {
+private fun AssetStep(uiState: CreateHandoverUiState, actions: WizardActions) {
     val query = rememberSyncedTextFieldState(uiState.assetQuery, actions.onAssetQueryChange)
     val candidates = uiState.assetCandidates.filter { !it.isArchived && it.key != uiState.asset?.key }
     val list = rememberLazyListState()
     val chosen = uiState.asset?.key
-    val picked = rememberStepMoved(chosen.orEmpty())
+    val opened = remember { chosen }
+    val picked = chosen != null && chosen != opened
     // The choice, and why it may be blocked, are at the top; the row that was tapped can be far down.
-    LaunchedEffect(chosen) { if (picked && chosen != null) list.animateScrollToItem(0) }
+    LaunchedEffect(chosen) { if (picked) list.animateScrollToItem(0) }
     LazyColumn(
         Modifier.fillMaxSize(),
         state = list,
         contentPadding = PaddingValues(horizontal = Spacing.screen, vertical = Spacing.md),
         verticalArrangement = Arrangement.spacedBy(Spacing.sm),
     ) {
-        item { StepTitle(stringResource(R.string.wizard_asset_heading), Modifier.stepFocus(moved)) }
+        item { StepTitle(stringResource(R.string.wizard_asset_heading), announce = true) }
         if (uiState.unfinished != null && chosen == null) item { UnfinishedCard(uiState.unfinished, actions) }
         if (uiState.hasNoAssets) {
             item {
@@ -365,7 +367,7 @@ private fun AssetStep(uiState: CreateHandoverUiState, actions: WizardActions, mo
             item(key = "chosen-${asset.key}") {
                 // Read as one, and focused when it was just picked: "Laptop. This will be recorded as: Issue."
                 Column(
-                    Modifier.stepFocus(picked).semantics { liveRegion = LiveRegionMode.Polite },
+                    (if (picked) Modifier.newStepHeading(asset.name) else Modifier).semantics(mergeDescendants = true) { liveRegion = LiveRegionMode.Polite },
                     verticalArrangement = Arrangement.spacedBy(Spacing.sm),
                 ) {
                     SelectedAsset(asset)
@@ -374,11 +376,7 @@ private fun AssetStep(uiState: CreateHandoverUiState, actions: WizardActions, mo
             }
         }
         item {
-            HoTextField(
-                state = query,
-                label = stringResource(R.string.wizard_asset_search),
-                leadingIcon = { Icon(HoIcons.Search, contentDescription = null) },
-            )
+            HoSearchField(query, stringResource(R.string.wizard_asset_search))
         }
         if (candidates.isEmpty() && (uiState.asset == null || uiState.assetQuery.isNotBlank())) {
             item {
@@ -467,7 +465,7 @@ private fun TypeCard(type: HandoverType) {
 
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
-private fun ReceiverStep(uiState: CreateHandoverUiState, actions: WizardActions, moved: Boolean) {
+private fun ReceiverStep(uiState: CreateHandoverUiState, actions: WizardActions) {
     val query = rememberSyncedTextFieldState(uiState.receiverQuery, actions.onReceiverQueryChange)
     val receivers = uiState.filteredReceivers
     val recent = receivers.filter { it.lastHandoverAt != null }
@@ -480,7 +478,7 @@ private fun ReceiverStep(uiState: CreateHandoverUiState, actions: WizardActions,
         item {
             StepTitle(
                 stringResource(if (uiState.type == HandoverType.Return) R.string.wizard_receiver_heading_return else R.string.wizard_receiver_heading),
-                Modifier.stepFocus(moved),
+                announce = true,
             )
         }
         if (uiState.assetPreselected && uiState.unfinished != null) item { UnfinishedCard(uiState.unfinished, actions) }
@@ -500,11 +498,7 @@ private fun ReceiverStep(uiState: CreateHandoverUiState, actions: WizardActions,
                 }
             }
             item {
-                HoTextField(
-                    state = query,
-                    label = stringResource(R.string.wizard_receiver_search),
-                    leadingIcon = { Icon(HoIcons.Search, contentDescription = null) },
-                )
+                HoSearchField(query, stringResource(R.string.wizard_receiver_search))
             }
             if (receivers.isEmpty() && !uiState.receiversLoading) item { NoReceivers(uiState) }
             if (recent.isNotEmpty()) item { SectionHeader(stringResource(R.string.wizard_receiver_recent)) }
@@ -546,7 +540,7 @@ private fun ReceiverRow(member: TeamMember, uiState: CreateHandoverUiState, acti
 // ── Step 3 ────────────────────────────────────────────────────────────────────────────────
 
 @Composable
-private fun InspectionStep(uiState: CreateHandoverUiState, newAccessory: TextFieldState, actions: WizardActions, moved: Boolean) {
+private fun InspectionStep(uiState: CreateHandoverUiState, newAccessory: TextFieldState, actions: WizardActions) {
     val form = uiState.form ?: return
     var showCamera by rememberSaveable { mutableStateOf(false) }
     val notes = rememberSyncedTextFieldState(form.notes, actions.onNotesChange)
@@ -558,7 +552,7 @@ private fun InspectionStep(uiState: CreateHandoverUiState, newAccessory: TextFie
         val receiver = uiState.receiver
         StepTitle(
             stringResource(R.string.wizard_inspection_heading),
-            Modifier.stepFocus(moved),
+            announce = true,
             subtitle = if (asset != null && receiver != null) stringResource(R.string.wizard_going_to, asset.name, receiver.fullName) else null,
         )
         ConditionSelector(
@@ -607,13 +601,13 @@ private fun InspectionStep(uiState: CreateHandoverUiState, newAccessory: TextFie
 // ── Step 4 ────────────────────────────────────────────────────────────────────────────────
 
 @Composable
-private fun ReviewStep(uiState: CreateHandoverUiState, signature: SignaturePadState, actions: WizardActions, moved: Boolean) {
+private fun ReviewStep(uiState: CreateHandoverUiState, signature: SignaturePadState, actions: WizardActions) {
     val form = uiState.form ?: return
     Column(
         Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(horizontal = Spacing.screen, vertical = Spacing.md),
         verticalArrangement = Arrangement.spacedBy(Spacing.md),
     ) {
-        StepTitle(stringResource(R.string.wizard_review_heading), Modifier.stepFocus(moved))
+        StepTitle(stringResource(R.string.wizard_review_heading), announce = true)
         val asset = uiState.asset
         val receiver = uiState.receiver
         if (asset != null && receiver != null) {

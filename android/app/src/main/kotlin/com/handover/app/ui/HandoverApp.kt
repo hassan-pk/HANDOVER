@@ -1,6 +1,5 @@
 package com.handover.app.ui
 
-import androidx.compose.animation.AnimatedContentTransitionScope
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.ExperimentalSharedTransitionApi
 import androidx.compose.animation.SharedTransitionLayout
@@ -19,32 +18,29 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.Dp
-import androidx.navigation.NavBackStackEntry
-import androidx.navigation.NavDestination
 import androidx.navigation.NavDestination.Companion.hasRoute
 import androidx.navigation.NavGraph.Companion.findStartDestination
 import androidx.navigation.NavGraphBuilder
-import androidx.navigation.NavHostController
 import androidx.navigation.compose.NavHost
 import androidx.navigation.compose.composable
 import androidx.navigation.compose.currentBackStackEntryAsState
-import androidx.navigation.compose.rememberNavController
 import com.handover.app.navigation.ActivityRoute
 import com.handover.app.navigation.AssetsRoute
 import com.handover.app.navigation.HandoversRoute
 import com.handover.app.navigation.HomeRoute
 import com.handover.app.navigation.ProfileRoute
 import com.handover.app.navigation.TopLevelDestination
-import com.handover.core.designsystem.motion.fadeThroughEnter
-import com.handover.core.designsystem.motion.fadeThroughExit
-import com.handover.core.designsystem.motion.sharedAxisEnter
-import com.handover.core.designsystem.motion.sharedAxisExit
 import com.handover.core.designsystem.theme.HandoverTheme
 import com.handover.core.model.HandoverIntent
+import com.handover.core.ui.navigation.Navigator
+import com.handover.core.ui.navigation.rememberNavigator
 import com.handover.core.ui.system.LocalDockHeight
 import com.handover.core.ui.system.ProvideScreenScope
 import com.handover.core.ui.system.ProvideSharedTransitions
@@ -89,11 +85,15 @@ fun HandoverApp(
     onAssetTokenConsumed: () -> Unit,
     pendingHandoverId: String?,
     onHandoverLinkConsumed: () -> Unit,
-    navController: NavHostController = rememberNavController(),
+    navigator: Navigator = rememberNavigator(),
 ) {
+    val navController = navigator.controller
     val backStackEntry by navController.currentBackStackEntryAsState()
     val currentDestination = backStackEntry?.destination
     val currentTab = TopLevelDestination.entries.firstOrNull { currentDestination?.hasRoute(it.routeClass) == true }
+    // More than one entry is visible only during a transition.
+    val visibleEntries by navController.visibleEntries.collectAsState()
+    val switchingTabs = visibleEntries.size > 1 && visibleEntries.all { it.destination.isTopLevel() }
 
     LaunchedEffect(pendingInviteToken) {
         if (pendingInviteToken != null) {
@@ -119,6 +119,7 @@ fun HandoverApp(
     }
 
     val motion = HandoverTheme.motion
+    val transitions = remember(motion) { ScreenTransitions(motion) }
     val dockHeight = DockReach + WindowInsets.navigationBars.asPaddingValues().calculateBottomPadding()
     Box(Modifier.fillMaxSize().background(MaterialTheme.colorScheme.background)) {
         @OptIn(ExperimentalSharedTransitionApi::class)
@@ -126,110 +127,113 @@ fun HandoverApp(
         NavHost(
             navController = navController,
             startDestination = HomeRoute,
-            // Tabs fade through; screens opened from them slide along the x axis (forward on push,
-            // backward on pop, which the predictive back gesture scrubs through).
-            enterTransition = { if (isTabSwitch()) motion.fadeThroughEnter() else motion.sharedAxisEnter(forward = true) },
-            exitTransition = { if (isTabSwitch()) motion.fadeThroughExit() else motion.sharedAxisExit(forward = true) },
-            popEnterTransition = { if (isTabSwitch()) motion.fadeThroughEnter() else motion.sharedAxisEnter(forward = false) },
-            popExitTransition = { if (isTabSwitch()) motion.fadeThroughExit() else motion.sharedAxisExit(forward = false) },
+            enterTransition = { transitions.enter(initialState.destination, targetState.destination) },
+            exitTransition = { transitions.exit(initialState.destination, targetState.destination) },
+            popEnterTransition = { transitions.popEnter(initialState.destination, targetState.destination) },
+            popExitTransition = { transitions.popExit(initialState.destination, targetState.destination) },
         ) {
-            tab<HomeRoute>(dockHeight) {
+            tab<HomeRoute>(dockHeight, { switchingTabs }) {
                 HomeTab(
                     HomeActions(
-                        onNewHandover = { navController.navigate(CreateHandoverRoute()) },
-                        onOpenHandovers = { navController.navigateToTopLevel(TopLevelDestination.Handovers) },
-                        onOpenNotifications = { navController.navigate(ActivityRoute(showNotifications = true)) { launchSingleTop = true } },
-                        onOpenHandover = { navController.navigate(HandoverDetailsRoute(it)) },
-                        onOpenAsset = { navController.navigate(AssetDetailsRoute(it)) },
-                        onRespond = { navController.navigate(RespondHandoverRoute(it)) },
+                        onNewHandover = { navigator.open(CreateHandoverRoute()) },
+                        onOpenHandovers = { navigator.switchTab(TopLevelDestination.Handovers) },
+                        onOpenNotifications = { navigator.open(ActivityRoute(showNotifications = true)) },
+                        onOpenHandover = { navigator.open(HandoverDetailsRoute(it)) },
+                        onOpenAsset = { navigator.open(AssetDetailsRoute(it)) },
+                        onRespond = { navigator.open(RespondHandoverRoute(it)) },
                     ),
                 )
             }
-            tab<AssetsRoute>(dockHeight) {
+            tab<AssetsRoute>(dockHeight, { switchingTabs }) {
                 AssetsTab(
-                    onOpenAsset = { navController.navigate(AssetDetailsRoute(it)) },
-                    onAddAsset = { navController.navigate(AssetEditRoute()) },
+                    onOpenAsset = { navigator.open(AssetDetailsRoute(it)) },
+                    onAddAsset = { navigator.open(AssetEditRoute()) },
                 )
             }
-            tab<HandoversRoute>(dockHeight) {
+            tab<HandoversRoute>(dockHeight, { switchingTabs }) {
                 HandoversTab(
-                    onOpenHandover = { navController.navigate(HandoverDetailsRoute(it)) },
-                    onRespond = { navController.navigate(RespondHandoverRoute(it)) },
-                    onNewHandover = { navController.navigate(CreateHandoverRoute()) },
+                    onOpenHandover = { navigator.open(HandoverDetailsRoute(it)) },
+                    onRespond = { navigator.open(RespondHandoverRoute(it)) },
+                    onNewHandover = { navigator.open(CreateHandoverRoute()) },
                 )
             }
             composable<ActivityRoute> {
-                ActivityScreenRoute(onBack = navController::popBackStack, onOpenHandover = { navController.navigate(HandoverDetailsRoute(it)) })
+                ActivityScreenRoute(onBack = navigator::back, onOpenHandover = { navigator.open(HandoverDetailsRoute(it)) })
             }
-            tab<ProfileRoute>(dockHeight) {
+            tab<ProfileRoute>(dockHeight, { switchingTabs }) {
                 ProfileTab(
-                    onInvitePeople = { id, name -> navController.navigate(InviteMembersRoute(id, name)) },
-                    onJoinOrganization = { navController.navigate(JoinOrganizationRoute()) },
-                    onDeleteAccount = { navController.navigate(DeleteAccountRoute) },
+                    onInvitePeople = { id, name -> navigator.open(InviteMembersRoute(id, name)) },
+                    onJoinOrganization = { navigator.open(JoinOrganizationRoute()) },
+                    onDeleteAccount = { navigator.open(DeleteAccountRoute) },
                 )
             }
             scannerScreen(
-                onClose = navController::popBackStack,
+                onClose = navigator::back,
                 // The details replace the scanner, so Back returns to where the scan started.
                 onAssetResolved = { key ->
-                    navController.navigate(AssetDetailsRoute(key)) { popUpTo<ScannerRoute> { inclusive = true } }
+                    navigator.replace<ScannerRoute>(AssetDetailsRoute(key))
                 },
                 onHandOver = { key ->
-                    navController.navigate(CreateHandoverRoute(assetKey = key)) { popUpTo<ScannerRoute> { inclusive = true } }
+                    navigator.replace<ScannerRoute>(CreateHandoverRoute(assetKey = key))
                 },
             )
             assetDetailsScreen(
-                onBack = navController::popBackStack,
-                onEdit = { key -> navController.navigate(AssetEditRoute(key)) },
-                onHandOver = { key -> navController.navigate(CreateHandoverRoute(assetKey = key)) },
-                onReturn = { key -> navController.navigate(CreateHandoverRoute(assetKey = key, intent = HandoverIntent.Return.name)) },
+                onBack = navigator::back,
+                onEdit = { key -> navigator.open(AssetEditRoute(key)) },
+                onHandOver = { key -> navigator.open(CreateHandoverRoute(assetKey = key)) },
+                onReturn = { key -> navigator.open(CreateHandoverRoute(assetKey = key, intent = HandoverIntent.Return.name)) },
             )
             createHandoverScreen(
-                onClose = navController::popBackStack,
+                onClose = navigator::back,
                 // The success screen replaces the wizard: Back from it never reopens a sent handover.
                 onSubmitted = { key ->
-                    navController.navigate(HandoverSuccessRoute(key)) { popUpTo<CreateHandoverRoute> { inclusive = true } }
+                    navigator.replace<CreateHandoverRoute>(HandoverSuccessRoute(key))
                 },
+                onAddAsset = { navigator.replace<CreateHandoverRoute>(AssetEditRoute()) },
             )
             handoverDetailsScreen(
-                onBack = navController::popBackStack,
-                onRespond = { key -> navController.navigate(RespondHandoverRoute(key)) },
+                onBack = navigator::back,
+                onRespond = { key -> navigator.open(RespondHandoverRoute(key)) },
                 onResubmit = { draftId ->
-                    navController.navigate(CreateHandoverRoute(draftId = draftId)) { popUpTo<HandoverDetailsRoute> { inclusive = true } }
+                    navigator.replace<HandoverDetailsRoute>(CreateHandoverRoute(draftId = draftId))
                 },
             )
             respondHandoverScreen(
-                onBack = navController::popBackStack,
+                onBack = navigator::back,
                 onDone = { key ->
-                    navController.navigate(HandoverSuccessRoute(key, isResponse = true)) { popUpTo<RespondHandoverRoute> { inclusive = true } }
+                    navigator.replace<RespondHandoverRoute>(HandoverSuccessRoute(key, isResponse = true))
                 },
             )
             handoverSuccessScreen(
-                onDone = navController::popBackStack,
+                onDone = navigator::back,
                 onViewHandover = { key ->
-                    navController.navigate(HandoverDetailsRoute(key)) { popUpTo<HandoverSuccessRoute> { inclusive = true } }
+                    navigator.replace<HandoverSuccessRoute>(HandoverDetailsRoute(key))
                 },
                 onResubmit = { draftId ->
-                    navController.navigate(CreateHandoverRoute(draftId = draftId)) { popUpTo<HandoverSuccessRoute> { inclusive = true } }
+                    navigator.replace<HandoverSuccessRoute>(CreateHandoverRoute(draftId = draftId))
                 },
             )
             assetEditScreen(
-                onBack = navController::popBackStack,
+                onBack = navigator::back,
                 onSaved = { key, isNew ->
                     if (isNew) {
                         // A new asset opens its details (QR label next); Back returns to the list.
-                        navController.navigate(AssetDetailsRoute(key)) { popUpTo<AssetEditRoute> { inclusive = true } }
+                        navigator.replace<AssetEditRoute>(AssetDetailsRoute(key))
                     } else {
-                        navController.popBackStack()
+                        navigator.leave<AssetEditRoute>()
                     }
                 },
             )
-            deleteAccountScreen(onBack = navController::popBackStack)
-            inviteMembersScreen(onBack = navController::popBackStack, onDone = navController::popBackStack)
+            deleteAccountScreen(onBack = navigator::back)
+            inviteMembersScreen(onBack = navigator::back, onDone = navigator::back)
             joinOrganizationScreen(
-                onBack = navController::popBackStack,
+                onBack = navigator::back,
                 // The new organization is now the active one: start over from its dashboard.
-                onJoined = { navController.navigate(HomeRoute) { popUpTo(navController.graph.id) { inclusive = true } } },
+                onJoined = {
+                    if (navigator.isOnTop<JoinOrganizationRoute>()) {
+                        navController.navigate(HomeRoute) { popUpTo(navController.graph.id) { inclusive = true } }
+                    }
+                },
             )
         }
         } }
@@ -239,26 +243,40 @@ fun HandoverApp(
             exit = slideOutVertically(motion.offset) { it } + fadeOut(motion.fade),
             modifier = Modifier.align(Alignment.BottomCenter),
         ) {
-            Dock(currentTab, { navController.navigateToTopLevel(it) }, onScan = { navController.navigate(ScannerRoute()) { launchSingleTop = true } })
+            Dock(rememberLast(currentTab), { navigator.switchTab(it) }, onScan = { navigator.open(ScannerRoute()) })
         }
     }
 }
 
-/** A destination under the dock: told how much of its bottom the dock covers. */
-private inline fun <reified T : Any> NavGraphBuilder.tab(dockHeight: Dp, crossinline content: @Composable () -> Unit) =
-    composable<T> { CompositionLocalProvider(LocalDockHeight provides dockHeight) { ProvideScreenScope(this) { content() } } }
+/**
+ * A destination under the dock: told how much of its bottom the dock covers. Its pictures do not
+ * travel while [switchingTabs]: an asset shown on two tabs is not the same thing being opened.
+ */
+private inline fun <reified T : Any> NavGraphBuilder.tab(
+    dockHeight: Dp,
+    crossinline switchingTabs: () -> Boolean,
+    crossinline content: @Composable () -> Unit,
+) = composable<T> {
+    CompositionLocalProvider(LocalDockHeight provides dockHeight) { ProvideScreenScope(takeUnless { switchingTabs() }) { content() } }
+}
 
-private fun NavDestination.isTopLevel(): Boolean =
-    TopLevelDestination.entries.any { destination -> hasRoute(destination.routeClass) }
+/** The last value that was not null: the dock keeps its selected tab while it slides away. */
+@Composable
+private fun <T : Any> rememberLast(value: T?): T? {
+    val last = remember { mutableStateOf(value) }
+    if (value != null) last.value = value
+    return last.value
+}
 
-/** Switching between two tabs (rather than opening or closing a screen). */
-private fun AnimatedContentTransitionScope<NavBackStackEntry>.isTabSwitch(): Boolean =
-    initialState.destination.isTopLevel() && targetState.destination.isTopLevel()
-
-/** Standard tab behaviour: one copy of each tab, state saved and restored when switching. */
-private fun NavHostController.navigateToTopLevel(destination: TopLevelDestination) {
-    navigate(destination.route) {
-        popUpTo(graph.findStartDestination().id) { saveState = true }
+/**
+ * Standard tab behaviour: one copy of each tab, state saved and restored when switching. Works
+ * during a switch as well, since the last tab tapped is the one meant; not once a screen has
+ * been opened over the tabs.
+ */
+private fun Navigator.switchTab(destination: TopLevelDestination) {
+    if (controller.currentDestination?.isTopLevel() != true) return
+    controller.navigate(destination.route) {
+        popUpTo(controller.graph.findStartDestination().id) { saveState = true }
         launchSingleTop = true
         restoreState = true
     }

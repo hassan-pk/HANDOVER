@@ -25,8 +25,6 @@
     <string name="ui_asset_status_lost">Lost</string>
 
     <!-- Asset summary -->
-    <string name="ui_asset_tag">Tag %1$s</string>
-    <string name="ui_asset_held_by">Held by %1$s</string>
     <string name="ui_asset_not_assigned">Not assigned</string>
 
     <!-- Discrepancy types and editor -->
@@ -55,7 +53,6 @@
     <string name="ui_accessories_none_sent">The sender listed no accessories.</string>
     <string name="ui_accessories_edit">Edit list</string>
     <string name="ui_accessories_edit_done">Done editing</string>
-    <string name="ui_accessories_included">%1$d of %2$d</string>
     <string name="ui_accessory_chip">%1$s × %2$d</string>
     <string name="ui_accessory_add">Add accessory</string>
     <string name="ui_accessory_add_label">Accessory</string>
@@ -100,8 +97,6 @@
     <!-- Receipt sync state (proposal §1.7: be honest about what the server has) -->
     <string name="ui_receipt_saved_locally">Saved on this device — not yet recorded</string>
     <string name="ui_receipt_recorded">Recorded</string>
-    <string name="ui_receipt_from">From</string>
-    <string name="ui_receipt_to">To</string>
     <string name="ui_receipt_failed">Failed — needs attention</string>
 
     <string name="action_back">Back</string>

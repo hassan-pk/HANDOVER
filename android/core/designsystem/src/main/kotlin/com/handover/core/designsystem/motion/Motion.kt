@@ -10,6 +10,7 @@ import android.view.accessibility.AccessibilityManager
 import androidx.compose.animation.core.CubicBezierEasing
 import androidx.compose.animation.core.FiniteAnimationSpec
 import androidx.compose.animation.core.LinearEasing
+import androidx.compose.animation.core.LinearOutSlowInEasing
 import androidx.compose.animation.core.snap
 import androidx.compose.animation.core.spring
 import androidx.compose.animation.core.tween
@@ -65,18 +66,28 @@ class HandoverMotion(val reduced: Boolean) {
     val fade: FiniteAnimationSpec<Float> get() = gentle()
 
     /**
-     * The one clock of a screen's entrance ([Entrance]): every element reads its own window of it,
-     * so a staggered list costs one animation. Linear, because each window applies [EntranceEasing].
+     * The one clock of an [Entrance]: every element reads its own window of it, so a staggered list
+     * costs one animation. Linear, because each window applies its own easing.
      */
-    val entrance: FiniteAnimationSpec<Float> get() = if (reduced) snap() else tween(ENTRANCE_MILLIS, easing = LinearEasing)
+    fun entrance(millis: Int): FiniteAnimationSpec<Float> = if (reduced) snap() else tween(millis, easing = LinearEasing)
+
+    /** First half of a fade through: what was there is gone before the new content appears. */
+    fun <T> leave(): FiniteAnimationSpec<T> = tween(if (reduced) REDUCED_FADE_MILLIS / 2 else LEAVE_MILLIS, easing = LinearEasing)
+
+    /** Second half of a fade through, after [leave]. */
+    fun <T> arrive(): FiniteAnimationSpec<T> =
+        if (reduced) {
+            tween(REDUCED_FADE_MILLIS / 2, delayMillis = REDUCED_FADE_MILLIS / 2, easing = LinearEasing)
+        } else {
+            tween(ARRIVE_MILLIS, delayMillis = LEAVE_MILLIS, easing = LinearOutSlowInEasing)
+        }
+
+    /** Between whole parts of the app (sign-in, setup, the app itself). */
+    val root: FiniteAnimationSpec<Float> get() = tween(if (reduced) REDUCED_FADE_MILLIS else ROOT_FADE_MILLIS)
 
     /** Lines that draw themselves: the thread between two people, a custody chain, a signature. */
     fun <T> draw(delayMillis: Int = 0, durationMillis: Int = DRAW_MILLIS): FiniteAnimationSpec<T> =
         if (reduced) snap() else tween(durationMillis, delayMillis, DrawEasing)
-
-    /** One text replacing another in place: the old one leaves in 90 ms, then the new one comes in 180 ms. */
-    val swapOut: FiniteAnimationSpec<Float> get() = if (reduced) snap() else tween(SWAP_OUT_MILLIS, easing = LinearEasing)
-    val swapIn: FiniteAnimationSpec<Float> get() = if (reduced) snap() else tween(SWAP_IN_MILLIS, SWAP_OUT_MILLIS, LinearEasing)
 
     /** A paper receipt feeding out of its slot, or a number counting up: slower, no overshoot. */
     fun <T> unroll(delayMillis: Int = 0): FiniteAnimationSpec<T> =
@@ -90,12 +101,12 @@ class HandoverMotion(val reduced: Boolean) {
         val Standard = HandoverMotion(reduced = false)
         val Reduced = HandoverMotion(reduced = true)
         const val REDUCED_FADE_MILLIS = 150
-        const val ENTRANCE_MILLIS = 760
+        const val LEAVE_MILLIS = 90
+        const val ARRIVE_MILLIS = 210
+        const val ROOT_FADE_MILLIS = 200
         const val DRAW_MILLIS = 620
         const val UNROLL_MILLIS = 900
-        private const val SWAP_OUT_MILLIS = 90
-        private const val SWAP_IN_MILLIS = 180
-        private val DrawEasing = CubicBezierEasing(0.3f, 0f, 0.1f, 1f)
+        internal val DrawEasing = CubicBezierEasing(0.3f, 0f, 0.1f, 1f)
     }
 }
 
