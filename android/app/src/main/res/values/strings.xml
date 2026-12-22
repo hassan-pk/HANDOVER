@@ -14,4 +14,28 @@
     <string name="root_sign_out">Sign out</string>
     <string name="root_link_error_title">Link can’t be used</string>
     <string name="root_ok">OK</string>
+
+    <string name="other_account_title">Another account was used here</string>
+    <plurals name="other_account_message">
+        <item quantity="one">This phone still holds %d record of another account that was not sent. To send it, sign in with that account. You will be signed out here first.</item>
+        <item quantity="other">This phone still holds %d records of another account that were not sent. To send them, sign in with that account. You will be signed out here first.</item>
+    </plurals>
+    <string name="other_account_sign_in">Sign in with the other account</string>
+    <plurals name="other_account_delete">
+        <item quantity="one">Delete it and continue</item>
+        <item quantity="other">Delete them and continue</item>
+    </plurals>
+    <plurals name="other_account_confirm_title">
+        <item quantity="one">Delete %d record for good?</item>
+        <item quantity="other">Delete %d records for good?</item>
+    </plurals>
+    <plurals name="other_account_confirm_message">
+        <item quantity="one">It is only on this phone. Once deleted, nobody can get it back.</item>
+        <item quantity="other">They are only on this phone. Once deleted, nobody can get them back.</item>
+    </plurals>
+    <plurals name="other_account_keep">
+        <item quantity="one">Keep it</item>
+        <item quantity="other">Keep them</item>
+    </plurals>
+    <string name="other_account_confirm_delete">Delete for good</string>
 </resources>

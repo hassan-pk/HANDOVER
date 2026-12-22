@@ -3,32 +3,22 @@ package com.handover.core.data.auth
 import android.content.Intent
 import com.handover.core.common.result.Outcome
 import com.handover.core.common.result.map
-import com.handover.core.data.LocalSessionData
 import com.handover.core.network.NetworkConfig
 import com.handover.core.network.remote.AuthRemoteDataSource
 import com.handover.core.network.remote.RemoteSession
 import javax.inject.Inject
 import kotlinx.coroutines.flow.Flow
-import kotlinx.coroutines.flow.distinctUntilChanged
-import kotlinx.coroutines.flow.map
+import kotlinx.coroutines.flow.first
 
 internal class DefaultAuthRepository @Inject constructor(
     private val remote: AuthRemoteDataSource,
-    private val localSessionData: LocalSessionData,
+    private val owner: LocalDataOwner,
     config: NetworkConfig,
 ) : AuthRepository {
 
     override val isBackendConfigured: Boolean get() = remote.isConfigured
 
-    override val sessionState: Flow<SessionState> = remote.session
-        .map { session ->
-            when (session) {
-                RemoteSession.Initializing -> SessionState.Loading
-                RemoteSession.SignedOut -> SessionState.SignedOut
-                is RemoteSession.SignedIn -> SessionState.SignedIn(session.userId, session.email)
-            }
-        }
-        .distinctUntilChanged()
+    override val sessionState: Flow<SessionState> = owner.states(remote.session)
 
     override val googleServerClientId: String? = config.googleWebClientId.takeIf { it.isNotBlank() }
 
@@ -51,8 +41,9 @@ internal class DefaultAuthRepository @Inject constructor(
     override suspend fun signOut() {
         // A failed server call (e.g. offline) only means the refresh token is not revoked remotely;
         // the local session is cleared regardless, so the outcome is not surfaced.
+        val userId = (remote.session.first() as? RemoteSession.SignedIn)?.userId
         remote.signOut()
-        localSessionData.clear()
+        owner.moveOut(userId)
     }
 
     override fun handleAuthDeepLink(intent: Intent) = remote.handleDeepLink(intent)

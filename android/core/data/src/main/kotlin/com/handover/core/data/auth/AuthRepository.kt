@@ -11,6 +11,12 @@ sealed interface SessionState {
     data object SignedOut : SessionState
 
     data class SignedIn(val userId: String, val email: String?) : SessionState
+
+    /**
+     * Someone signed in, but this device still holds [unsentRecords] records of another account that
+     * never reached the server. Until [OtherAccountData] has settled it, there is nothing to show or send.
+     */
+    data class OtherAccount(val unsentRecords: Int) : SessionState
 }
 
 enum class SignUpResult {
@@ -48,7 +54,7 @@ interface AuthRepository {
     /** Sets a new password for the signed-in user (after opening a password reset link). */
     suspend fun updatePassword(newPassword: String): Outcome<Unit>
 
-    /** Signs out and deletes everything stored locally for this user, even when offline. */
+    /** Signs out and deletes everything stored locally for this user, even when offline. Another account's data stays. */
     suspend fun signOut()
 
     /** Completes sign-in from an email confirmation or password reset link. */

@@ -71,6 +71,9 @@ class PullSyncer @Inject internal constructor(
         return result
     }
 
+    /** Runs [block] when nothing is being read; nothing is read until it is done. */
+    suspend fun <T> whileIdle(block: suspend () -> T): T = mutex.withLock { coversMutex.withLock { block() } }
+
     private suspend fun pullNow(organizationId: String): Outcome<Unit> {
         val start = clock.now()
         return pull(organizationId).onSuccess { lastPulls[organizationId] = start }
@@ -148,7 +151,8 @@ class PullSyncer @Inject internal constructor(
         if (!coversMutex.tryLock()) return
         try {
             for (fileName in assetDao.missingCovers(organizationId)) {
-                if ((download(fileName) as? Outcome.Failure)?.error == AppError.Network) return
+                // Offline, or no longer signed in: the others would fail as well.
+                if ((download(fileName) as? Outcome.Failure)?.error.let { it == AppError.Network || it == AppError.Unauthenticated }) return
             }
         } finally {
             coversMutex.unlock()

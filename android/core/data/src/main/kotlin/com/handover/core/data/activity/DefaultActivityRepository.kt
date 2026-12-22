@@ -80,7 +80,7 @@ internal class DefaultActivityRepository @Inject constructor(
     }
 
     override suspend fun markRead(ids: List<String>) {
-        if (ids.isEmpty()) return
+        if (ids.isEmpty() || organizationId.first() == null) return
         val now = clock.now().toEpochMilli()
         if (dao.markNotificationsRead(ids, now) == 0) return
         outboxDao.enqueue(

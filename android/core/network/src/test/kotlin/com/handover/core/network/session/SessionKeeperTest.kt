@@ -125,7 +125,7 @@ class SessionKeeperTest {
             }
         }
         val auth = public.auth
-        val keeper = SessionKeeper({ public }, Clock { Instant.now() })
+        val keeper = SessionKeeper({ public }, Clock { Instant.now() }, { it == owner })
         val signedIn = signedInClient(config, keeper) {
             httpEngine = engine
             install(Storage) { resumable { cache = MemoryResumableCache() } }
@@ -149,6 +149,9 @@ class SessionKeeperTest {
     }
 
     private var app: App? = null
+
+    /** Whose data the phone holds. */
+    private var owner = "user-1"
 
     private fun start(session: UserSession?, retryDelay: Duration = 50.milliseconds) = App(session, retryDelay).also { app = it }
 
@@ -324,6 +327,21 @@ class SessionKeeperTest {
 
         assertEquals(listOf("stored", "new-1"), others.map { it.token })
         assertEquals(1, refreshes.size)
+    }
+
+    @Test
+    fun nothingIsSentForSomeoneWhoseDataThisIsNot(): Unit = runBlocking {
+        owner = "someone else"
+        val app = start(storedSession(expiresIn = 1.hours))
+        app.awaitStatus { it is SessionStatus.Authenticated }
+
+        assertEquals(Outcome.Failure(AppError.Unauthenticated), app.keeper.ensureSession())
+        assertEquals(Outcome.Failure(AppError.Unauthenticated), app.assets.createAsset(buildJsonObject { put("client_id", "c1") }))
+        assertTrue(requests.isEmpty())
+        assertEquals("that is not the end of their session", signedIn, app.session())
+
+        owner = "user-1"
+        assertTrue(app.assets.fetchAssets("org-1", null, 10) is Outcome.Success)
     }
 
     @Test

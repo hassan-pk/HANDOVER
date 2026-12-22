@@ -15,6 +15,13 @@ class RootPartTest {
     }
 
     @Test
+    fun `records of another account are settled first, with an invitation too`() {
+        listOf(true, false).forEach { hasInvite ->
+            assertEquals(RootPart.OtherAccount, rootPart(RootState.OtherAccount(1), hasInvite, inviteSignIn = false))
+        }
+    }
+
+    @Test
     fun `an invitation goes before onboarding, until the person chooses to sign in`() {
         listOf(RootState.NeedsOnboarding, RootState.SignedOut).forEach { state ->
             assertEquals(RootPart.InviteSignup, rootPart(state, hasInvite = true, inviteSignIn = false))

@@ -19,6 +19,9 @@ import com.handover.core.data.asset.DefaultAssetRepository
 import com.handover.core.data.asset.PhotoFileStore
 import com.handover.core.data.auth.AuthRepository
 import com.handover.core.data.auth.DefaultAuthRepository
+import com.handover.core.data.auth.DefaultOtherAccountData
+import com.handover.core.data.auth.LocalDataOwner
+import com.handover.core.data.auth.OtherAccountData
 import com.handover.core.data.handover.AndroidDeviceInfoProvider
 import com.handover.core.data.handover.AppHandoverFileStore
 import com.handover.core.data.handover.DefaultHandoverRepository
@@ -30,6 +33,7 @@ import com.handover.core.data.organization.OrganizationRepository
 import com.handover.core.data.preferences.ActiveOrganizationStore
 import com.handover.core.data.preferences.AppearanceStore
 import com.handover.core.data.preferences.DataStorePreferences
+import com.handover.core.data.preferences.LocalOwnerStore
 import com.handover.core.data.preferences.OnboardingStore
 import com.handover.core.data.preferences.PendingInviteStore
 import com.handover.core.data.sync.DefaultUnsentWorkRepository
@@ -38,6 +42,9 @@ import com.handover.core.data.sync.RoutingOutboxHandler
 import com.handover.core.data.sync.SyncScheduler
 import com.handover.core.data.sync.UnsentWorkRepository
 import com.handover.core.data.sync.WorkManagerSyncScheduler
+import com.handover.core.database.RoomStoredAccounts
+import com.handover.core.database.StoredAccounts
+import com.handover.core.network.session.SessionOwner
 import dagger.Binds
 import dagger.Module
 import dagger.Provides
@@ -56,6 +63,18 @@ internal abstract class DataModule {
     @Binds
     @Singleton
     abstract fun bindAuthRepository(impl: DefaultAuthRepository): AuthRepository
+
+    @Binds
+    abstract fun bindSessionOwner(impl: LocalDataOwner): SessionOwner
+
+    @Binds
+    abstract fun bindOtherAccountData(impl: DefaultOtherAccountData): OtherAccountData
+
+    @Binds
+    abstract fun bindStoredAccounts(impl: RoomStoredAccounts): StoredAccounts
+
+    @Binds
+    abstract fun bindLocalOwnerStore(impl: DataStorePreferences): LocalOwnerStore
 
     @Binds
     @Singleton

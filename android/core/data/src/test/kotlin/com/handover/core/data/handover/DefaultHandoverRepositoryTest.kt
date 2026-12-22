@@ -355,6 +355,30 @@ class DefaultHandoverRepositoryTest {
     }
 
     @Test
+    fun `someone whose data this is not sees and changes nothing`() = runTest {
+        receivedHandover()
+        repository.submit(submission())
+        repository.saveDraft(draft("draft-2"))
+        outbox.markFailed("draft-1", "ASSET_HAS_PENDING_HANDOVER", "x", 1)
+        val before = Triple(dao.handovers.value, outbox.entries.toMap(), dao.drafts.value)
+        organizations.memberships.value = emptyList()
+
+        assertNull(repository.observeDetails("h1").first())
+        assertNull(repository.loadDraft("draft-2"))
+        assertNull(repository.latestDraft("other"))
+        assertTrue(repository.discard("draft-1") is Outcome.Failure)
+        assertTrue(repository.cancel("draft-1", null) is Outcome.Failure)
+        assertTrue(repository.prepareResubmission("draft-1") is Outcome.Failure)
+        assertTrue(repository.respond(response(AckDecision.Confirmed)) is Outcome.Failure)
+        repository.retry("draft-1")
+        repository.deleteDraft("draft-2")
+        repository.deleteResponseDraft("h1")
+
+        assertEquals(before, Triple(dao.handovers.value, outbox.entries.toMap(), dao.drafts.value))
+        assertTrue(remote.calls.isEmpty())
+    }
+
+    @Test
     fun `only the receiver can answer`() = runTest {
         writer.storeRpcResult(serverHandover("h1"), stillPending = false)
         assertEquals(Outcome.Failure(AppError.Rule(RuleCode.NotHandoverParty)), repository.respond(response(AckDecision.Confirmed)))

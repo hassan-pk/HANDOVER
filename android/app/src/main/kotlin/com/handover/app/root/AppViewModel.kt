@@ -9,6 +9,7 @@ import com.handover.core.common.result.AppError
 import com.handover.core.common.result.AuthFailure
 import com.handover.core.common.result.Outcome
 import com.handover.core.data.auth.AuthRepository
+import com.handover.core.data.auth.OtherAccountData
 import com.handover.core.data.auth.SessionState
 import com.handover.core.data.organization.OrganizationRepository
 import com.handover.core.data.preferences.OnboardingStore
@@ -46,6 +47,9 @@ sealed interface RootState {
 
     data object SignedOut : RootState
 
+    /** Someone signed in, but the phone holds unsent records of another account. Nothing else is shown until that is settled. */
+    data class OtherAccount(val unsentRecords: Int) : RootState
+
     /** The user opened a password reset link and must choose a new password. */
     data object PasswordRecovery : RootState
 
@@ -65,7 +69,7 @@ private sealed interface MembershipSync {
 }
 
 /**
- * The root state machine: Loading → NeedsOnboarding → SignedOut → NeedsOrganization → Ready.
+ * The root state machine: Loading → NeedsOnboarding → SignedOut → (OtherAccount) → NeedsOrganization → Ready.
  * It also remembers links that arrive before the user can act on them (an invite opened while
  * signed out) across process death.
  */
@@ -79,6 +83,7 @@ class AppViewModel @Inject constructor(
     private val syncScheduler: SyncScheduler,
     private val pendingInviteStore: PendingInviteStore,
     private val installReferrer: InstallReferrerSource,
+    private val otherAccountData: OtherAccountData,
     unsentWork: UnsentWorkRepository,
 ) : ViewModel() {
 
@@ -105,6 +110,11 @@ class AppViewModel @Inject constructor(
     /** A handover id from an opened link or notification, waiting for the main screen. */
     val pendingHandoverId: StateFlow<String?> = savedStateHandle.getStateFlow(KEY_HANDOVER_ID, null)
 
+    private val _isSettlingAccount = MutableStateFlow(false)
+
+    /** One of the choices of [RootState.OtherAccount] is being carried out. */
+    val isSettlingAccount: StateFlow<Boolean> = _isSettlingAccount.asStateFlow()
+
     private val _authLinkError = MutableStateFlow<AppError?>(null)
 
     /** An email link that could not be used (expired or already used). Shown once, then dismissed. */
@@ -121,6 +131,7 @@ class AppViewModel @Inject constructor(
                 when {
                     session is SessionState.Loading -> flowOf(RootState.Loading)
                     session is SessionState.SignedOut -> flowOf(if (onboarded) RootState.SignedOut else RootState.NeedsOnboarding)
+                    session is SessionState.OtherAccount -> flowOf(RootState.OtherAccount(session.unsentRecords))
                     recovery -> flowOf(RootState.PasswordRecovery)
                     else -> organizationState()
                 }
@@ -221,6 +232,29 @@ class AppViewModel @Inject constructor(
 
     fun signOut() {
         viewModelScope.launch { authRepository.signOut() }
+    }
+
+    /** The person leaves the phone to the other account, whose records stay. What they came with goes with them. */
+    fun useOtherAccount() = settleAccount {
+        savedStateHandle[KEY_PASSWORD_RECOVERY] = false
+        onInviteTokenConsumed()
+        onAssetTokenConsumed()
+        onHandoverLinkConsumed()
+        otherAccountData.keepAndSignOut()
+    }
+
+    /** The person confirmed that the other account's records may go. */
+    fun deleteOtherAccountData() = settleAccount { otherAccountData.delete() }
+
+    private fun settleAccount(action: suspend () -> Unit) {
+        if (!_isSettlingAccount.compareAndSet(expect = false, update = true)) return
+        viewModelScope.launch {
+            try {
+                action()
+            } finally {
+                _isSettlingAccount.value = false
+            }
+        }
     }
 
     fun onDeepLink(link: DeepLink) {

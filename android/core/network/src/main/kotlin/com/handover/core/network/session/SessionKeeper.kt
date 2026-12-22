@@ -43,6 +43,7 @@ fun interface SessionGate {
 internal class SessionKeeper @Inject constructor(
     @param:PublicClient private val client: Lazy<SupabaseClient>,
     private val clock: Clock,
+    private val owner: SessionOwner,
 ) : SessionGate {
 
     private val auth: Auth get() = client.get().auth
@@ -69,13 +70,21 @@ internal class SessionKeeper @Inject constructor(
     /**
      * An access token of the signed-in user that is valid now.
      *
-     * @throws SessionRequiredException when nobody is signed in
+     * @throws SessionRequiredException when nobody is signed in, or the data on this device is someone else's
      * @throws IOException when the token has expired and cannot be refreshed now
      */
     suspend fun accessToken(): String {
-        current()?.takeIf { it.isUsable }?.let { return it.accessToken }
+        val session = current().ifOwner()
+        if (session.isUsable) return session.accessToken
         // Once started, a refresh is finished: the server has replaced the refresh token by then.
-        return withContext(NonCancellable) { mutex.withLock { refreshed().accessToken } }
+        return withContext(NonCancellable) { mutex.withLock { refreshed() } }.ifOwner().accessToken
+    }
+
+    /** Asked for the very session whose token is used: another person may have signed in a moment ago. */
+    private suspend fun UserSession?.ifOwner(): UserSession {
+        val userId = this?.user?.id
+        if (userId == null || !owner.isOwner(userId)) throw SessionRequiredException("")
+        return this
     }
 
     /** The server answered 401 to [accessToken]: the next request needs another one. */

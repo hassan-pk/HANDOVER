@@ -51,6 +51,7 @@ fun HandoverRoot(viewModel: AppViewModel) {
     val pendingAssetToken by viewModel.pendingAssetToken.collectAsStateWithLifecycle()
     val pendingHandoverId by viewModel.pendingHandoverId.collectAsStateWithLifecycle()
     val unsent by viewModel.unsent.collectAsStateWithLifecycle()
+    val isSettlingAccount by viewModel.isSettlingAccount.collectAsStateWithLifecycle()
     val authLinkError by viewModel.authLinkError.collectAsStateWithLifecycle()
     val inviteSignIn by viewModel.isInviteSignInChosen.collectAsStateWithLifecycle()
     val inviteSignInEmail by viewModel.inviteSignInEmail.collectAsStateWithLifecycle()
@@ -92,6 +93,9 @@ fun HandoverRoot(viewModel: AppViewModel) {
                     openRegister = openRegister && screen.inviteToken == null,
                     onRegisterOpened = { openRegister = false },
                 )
+                RootPart.OtherAccount -> (screen.state as? RootState.OtherAccount)?.let {
+                    OtherAccountScreen(it.unsentRecords, isSettlingAccount, viewModel::useOtherAccount, viewModel::deleteOtherAccountData)
+                }
                 RootPart.PasswordRecovery -> SetNewPasswordRoute(
                     onDone = viewModel::onPasswordRecoveryFinished,
                     viewModel = hiltViewModel(key = visitKey),
@@ -127,7 +131,7 @@ fun HandoverRoot(viewModel: AppViewModel) {
 }
 
 /** The parts of the app that replace each other as a whole. */
-internal enum class RootPart { Loading, NotConfigured, Onboarding, InviteSignup, SignIn, PasswordRecovery, OrganizationSetup, LoadFailed, App }
+internal enum class RootPart { Loading, NotConfigured, Onboarding, InviteSignup, SignIn, OtherAccount, PasswordRecovery, OrganizationSetup, LoadFailed, App }
 
 /** What a [part] shows. Kept together, so that the part that fades out keeps what it was showing. */
 private data class RootScreen(val part: RootPart, val state: RootState, val inviteToken: String?)
@@ -141,6 +145,7 @@ internal fun rootPart(state: RootState, hasInvite: Boolean, inviteSignIn: Boolea
         state == RootState.NeedsOnboarding && !hasInvite -> RootPart.Onboarding
         else -> RootPart.SignIn
     }
+    is RootState.OtherAccount -> RootPart.OtherAccount
     RootState.PasswordRecovery -> RootPart.PasswordRecovery
     RootState.NeedsOrganization -> RootPart.OrganizationSetup
     is RootState.LoadFailed -> RootPart.LoadFailed

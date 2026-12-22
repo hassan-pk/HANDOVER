@@ -541,4 +541,23 @@ class OutboxRecoveryRoomTest {
         assertTrue(entries(key).isEmpty())
         assertTrue(h.repository.observeAssetDetails(key).first()!!.photos.isEmpty())
     }
+
+    @Test
+    fun someoneWhoseDataThisIsNotSeesAndChangesNothing() = runTest {
+        val key = create(photos = 1)
+        serverRefusesTags("T-1")
+        h.processor.drain()
+        val before = entries(key)
+        val photo = h.repository.observeAssetDetails(key).first()!!.photos.single().key
+        h.organizations.memberships.value = emptyList()
+
+        assertEquals(null, h.repository.observeAssetDetails(key).first())
+        h.repository.retryFailed(key)
+        assertTrue(h.repository.discardLocalChanges(key) is Outcome.Failure)
+        assertTrue(h.repository.removePhoto(key, photo) is Outcome.Failure)
+        assertTrue(h.repository.updateAsset(key, draft.copy(name = "x"), null, draft) is Outcome.Failure)
+        assertTrue("not even without a network", h.repository.resolveQr("any") is Outcome.Failure)
+
+        assertEquals(before, entries(key))
+    }
 }
