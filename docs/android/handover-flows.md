@@ -23,8 +23,8 @@ How the app implements [docs/api/handovers.md](../api/handovers.md), the Activit
   links and notifications (server ids) open the same screen.
 - Children are keyed to the handover's client id. Acknowledgements keep their `client_id`
   (the sender's and the receiver's idempotency keys), photos their storage path.
-- `sync_state` is `Pending` while a submission, answer or cancellation is queued (“Saved on this
-  device — not yet recorded”), `Failed` with the server's rule code when it was refused, and
+- `sync_state` is `Pending` while a submission, answer or cancellation is queued (“Not sent
+  yet”), `Failed` (“Refused”) with the server's rule code when it was refused, and
   `Recorded` only once the server's answer replaced the local rows.
 
 ## Commands and the outbox

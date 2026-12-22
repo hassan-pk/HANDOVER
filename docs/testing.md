@@ -157,11 +157,11 @@ free plan's 3-member limit does not interfere. The owner also creates `QR Laptop
 |---|---|---|
 | `01_registration` | sign up → "Check your email"; an unconfirmed account is refused; after confirmation (admin API, same effect as the e-mailed link) sign-in reaches organization setup | user exists and was unconfirmed |
 | `02_organization_setup` | create organization with two departments (time zone left at the pre-filled device zone) → "Invite your team" → Done → main shell | org, departments, owner membership, time zone set |
-| `03_invite_join` | owner creates an invitation in Profile › Invite people → "Invitation sent to …" (emailed), then the **Share link** fallback (share sheet dismissed); a signed-in user without an org opens `handover://invite/<token>` for their own address and is joined without a tap | pending invitation; new active member |
+| `03_invite_join` | owner creates an invitation in Profile › Invite people → "Couldn’t email …", since the test server has no mail key, then the **Share link** fallback (share sheet dismissed); a signed-in user without an org opens `handover://invite/<token>` for their own address and is joined without a tap | pending invitation; new active member |
 | `04_asset_creation` | add asset with fields → recorded (server tag `AST-…`, QR label) → in list | exactly one row, tag, QR token, serial |
 | `05_qr_deep_link` | `handover://a/<qr_token>` resolves to Asset details; an unknown token shows "Not in your organization" | (seeded asset) |
 | `06`–`10`, `14` | handover initiation, acceptance, rejection, return, receipt, conflicting handovers (see below) | handover status, receipt |
-| `11_offline_asset` | airplane mode → asset saved on the phone as "Not yet recorded" and absent from the server → network back → recorded | 0 rows offline, 1 row after |
+| `11_offline_asset` | airplane mode → asset saved on the phone as "Not sent yet" and absent from the server → network back → recorded | 0 rows offline, 1 row after |
 | `12_duplicate_submission` | "Save asset" tapped twice quickly → one asset | exactly one row |
 | `13_member_permissions` | a member sees assets but no "Add asset", no Edit / More actions, no "Invite people" | member `create_asset`, direct insert and `create_invitation` are refused |
 | `15_accessibility_labels` | the main actions expose their label to accessibility services ("Add asset") | — |

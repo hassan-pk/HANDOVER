@@ -21,7 +21,7 @@ the in-app account deletion of [docs/api/account-deletion.md](../api/account-del
   `<photo_client_id>.jpg`, the last segment of the deterministic storage path
   `<org>/<asset id>/<photo_client_id>.jpg`, so local and server rows match.
 - Each row has `sync_state` (`Recorded`, `Pending`, `Failed`) and the server's code when failed. The
-  UI shows `Pending` as “Saved on this device — not yet recorded” and never as recorded.
+  UI shows `Pending` as “Not sent yet” and `Failed` as “Refused”, never as recorded.
 
 ## Pull (`PullSyncer`, `PullSyncWorker`)
 

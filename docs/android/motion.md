@@ -150,8 +150,8 @@ off, so the flows tap the button; the gesture is covered by `SlideToConfirmRobol
 | Parts of the app (`HandoverRoot`) | Cross-fade; the part that leaves keeps what it was showing |
 | Lists: assets, handovers, activity, notifications | `Modifier.animateListItem`: placement on `Snappy`, fade in/out on `Gentle` |
 | Loading → content → empty / error | `StateCrossfade` on Assets, Asset details, Handovers, Handover details, Activity, Home |
-| Sync badges ("Not yet recorded") | The badge row folds away (`revealExit`) once the asset is recorded. `StatusChip` blends its colours on `Gentle`. |
-| `ReceiptStatusBanner` ("Saved on this device — not yet recorded" → "Recorded") | Colours blend, the icon pops in on `Liquid`, and the size animates on `Gentle`. It is still announced through the polite live region. |
+| Sync badges ("Not sent yet") | The badge row folds away (`revealExit`) once the asset is recorded. `StatusChip` blends its colours on `Gentle`. |
+| `ReceiptStatusBanner` ("Not sent yet" → "Recorded") | Colours blend, the icon pops in on `Liquid`, and the size animates on `Gentle`. It is still announced through the polite live region. |
 | Handover success screen | The item arrives at the receiver, a burst plays, and the receipt prints out of its slot. Until the server confirms, the page is cobalt and says "Saved on this device"; it turns green when the record is official. |
 | `HoButton`, clickable `HoCard`, chips, tabs | `pressScale` |
 | Filter chips | The label change ("Status" → "Status: Assigned") animates its width |

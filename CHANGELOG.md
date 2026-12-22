@@ -22,6 +22,7 @@ merged; the app is in device testing with optimized preview builds.
 - A finished handover prints its receipt; until the server has recorded it, the page says so.
 - Asset details show who has had the item, and scanning offers "Details" and "Hand over" at once.
 - Profile: totals, and a choice between light, dark and following the phone.
+- One word for each state everywhere: "Not sent yet" until the server has a record, "Refused" when it did not accept it.
 - "Get started" at the end of the introduction opens "Create your account"; "Skip" still opens sign-in.
 - After sign-up the app no longer claims that an email was sent when the address may already have an account.
 - The push notification status is corrected: only the server side exists; the Android app does not receive push yet.
@@ -37,7 +38,8 @@ merged; the app is in device testing with optimized preview builds.
 - An unfinished handover is offered again when you start a new one.
 - **Home:** unsent and refused records with a way to each, and "Add your first asset" for managers of an empty
   organization.
-- **Sign-in:** send the confirmation link again, and open an invitation by pasting its link or code. An
+- **Sign-in:** send the confirmation link again, and open an invitation by pasting its link, its code
+  or the whole message. An
   invitation for another address offers to sign out and use that one.
 - **Profile:** change your name.
 - **M1, authentication and organizations:** email sign-up and sign-in, onboarding, create
@@ -68,6 +70,8 @@ merged; the app is in device testing with optimized preview builds.
 
 ### Fixed
 
+- After inviting someone, the app says so when the email could not be sent, instead of leaving "Invitation sent".
+- The scanner gives no reason against a handover before the server has answered.
 - Members saw "Not assigned" on an asset whose holder they may not see.
 - The asset form asks before it drops unsaved input, and the scanner and the list say when their data is old.
 - Offline work is never stuck: editing a refused change corrects and resends it, changes that do not build on

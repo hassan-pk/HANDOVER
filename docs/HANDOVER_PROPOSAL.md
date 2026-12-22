@@ -130,7 +130,7 @@ No analytics SDKs and no AI features.
 
 **Conflicts.** The server always wins. Example: the asset was handed to someone else while this phone was offline. The RPC fails with a typed error such as `ASSET_HAS_PENDING_HANDOVER`, the outbox item becomes `FAILED`, and the UI shows the reason with "Discard" or "Edit and resubmit". Nothing is silently dropped.
 
-**UI honesty.** A queued handover reads **"Saved on this device — not yet recorded"**. Only a server-confirmed handover shows "Recorded". This matters legally: an offline record is not official.
+**UI honesty.** A queued handover reads **"Not sent yet"**. Only a server-confirmed handover shows "Recorded". This matters legally: an offline record is not official.
 
 Scope: Phase 1 builds the Room-first read path, local drafts and the outbox (online-only draining with retry). Phase 2 adds full offline capture of submissions and responses and hardens conflict UX.
 

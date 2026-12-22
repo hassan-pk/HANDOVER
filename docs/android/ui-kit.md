@@ -94,7 +94,7 @@ that names the accessory.
 ### ReceiptStatusBanner
 
 ```kotlin
-ReceiptStatusBanner(ReceiptSyncState.SavedLocally)                       // "Saved on this device — not yet recorded"
+ReceiptStatusBanner(ReceiptSyncState.SavedLocally)                       // "Not sent yet"
 ReceiptStatusBanner(ReceiptSyncState.Recorded, detail = "Receipt HO-2026-000123")
 ReceiptStatusBanner(ReceiptSyncState.Failed, detail = error, actionLabel = "Review", onAction = …)
 ```

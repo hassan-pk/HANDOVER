@@ -85,7 +85,7 @@ Details: proposal sections 1.2, 1.3 and 2.
 - **Writes:** commands write an optimistic local row plus an outbox entry. The outbox worker
   uploads files to deterministic paths, calls the RPC with `client_id`, then replaces the local
   row with the server row. The server wins on conflict; failures are surfaced, never dropped.
-- **Honesty in the UI:** a queued handover is shown as "saved on this device, not yet recorded"
+- **Honesty in the UI:** a queued handover is shown as "Not sent yet"
   until the server confirms it.
 
 M0 provides the Room outbox and sync-cursor tables. The workers arrive with the features that need
