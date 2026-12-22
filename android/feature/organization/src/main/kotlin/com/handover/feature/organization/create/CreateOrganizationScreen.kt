@@ -4,12 +4,9 @@ import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ExperimentalLayoutApi
 import androidx.compose.foundation.layout.FlowRow
-import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.text.input.TextFieldState
 import androidx.compose.foundation.text.input.setTextAndPlaceCursorAtEnd
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.filled.Add
 import androidx.compose.material.icons.filled.Close
 import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.ExperimentalMaterial3Api
@@ -18,9 +15,6 @@ import androidx.compose.material3.ExposedDropdownMenuAnchorType
 import androidx.compose.material3.ExposedDropdownMenuBox
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
-import androidx.compose.material3.InputChip
-import androidx.compose.material3.InputChipDefaults
-import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
@@ -31,14 +25,17 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.input.KeyboardCapitalization
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.handover.core.designsystem.component.HoButton
+import com.handover.core.designsystem.component.HoChip
 import com.handover.core.designsystem.component.HoTextField
 import com.handover.core.designsystem.component.SectionHeader
+import com.handover.core.designsystem.icon.HoIcons
 import com.handover.core.designsystem.theme.HandoverTheme
 import com.handover.core.designsystem.theme.Spacing
 import com.handover.core.ui.FormScreen
@@ -110,7 +107,7 @@ internal fun CreateOrganizationScreen(
                 onKeyboardAction = { onAddDepartment() },
                 trailingIcon = {
                     IconButton(onClick = onAddDepartment, enabled = enabled) {
-                        Icon(Icons.Filled.Add, contentDescription = stringResource(R.string.create_org_add_department))
+                        Icon(HoIcons.Plus, contentDescription = stringResource(R.string.create_org_add_department))
                     }
                 },
             )
@@ -159,14 +156,15 @@ private fun DepartmentChips(departments: List<String>, enabled: Boolean, onRemov
     FlowRow(horizontalArrangement = Arrangement.spacedBy(Spacing.sm), verticalArrangement = Arrangement.spacedBy(Spacing.xs)) {
         departments.forEach { department ->
             val removeLabel = stringResource(R.string.create_org_remove_department, department)
-            InputChip(
-                selected = false,
+            HoChip(
+                department,
+                selected = true,
                 onClick = { onRemove(department) },
                 enabled = enabled,
-                label = { Text(department, style = MaterialTheme.typography.labelLarge) },
-                trailingIcon = {
-                    Icon(Icons.Filled.Close, contentDescription = removeLabel, modifier = Modifier.size(InputChipDefaults.IconSize))
-                },
+                role = Role.Button,
+                showTick = false,
+                trailingIcon = HoIcons.Close,
+                trailingIconDescription = removeLabel,
             )
         }
     }

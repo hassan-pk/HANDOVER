@@ -16,7 +16,6 @@ import androidx.compose.foundation.text.input.rememberTextFieldState
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.outlined.Add
 import androidx.compose.material.icons.outlined.Delete
-import androidx.compose.material3.FilterChip
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
@@ -31,13 +30,14 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.error
 import androidx.compose.ui.semantics.role
-import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.input.KeyboardCapitalization
 import androidx.compose.ui.tooling.preview.Preview
 import com.handover.core.designsystem.component.HoButton
 import com.handover.core.designsystem.component.HoButtonStyle
 import com.handover.core.designsystem.component.HoCard
+import com.handover.core.designsystem.component.HoChip
 import com.handover.core.designsystem.component.HoTextField
 import com.handover.core.designsystem.component.SectionHeader
 import com.handover.core.designsystem.theme.HandoverTheme
@@ -111,13 +111,7 @@ fun DiscrepancyEditor(
         SectionHeader(stringResource(R.string.ui_discrepancy_type_header))
         FlowRow(Modifier.selectableGroup(), horizontalArrangement = Arrangement.spacedBy(Spacing.sm)) {
             DiscrepancyType.entries.forEach { option ->
-                FilterChip(
-                    selected = option == type,
-                    onClick = { type = option },
-                    enabled = enabled,
-                    label = { Text(option.label()) },
-                    modifier = Modifier.semantics { role = Role.RadioButton },
-                )
+                HoChip(option.label(), selected = option == type, onClick = { type = option }, enabled = enabled, role = Role.RadioButton)
             }
         }
 
@@ -125,11 +119,12 @@ fun DiscrepancyEditor(
             SectionHeader(stringResource(R.string.ui_discrepancy_accessory_header))
             FlowRow(horizontalArrangement = Arrangement.spacedBy(Spacing.sm)) {
                 accessories.forEach { accessory ->
-                    FilterChip(
+                    HoChip(
+                        accessory.name,
                         selected = accessory.id == linkedId,
                         onClick = { accessoryId = if (accessory.id == linkedId) null else accessory.id },
                         enabled = enabled,
-                        label = { Text(accessory.name) },
+                        showTick = true,
                     )
                 }
             }

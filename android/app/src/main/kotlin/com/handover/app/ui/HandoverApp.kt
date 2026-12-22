@@ -1,25 +1,33 @@
 package com.handover.app.ui
 
 import androidx.compose.animation.AnimatedContentTransitionScope
-import androidx.compose.foundation.layout.consumeWindowInsets
-import androidx.compose.foundation.layout.padding
-import androidx.compose.material3.Icon
+import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.animation.ExperimentalSharedTransitionApi
+import androidx.compose.animation.SharedTransitionLayout
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
+import androidx.compose.animation.slideInVertically
+import androidx.compose.animation.slideOutVertically
+import androidx.compose.foundation.background
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.WindowInsets
+import androidx.compose.foundation.layout.asPaddingValues
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.navigationBars
+import androidx.compose.foundation.layout.offset
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.NavigationBar
-import androidx.compose.material3.NavigationBarItem
-import androidx.compose.material3.NavigationBarItemDefaults
-import androidx.compose.material3.Scaffold
-import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.unit.Dp
 import androidx.navigation.NavBackStackEntry
 import androidx.navigation.NavDestination
 import androidx.navigation.NavDestination.Companion.hasRoute
-import androidx.navigation.NavDestination.Companion.hierarchy
 import androidx.navigation.NavGraph.Companion.findStartDestination
+import androidx.navigation.NavGraphBuilder
 import androidx.navigation.NavHostController
 import androidx.navigation.compose.NavHost
 import androidx.navigation.compose.composable
@@ -37,12 +45,15 @@ import com.handover.core.designsystem.motion.sharedAxisEnter
 import com.handover.core.designsystem.motion.sharedAxisExit
 import com.handover.core.designsystem.theme.HandoverTheme
 import com.handover.core.model.HandoverIntent
+import com.handover.core.ui.system.LocalDockHeight
+import com.handover.core.ui.system.ProvideScreenScope
+import com.handover.core.ui.system.ProvideSharedTransitions
 import com.handover.feature.assets.list.AssetsTab
 import com.handover.feature.assets.navigation.AssetDetailsRoute
 import com.handover.feature.assets.navigation.AssetEditRoute
 import com.handover.feature.assets.navigation.assetDetailsScreen
 import com.handover.feature.assets.navigation.assetEditScreen
-import com.handover.feature.handover.activity.ActivityTab
+import com.handover.feature.handover.activity.ActivityScreenRoute
 import com.handover.feature.handover.home.HomeActions
 import com.handover.feature.handover.home.HomeTab
 import com.handover.feature.handover.list.HandoversTab
@@ -65,9 +76,8 @@ import com.handover.feature.scanner.ScannerRoute
 import com.handover.feature.scanner.scannerScreen
 
 /**
- * App shell for a user with an organization: bottom navigation across the five top-level
- * destinations, plus full-screen destinations without the bar. The tab contents are replaced by
- * the feature modules as each milestone lands.
+ * App shell for a user with an organization: four tabs under a floating [Dock], plus full-screen
+ * destinations without it. An asset's picture travels between the screens that show it.
  *
  * [pendingInviteToken] is an invite link opened earlier; it is opened in the join screen.
  */
@@ -83,8 +93,7 @@ fun HandoverApp(
 ) {
     val backStackEntry by navController.currentBackStackEntryAsState()
     val currentDestination = backStackEntry?.destination
-    val isTopLevel = currentDestination == null ||
-        TopLevelDestination.entries.any { destination -> currentDestination.hasRoute(destination.routeClass) }
+    val currentTab = TopLevelDestination.entries.firstOrNull { currentDestination?.hasRoute(it.routeClass) == true }
 
     LaunchedEffect(pendingInviteToken) {
         if (pendingInviteToken != null) {
@@ -109,23 +118,14 @@ fun HandoverApp(
         }
     }
 
-    Scaffold(
-        containerColor = MaterialTheme.colorScheme.background,
-        bottomBar = {
-            if (isTopLevel) {
-                HandoverNavigationBar(
-                    currentDestination = currentDestination,
-                    onSelect = { navController.navigateToTopLevel(it) },
-                )
-            }
-        },
-    ) { padding ->
-        val motion = HandoverTheme.motion
+    val motion = HandoverTheme.motion
+    val dockHeight = DockReach + WindowInsets.navigationBars.asPaddingValues().calculateBottomPadding()
+    Box(Modifier.fillMaxSize().background(MaterialTheme.colorScheme.background)) {
+        @OptIn(ExperimentalSharedTransitionApi::class)
+        SharedTransitionLayout { ProvideSharedTransitions(this) {
         NavHost(
             navController = navController,
             startDestination = HomeRoute,
-            // Consumed so that full-screen destinations with their own Scaffold don't pad twice.
-            modifier = Modifier.padding(padding).consumeWindowInsets(padding),
             // Tabs fade through; screens opened from them slide along the x axis (forward on push,
             // backward on pop, which the predictive back gesture scrubs through).
             enterTransition = { if (isTabSwitch()) motion.fadeThroughEnter() else motion.sharedAxisEnter(forward = true) },
@@ -133,36 +133,35 @@ fun HandoverApp(
             popEnterTransition = { if (isTabSwitch()) motion.fadeThroughEnter() else motion.sharedAxisEnter(forward = false) },
             popExitTransition = { if (isTabSwitch()) motion.fadeThroughExit() else motion.sharedAxisExit(forward = false) },
         ) {
-            composable<HomeRoute> {
+            tab<HomeRoute>(dockHeight) {
                 HomeTab(
                     HomeActions(
-                        onScan = { navController.navigate(ScannerRoute()) },
                         onNewHandover = { navController.navigate(CreateHandoverRoute()) },
                         onOpenHandovers = { navController.navigateToTopLevel(TopLevelDestination.Handovers) },
                         onOpenNotifications = { navController.navigate(ActivityRoute(showNotifications = true)) { launchSingleTop = true } },
                         onOpenHandover = { navController.navigate(HandoverDetailsRoute(it)) },
                         onOpenAsset = { navController.navigate(AssetDetailsRoute(it)) },
-                        onReturnAsset = { navController.navigate(CreateHandoverRoute(assetKey = it, intent = HandoverIntent.Return.name)) },
+                        onRespond = { navController.navigate(RespondHandoverRoute(it)) },
                     ),
                 )
             }
-            composable<AssetsRoute> {
+            tab<AssetsRoute>(dockHeight) {
                 AssetsTab(
                     onOpenAsset = { navController.navigate(AssetDetailsRoute(it)) },
                     onAddAsset = { navController.navigate(AssetEditRoute()) },
-                    onScan = { navController.navigate(ScannerRoute()) },
                 )
             }
-            composable<HandoversRoute> {
+            tab<HandoversRoute>(dockHeight) {
                 HandoversTab(
                     onOpenHandover = { navController.navigate(HandoverDetailsRoute(it)) },
+                    onRespond = { navController.navigate(RespondHandoverRoute(it)) },
                     onNewHandover = { navController.navigate(CreateHandoverRoute()) },
                 )
             }
             composable<ActivityRoute> {
-                ActivityTab(onOpenHandover = { navController.navigate(HandoverDetailsRoute(it)) })
+                ActivityScreenRoute(onBack = navController::popBackStack, onOpenHandover = { navController.navigate(HandoverDetailsRoute(it)) })
             }
-            composable<ProfileRoute> {
+            tab<ProfileRoute>(dockHeight) {
                 ProfileTab(
                     onInvitePeople = { id, name -> navController.navigate(InviteMembersRoute(id, name)) },
                     onJoinOrganization = { navController.navigate(JoinOrganizationRoute()) },
@@ -174,6 +173,9 @@ fun HandoverApp(
                 // The details replace the scanner, so Back returns to where the scan started.
                 onAssetResolved = { key ->
                     navController.navigate(AssetDetailsRoute(key)) { popUpTo<ScannerRoute> { inclusive = true } }
+                },
+                onHandOver = { key ->
+                    navController.navigate(CreateHandoverRoute(assetKey = key)) { popUpTo<ScannerRoute> { inclusive = true } }
                 },
             )
             assetDetailsScreen(
@@ -230,38 +232,26 @@ fun HandoverApp(
                 onJoined = { navController.navigate(HomeRoute) { popUpTo(navController.graph.id) { inclusive = true } } },
             )
         }
-    }
-}
-
-@Composable
-private fun HandoverNavigationBar(
-    currentDestination: NavDestination?,
-    onSelect: (TopLevelDestination) -> Unit,
-) {
-    NavigationBar(containerColor = MaterialTheme.colorScheme.surface) {
-        TopLevelDestination.entries.forEach { destination ->
-            val selected = currentDestination?.hierarchy?.any { it.hasRoute(destination.routeClass) } == true
-            NavigationBarItem(
-                selected = selected,
-                onClick = { onSelect(destination) },
-                icon = {
-                    Icon(if (selected) destination.selectedIcon else destination.unselectedIcon, contentDescription = null)
-                },
-                label = { Text(stringResource(destination.label)) },
-                colors = NavigationBarItemDefaults.colors(
-                    indicatorColor = MaterialTheme.colorScheme.primaryContainer,
-                    selectedIconColor = MaterialTheme.colorScheme.primary,
-                    selectedTextColor = MaterialTheme.colorScheme.primary,
-                ),
-            )
+        } }
+        AnimatedVisibility(
+            visible = currentTab != null,
+            enter = slideInVertically(motion.offset) { it } + fadeIn(motion.fade),
+            exit = slideOutVertically(motion.offset) { it } + fadeOut(motion.fade),
+            modifier = Modifier.align(Alignment.BottomCenter),
+        ) {
+            Dock(currentTab, { navController.navigateToTopLevel(it) }, onScan = { navController.navigate(ScannerRoute()) { launchSingleTop = true } })
         }
     }
 }
 
+/** A destination under the dock: told how much of its bottom the dock covers. */
+private inline fun <reified T : Any> NavGraphBuilder.tab(dockHeight: Dp, crossinline content: @Composable () -> Unit) =
+    composable<T> { CompositionLocalProvider(LocalDockHeight provides dockHeight) { ProvideScreenScope(this) { content() } } }
+
 private fun NavDestination.isTopLevel(): Boolean =
     TopLevelDestination.entries.any { destination -> hasRoute(destination.routeClass) }
 
-/** Switching between two bottom-navigation tabs (rather than opening or closing a screen). */
+/** Switching between two tabs (rather than opening or closing a screen). */
 private fun AnimatedContentTransitionScope<NavBackStackEntry>.isTabSwitch(): Boolean =
     initialState.destination.isTopLevel() && targetState.destination.isTopLevel()
 

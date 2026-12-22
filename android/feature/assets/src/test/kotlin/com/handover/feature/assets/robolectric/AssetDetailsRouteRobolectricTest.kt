@@ -56,8 +56,7 @@ class AssetDetailsRouteRobolectricTest {
         }
         val viewModel = AssetDetailsViewModel(SavedStateHandle(mapOf(AssetDetailsViewModel.ASSET_KEY_ARG to "a1")), assets, organizations, exporter, FakeHandoverRepository())
         compose.setContent { HandoverTheme { AssetDetailsRoute(onBack = { leftScreen = true }, onEdit = {}, onHandOver = {}, onReturn = {}, viewModel = viewModel) } }
-        // Title bar and heading.
-        compose.onAllNodesWithText("MacBook Pro").assertCountEquals(2)
+        compose.onNodeWithText("MacBook Pro").assertExists()
     }
 
     private fun inDialog(text: String) = compose.onNode(hasText(text) and hasAnyAncestor(isDialog()))

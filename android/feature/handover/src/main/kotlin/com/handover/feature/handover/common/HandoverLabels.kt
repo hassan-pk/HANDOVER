@@ -1,7 +1,11 @@
 package com.handover.feature.handover.common
 
 import androidx.annotation.StringRes
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.outlined.Schedule
+import androidx.compose.ui.graphics.vector.ImageVector
 import com.handover.core.designsystem.component.StatusTone
+import com.handover.core.designsystem.icon.HoIcons
 import com.handover.core.model.AckDecision
 import com.handover.core.model.Handover
 import com.handover.core.model.HandoverBlock
@@ -26,6 +30,13 @@ internal fun HandoverType.labelRes(): Int = when (this) {
     HandoverType.Transfer -> R.string.handover_type_transfer
     HandoverType.Return -> R.string.handover_type_return
 }
+
+/** Colour hint for the type; the word is always shown. */
+internal val HandoverType.tone: StatusTone
+    get() = when (this) {
+        HandoverType.Issue, HandoverType.Transfer -> StatusTone.Info
+        HandoverType.Return -> StatusTone.Success
+    }
 
 /** One sentence explaining what the type means for custody. */
 @StringRes
@@ -92,6 +103,21 @@ internal fun HandoverEvent.labelRes(): Int = when (this) {
     HandoverEvent.Other -> R.string.event_other
 }
 
+/** A small picture for the event, where no asset picture says more. */
+internal val HandoverEvent.icon: ImageVector
+    get() = when (this) {
+        HandoverEvent.Requested -> HoIcons.Swap
+        HandoverEvent.Completed, HandoverEvent.Returned -> HoIcons.Check
+        HandoverEvent.Rejected, HandoverEvent.Cancelled -> HoIcons.Close
+        HandoverEvent.Expired -> Icons.Outlined.Schedule
+        HandoverEvent.Created, HandoverEvent.Archived, HandoverEvent.Restored -> HoIcons.Box
+        HandoverEvent.Updated, HandoverEvent.StatusChanged, HandoverEvent.Other -> HoIcons.Edit
+    }
+
+/** Waiting for this member's own answer (not a failed submission of theirs). */
+internal fun Handover.canRespond(myMemberId: String?): Boolean =
+    myMemberId != null && status == HandoverStatus.Pending && syncState == SyncState.Recorded && receiverMemberId == myMemberId
+
 /**
  * The honest record state of a handover (proposal §1.7): only a server-confirmed handover is
  * "Recorded".
@@ -107,3 +133,8 @@ private val DateTimeFormat: DateTimeFormatter = DateTimeFormatter.ofLocalizedDat
 
 /** A date and time in the device's time zone and locale, e.g. "18 Dec 2026, 14:05". */
 internal fun formatDateTime(instant: Instant): String = DateTimeFormat.format(instant.atZone(ZoneId.systemDefault()))
+
+private val DateFormat: DateTimeFormatter = DateTimeFormatter.ofLocalizedDate(FormatStyle.MEDIUM)
+
+/** A date in the device's time zone and locale, e.g. "18 Dec 2026". */
+internal fun formatDate(instant: Instant): String = DateFormat.format(instant.atZone(ZoneId.systemDefault()))

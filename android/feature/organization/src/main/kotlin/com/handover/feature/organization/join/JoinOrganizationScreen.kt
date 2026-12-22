@@ -2,14 +2,12 @@ package com.handover.feature.organization.join
 
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
-import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.text.input.TextFieldState
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.outlined.Business
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
@@ -20,6 +18,7 @@ import androidx.compose.runtime.getValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.error
 import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
@@ -28,12 +27,15 @@ import com.handover.core.designsystem.component.HoButton
 import com.handover.core.designsystem.component.HoButtonStyle
 import com.handover.core.designsystem.component.HoCard
 import com.handover.core.designsystem.component.HoTextField
+import com.handover.core.designsystem.icon.HoIcons
+import com.handover.core.designsystem.illustration.ItemArt
 import com.handover.core.designsystem.theme.HandoverTheme
 import com.handover.core.designsystem.theme.Sizes
 import com.handover.core.designsystem.theme.Spacing
 import com.handover.core.model.InvitationPreview
 import com.handover.core.model.MemberRole
 import com.handover.core.ui.FormScreen
+import com.handover.core.ui.HeroThread
 import com.handover.core.ui.MessageBanner
 import com.handover.core.ui.descriptionRes
 import com.handover.core.ui.labelRes
@@ -83,6 +85,7 @@ internal fun JoinOrganizationScreen(
         heading = stringResource(if (preview != null) R.string.join_preview_title else R.string.join_title),
         subtitle = if (preview == null) stringResource(R.string.join_subtitle) else null,
         onBack = onBack,
+        hero = { HeroThread(preview?.invitedByName ?: "Sara", "Omar", ItemArt.Key) },
     ) {
         when {
             uiState.isLoadingPreview -> Box(Modifier.fillMaxWidth().padding(vertical = Spacing.xxl), contentAlignment = Alignment.Center) {
@@ -129,7 +132,7 @@ private fun InvitationCard(preview: InvitationPreview) {
     val role = stringResource(preview.role.labelRes())
     HoCard {
         Row(horizontalArrangement = Arrangement.spacedBy(Spacing.md), verticalAlignment = Alignment.CenterVertically) {
-            Icon(Icons.Outlined.Business, contentDescription = null, tint = MaterialTheme.colorScheme.primary, modifier = Modifier.size(Sizes.iconLg))
+            Icon(HoIcons.Building, contentDescription = null, tint = MaterialTheme.colorScheme.primary, modifier = Modifier.size(Sizes.iconLg))
             Text(
                 stringResource(R.string.join_preview_headline, preview.organizationName, role),
                 style = MaterialTheme.typography.titleMedium,
@@ -146,7 +149,7 @@ private fun InvitationCard(preview: InvitationPreview) {
         }
         Text(
             stringResource(R.string.join_expires, formatDate(preview.expiresAt)),
-            style = MaterialTheme.typography.bodySmall,
+            style = MaterialTheme.typography.bodyMedium,
             color = MaterialTheme.colorScheme.onSurfaceVariant,
             modifier = Modifier.padding(top = Spacing.xs),
         )

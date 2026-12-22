@@ -41,10 +41,19 @@ interface PendingInviteStore {
     suspend fun markInstallReferrerChecked()
 }
 
+/** Light, dark, or whatever the phone uses. */
+enum class Appearance { System, Light, Dark }
+
+/** The chosen [Appearance]. It belongs to the phone, not the account, so it survives sign-out. */
+interface AppearanceStore {
+    val appearance: Flow<Appearance>
+    suspend fun setAppearance(appearance: Appearance)
+}
+
 @Singleton
 internal class DataStorePreferences @Inject constructor(
     private val dataStore: DataStore<Preferences>,
-) : ActiveOrganizationStore, OnboardingStore, PendingInviteStore {
+) : ActiveOrganizationStore, OnboardingStore, PendingInviteStore, AppearanceStore {
 
     // A corrupt or unreadable file falls back to defaults rather than crashing the app.
     private val preferences: Flow<Preferences> = dataStore.data.catch { e ->
@@ -82,8 +91,17 @@ internal class DataStorePreferences @Inject constructor(
         dataStore.edit { it[INSTALL_REFERRER_CHECKED] = true }
     }
 
+    override val appearance: Flow<Appearance> = preferences
+        .map { prefs -> Appearance.entries.firstOrNull { it.name == prefs[APPEARANCE] } ?: Appearance.System }
+        .distinctUntilChanged()
+
+    override suspend fun setAppearance(appearance: Appearance) {
+        dataStore.edit { it[APPEARANCE] = appearance.name }
+    }
+
     private companion object {
         val ACTIVE_ORGANIZATION_ID = stringPreferencesKey("active_organization_id")
+        val APPEARANCE = stringPreferencesKey("appearance")
         val ONBOARDING_COMPLETED = booleanPreferencesKey("onboarding_completed")
         val PENDING_INVITE_TOKEN = stringPreferencesKey("pending_invite_token")
         val INSTALL_REFERRER_CHECKED = booleanPreferencesKey("install_referrer_checked")

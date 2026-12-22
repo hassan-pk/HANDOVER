@@ -28,6 +28,7 @@ import com.handover.core.data.handover.HandoverRepository
 import com.handover.core.data.organization.DefaultOrganizationRepository
 import com.handover.core.data.organization.OrganizationRepository
 import com.handover.core.data.preferences.ActiveOrganizationStore
+import com.handover.core.data.preferences.AppearanceStore
 import com.handover.core.data.preferences.DataStorePreferences
 import com.handover.core.data.preferences.OnboardingStore
 import com.handover.core.data.preferences.PendingInviteStore
@@ -96,6 +97,9 @@ internal abstract class DataModule {
 
     @Binds
     abstract fun bindPendingInviteStore(impl: DataStorePreferences): PendingInviteStore
+
+    @Binds
+    abstract fun bindAppearanceStore(impl: DataStorePreferences): AppearanceStore
 
     @Binds
     abstract fun bindLocalSessionData(impl: DefaultLocalSessionData): LocalSessionData

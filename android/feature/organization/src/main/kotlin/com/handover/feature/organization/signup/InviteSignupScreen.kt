@@ -5,17 +5,14 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.text.input.TextFieldState
 import androidx.compose.foundation.text.input.TextObfuscationMode
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.outlined.Visibility
-import androidx.compose.material.icons.outlined.VisibilityOff
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
@@ -24,24 +21,34 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.autofill.ContentType
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.contentType
+import androidx.compose.ui.semantics.error
 import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.semantics.text
 import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.input.KeyboardCapitalization
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.tooling.preview.Preview
+import androidx.compose.ui.unit.dp
 import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import com.handover.core.common.validation.Validation
 import com.handover.core.designsystem.component.HoButton
 import com.handover.core.designsystem.component.HoButtonStyle
 import com.handover.core.designsystem.component.HoSecureTextField
 import com.handover.core.designsystem.component.HoTextField
+import com.handover.core.designsystem.component.HoValueField
+import com.handover.core.designsystem.icon.HoIcons
+import com.handover.core.designsystem.illustration.ItemArt
 import com.handover.core.designsystem.theme.HandoverTheme
 import com.handover.core.designsystem.theme.Spacing
 import com.handover.core.model.MemberRole
 import com.handover.core.model.PublicInvitation
 import com.handover.core.ui.FormScreen
+import com.handover.core.ui.HeroThread
 import com.handover.core.ui.MessageBanner
+import com.handover.core.ui.PasswordStrengthMeter
 import com.handover.core.ui.labelRes
 import com.handover.core.ui.message
 import com.handover.feature.organization.R
@@ -134,17 +141,13 @@ private fun SignupForm(
         heading = stringResource(R.string.signup_title, invitation.organizationName),
         subtitle = invitation.invitedByName?.let { stringResource(R.string.signup_subtitle_invited_by, it, role) }
             ?: stringResource(R.string.signup_subtitle, role),
+        hero = { HeroThread(invitation.invitedByName ?: "Sara", "Omar", ItemArt.Key) },
     ) {
         Column(verticalArrangement = Arrangement.spacedBy(Spacing.md)) {
-            OutlinedTextField(
+            HoValueField(
                 value = invitation.maskedEmail.orEmpty(),
-                onValueChange = {},
-                readOnly = true,
-                singleLine = true,
-                label = { Text(stringResource(R.string.signup_email)) },
-                supportingText = { Text(stringResource(R.string.signup_email_hint)) },
-                shape = MaterialTheme.shapes.small,
-                modifier = Modifier.fillMaxWidth(),
+                label = stringResource(R.string.signup_email),
+                supportingText = stringResource(R.string.signup_email_hint),
             )
             HoTextField(
                 state = fullName,
@@ -166,15 +169,17 @@ private fun SignupForm(
                 trailingIcon = {
                     IconButton(onClick = onTogglePassword) {
                         Icon(
-                            if (uiState.isPasswordVisible) Icons.Outlined.VisibilityOff else Icons.Outlined.Visibility,
+                            if (uiState.isPasswordVisible) HoIcons.EyeOff else HoIcons.Eye,
                             contentDescription = stringResource(
                                 if (uiState.isPasswordVisible) R.string.signup_hide_password else R.string.signup_show_password,
                             ),
+                            modifier = Modifier.size(22.dp),
                         )
                     }
                 },
                 modifier = Modifier.semantics { contentType = ContentType.NewPassword },
             )
+            PasswordStrengthMeter(password, Validation.MIN_PASSWORD_LENGTH)
         }
         uiState.error?.let { MessageBanner(it.message()) }
         HoButton(
@@ -184,7 +189,7 @@ private fun SignupForm(
         )
         Text(
             stringResource(R.string.join_expires, formatDate(invitation.expiresAt)),
-            style = MaterialTheme.typography.bodySmall,
+            style = MaterialTheme.typography.bodyMedium,
             color = MaterialTheme.colorScheme.onSurfaceVariant,
         )
         HoButton(

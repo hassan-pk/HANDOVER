@@ -8,11 +8,18 @@ import com.handover.core.common.result.AppError
 import com.handover.core.common.result.Outcome
 import com.handover.core.data.asset.AssetRepository
 import com.handover.core.data.asset.QrResolution
+import com.handover.core.data.handover.HandoverRepository
+import com.handover.core.model.Asset
+import com.handover.core.model.HandoverEligibility
+import com.handover.core.model.HandoverIntent
 import dagger.hilt.android.lifecycle.HiltViewModel
 import javax.inject.Inject
+import kotlinx.coroutines.Job
+import kotlinx.coroutines.cancel
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 
@@ -37,8 +44,13 @@ sealed interface ScanState {
     data class Failed(val error: AppError) : ScanState
 }
 
+/** The asset a camera scan led to, shown over the camera before opening anything. */
+data class FoundAsset(val asset: Asset, val canHandOver: Boolean)
+
 data class ScannerUiState(
     val state: ScanState = ScanState.Scanning,
+    /** Set shortly after a camera scan is [ScanState.Resolved]. */
+    val found: FoundAsset? = null,
     /** Opened from a `handover://a/<token>` link rather than to scan: the camera is not needed. */
     val fromLink: Boolean = false,
 )
@@ -48,6 +60,7 @@ data class ScannerUiState(
 class ScannerViewModel @Inject constructor(
     savedStateHandle: SavedStateHandle,
     private val assetRepository: AssetRepository,
+    private val handoverRepository: HandoverRepository,
 ) : ViewModel() {
 
     private val linkToken: String? = savedStateHandle.get<String>(TOKEN_ARG)
@@ -57,6 +70,7 @@ class ScannerViewModel @Inject constructor(
 
     /** The token being resolved, kept to retry after a failure. */
     private var lastToken: String? = null
+    private var watching: Job? = null
 
     init {
         if (linkToken != null) {
@@ -77,19 +91,32 @@ class ScannerViewModel @Inject constructor(
 
     fun scanAgain() {
         lastToken = null
+        watching?.cancel()
         _uiState.update { ScannerUiState(state = ScanState.Scanning, fromLink = false) }
     }
 
     /** The screen navigated to the resolved asset. */
     fun onResolvedHandled() {
-        if (_uiState.value.state is ScanState.Resolved) setState(ScanState.Scanning)
+        if (_uiState.value.state is ScanState.Resolved) scanAgain()
+    }
+
+    private fun watch(assetKey: String) {
+        watching?.cancel()
+        watching = viewModelScope.launch {
+            combine(
+                assetRepository.observeAssetDetails(assetKey),
+                handoverRepository.observeEligibility(assetKey, HandoverIntent.HandOver),
+            ) { details, eligibility ->
+                details?.asset?.let { FoundAsset(it, canHandOver = eligibility is HandoverEligibility.Allowed) }
+            }.collect { found -> _uiState.update { it.copy(found = found) } }
+        }
     }
 
     private fun resolve(token: String) {
         lastToken = token
         setState(ScanState.Resolving)
         viewModelScope.launch {
-            setState(
+            val state =
                 when (val result = assetRepository.resolveQr(token)) {
                     is Outcome.Failure -> ScanState.Failed(result.error)
                     is Outcome.Success -> when (val resolution = result.value) {
@@ -97,8 +124,9 @@ class ScannerViewModel @Inject constructor(
                         QrResolution.NotFound -> ScanState.NotFound
                         QrResolution.OfflineUnknown -> ScanState.OfflineUnknown
                     }
-                },
-            )
+                }
+            setState(state)
+            if (state is ScanState.Resolved && !_uiState.value.fromLink) watch(state.assetKey)
         }
     }
 

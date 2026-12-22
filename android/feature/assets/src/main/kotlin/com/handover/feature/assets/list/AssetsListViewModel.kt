@@ -29,6 +29,9 @@ data class AssetsListUiState(
     val assets: List<Asset> = emptyList(),
     /** Whether the organization has any asset at all (to tell "empty" from "no matches"). */
     val hasAnyAsset: Boolean = false,
+    /** How many assets are not archived, and how many of those have each status. */
+    val total: Int = 0,
+    val statusCounts: Map<AssetStatus, Int> = emptyMap(),
     val filter: AssetFilter = AssetFilter(),
     val categories: List<String> = emptyList(),
     val locations: List<Location> = emptyList(),
@@ -65,6 +68,8 @@ class AssetsListViewModel @Inject constructor(
             isLoading = false,
             assets = assets,
             hasAnyAsset = all.isNotEmpty(),
+            total = all.count { !it.isArchived },
+            statusCounts = all.filterNot { it.isArchived }.groupingBy { it.status }.eachCount(),
             filter = current,
             categories = all.filterNot { it.isArchived }.map { it.category }.distinctBy { it.lowercase() }.sortedBy { it.lowercase() },
             locations = locations,

@@ -10,7 +10,9 @@ import androidx.compose.ui.autofill.ContentType
 import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.contentType
+import androidx.compose.ui.semantics.error
 import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.semantics.text
 import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.input.KeyboardCapitalization
 import androidx.compose.ui.text.input.KeyboardType
@@ -22,9 +24,13 @@ import com.handover.core.designsystem.component.HoButton
 import com.handover.core.designsystem.component.HoButtonStyle
 import com.handover.core.designsystem.component.HoSecureTextField
 import com.handover.core.designsystem.component.HoTextField
+import com.handover.core.designsystem.illustration.ItemArt
 import com.handover.core.designsystem.theme.HandoverTheme
 import com.handover.core.ui.FormScreen
+import com.handover.core.ui.HeroThread
 import com.handover.core.ui.MessageBanner
+import com.handover.core.ui.PasswordStrengthMeter
+import com.handover.core.ui.ValidTick
 import com.handover.core.ui.message
 import com.handover.feature.auth.R
 import com.handover.feature.auth.common.message
@@ -68,6 +74,7 @@ internal fun RegisterScreen(
         heading = stringResource(R.string.register_title),
         subtitle = stringResource(R.string.register_subtitle),
         onBack = onBack,
+        hero = { HeroThread("Sara", "Omar", ItemArt.Key) },
     ) {
         HoTextField(
             state = fullName,
@@ -75,6 +82,7 @@ internal fun RegisterScreen(
             error = uiState.fullNameError?.message(),
             enabled = enabled,
             keyboardOptions = KeyboardOptions(capitalization = KeyboardCapitalization.Words, imeAction = ImeAction.Next),
+            trailingIcon = { ValidTick(fullName.text.isNotBlank()) },
             modifier = Modifier.semantics { contentType = ContentType.PersonFullName },
         )
         HoTextField(
@@ -83,6 +91,7 @@ internal fun RegisterScreen(
             error = uiState.emailError?.message(),
             enabled = enabled,
             keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Email, imeAction = ImeAction.Next, autoCorrectEnabled = false),
+            trailingIcon = { ValidTick(Validation.isValidEmail(email.text.toString())) },
             modifier = Modifier.semantics { contentType = ContentType.EmailAddress + ContentType.Username },
         )
         HoSecureTextField(
@@ -94,6 +103,7 @@ internal fun RegisterScreen(
             keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Password, imeAction = ImeAction.Next),
             modifier = Modifier.semantics { contentType = ContentType.NewPassword },
         )
+        PasswordStrengthMeter(password, Validation.MIN_PASSWORD_LENGTH)
         HoSecureTextField(
             state = confirmPassword,
             label = stringResource(R.string.register_confirm_password),

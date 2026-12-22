@@ -13,21 +13,13 @@ import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.text.input.TextFieldState
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.CircularProgressIndicator
-import androidx.compose.material3.DropdownMenuItem
-import androidx.compose.material3.ExperimentalMaterial3Api
-import androidx.compose.material3.ExposedDropdownMenu
-import androidx.compose.material3.ExposedDropdownMenuAnchorType
-import androidx.compose.material3.ExposedDropdownMenuBox
-import androidx.compose.material3.ExposedDropdownMenuDefaults
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
-import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
@@ -35,6 +27,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalResources
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.error
 import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.tooling.preview.Preview
@@ -55,8 +48,10 @@ import com.handover.core.model.MemberRole
 import com.handover.core.model.PendingInvitation
 import com.handover.core.ui.FormScreen
 import com.handover.core.ui.MessageBanner
+import com.handover.core.ui.OptionField
 import com.handover.core.ui.labelRes
 import com.handover.core.ui.message
+import com.handover.core.ui.tone
 import com.handover.feature.organization.R
 import com.handover.feature.organization.formatDate
 import java.time.Instant
@@ -142,20 +137,20 @@ internal fun InviteMembersScreen(
             enabled = !uiState.isInviting,
             keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Email, imeAction = ImeAction.Done, autoCorrectEnabled = false),
         )
-        Picker(
+        OptionField(
             label = stringResource(R.string.invite_role),
             selected = stringResource(uiState.role.labelRes()),
             options = uiState.roles.map { it to stringResource(it.labelRes()) },
-            onSelected = onRoleSelected,
+            onSelect = onRoleSelected,
             enabled = !uiState.isInviting,
         )
         if (uiState.departments.isNotEmpty()) {
             val none = stringResource(R.string.invite_no_department)
-            Picker(
+            OptionField(
                 label = stringResource(R.string.invite_department),
                 selected = uiState.departments.firstOrNull { it.id == uiState.departmentId }?.name ?: none,
                 options = listOf<Pair<String?, String>>(null to none) + uiState.departments.map { it.id to it.name },
-                onSelected = onDepartmentSelected,
+                onSelect = onDepartmentSelected,
                 enabled = !uiState.isInviting,
             )
         }
@@ -164,7 +159,7 @@ internal fun InviteMembersScreen(
         uiState.sent?.let { SentCard(it, onShareSent, onDismissSent) }
         Text(
             stringResource(R.string.invite_share_hint),
-            style = MaterialTheme.typography.bodySmall,
+            style = MaterialTheme.typography.bodyMedium,
             color = MaterialTheme.colorScheme.onSurfaceVariant,
         )
 
@@ -285,7 +280,7 @@ private fun PendingInvitationCard(item: PendingInvitationItem, onRevokeRequest: 
             if (item.isExpired) StatusChip(stringResource(R.string.invite_expired), StatusTone.Warning)
             invitation.emailStatus?.let { EmailStatusChip(it) }
             item.departmentName?.let {
-                Text(it, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                Text(it, style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
             }
         }
         Row(verticalAlignment = Alignment.CenterVertically) {
@@ -294,7 +289,7 @@ private fun PendingInvitationCard(item: PendingInvitationItem, onRevokeRequest: 
                     if (item.isExpired) R.string.invite_expired_on else R.string.invite_expires_on,
                     formatDate(invitation.expiresAt),
                 ),
-                style = MaterialTheme.typography.bodySmall,
+                style = MaterialTheme.typography.bodyMedium,
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
                 modifier = Modifier.weight(1f),
             )
@@ -313,44 +308,6 @@ private fun PendingInvitationCard(item: PendingInvitationItem, onRevokeRequest: 
                 fullWidth = false,
                 loading = item.isRevoking,
             )
-        }
-    }
-}
-
-/** A read-only dropdown. */
-@OptIn(ExperimentalMaterial3Api::class)
-@Composable
-private fun <T> Picker(
-    label: String,
-    selected: String,
-    options: List<Pair<T, String>>,
-    onSelected: (T) -> Unit,
-    enabled: Boolean,
-) {
-    var expanded by remember { mutableStateOf(false) }
-    ExposedDropdownMenuBox(expanded = expanded, onExpandedChange = { if (enabled) expanded = it }) {
-        OutlinedTextField(
-            value = selected,
-            onValueChange = {},
-            readOnly = true,
-            enabled = enabled,
-            singleLine = true,
-            label = { Text(label) },
-            trailingIcon = { ExposedDropdownMenuDefaults.TrailingIcon(expanded = expanded) },
-            shape = MaterialTheme.shapes.small,
-            modifier = Modifier.fillMaxWidth().menuAnchor(ExposedDropdownMenuAnchorType.PrimaryNotEditable, enabled),
-        )
-        ExposedDropdownMenu(expanded = expanded, onDismissRequest = { expanded = false }) {
-            options.forEach { (value, text) ->
-                DropdownMenuItem(
-                    text = { Text(text) },
-                    onClick = {
-                        onSelected(value)
-                        expanded = false
-                    },
-                    contentPadding = ExposedDropdownMenuDefaults.ItemContentPadding,
-                )
-            }
         }
     }
 }

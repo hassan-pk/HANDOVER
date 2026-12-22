@@ -1,8 +1,18 @@
 <resources>
-    <string name="profile_organization">Organization</string>
+    <string name="profile_with_you">with you</string>
+    <string name="profile_received">received</string>
+    <string name="profile_handed_on">handed on</string>
+    <string name="profile_you_owner">You are the owner</string>
+    <string name="profile_you_admin">You are an admin</string>
+    <string name="profile_you_manager">You are a manager</string>
+    <string name="profile_you_member">You are a member</string>
+    <string name="profile_appearance">Appearance</string>
+    <string name="profile_appearance_system">Follows your phone</string>
+    <string name="profile_appearance_light">Light</string>
+    <string name="profile_appearance_dark">Dark</string>
     <string name="profile_invite_people">Invite people</string>
     <string name="profile_switch_organization">Your other organizations</string>
-    <string name="profile_switch_to">Switch to %1$s (%2$s)</string>
+    <string name="profile_switch_to">Switch to %1$s</string>
     <string name="profile_join_organization">Join another organization</string>
     <string name="profile_sign_out">Sign out</string>
     <string name="profile_sign_out_title">Sign out?</string>

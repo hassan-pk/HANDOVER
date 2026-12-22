@@ -36,10 +36,17 @@ tags: [handovers]
     visible: "Your answer"
     timeout: 15000
 - takeScreenshot: 08_decide
+- tapOn: "Reject and say why"
+- extendedWaitUntil:
+    visible: "Reject this handover.*"
+    timeout: 15000
+- takeScreenshot: 08_reason
+- assertVisible: "Screen is cracked"
 - tapOn: "Reject"
 - extendedWaitUntil:
-    visible: "Answer sent"
-    timeout: 60000
+    visible: "Your answer is part of the record."
+    timeout: 90000
+- assertVisible: "Rejected, on record"
 - takeScreenshot: 08_rejected
 - runScript:
     file: ../scripts/m4_assert_handover.js

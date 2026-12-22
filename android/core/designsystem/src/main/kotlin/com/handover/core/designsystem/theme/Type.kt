@@ -1,25 +1,49 @@
 package com.handover.core.designsystem.theme
 
+import android.provider.Settings
 import androidx.compose.material3.Typography
+import androidx.compose.ui.text.ExperimentalTextApi
 import androidx.compose.ui.text.TextStyle
+import androidx.compose.ui.text.font.Font
 import androidx.compose.ui.text.font.FontFamily
+import androidx.compose.ui.text.font.FontVariation
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.unit.em
 import androidx.compose.ui.unit.sp
+import com.handover.core.designsystem.R
 
-// System sans-serif (Roboto) keeps the APK small and renders every script correctly.
-private val Sans = FontFamily.SansSerif
+/**
+ * Onest (SIL Open Font License, see `core/designsystem/licenses/Onest-OFL.txt`), one variable file
+ * for every weight. It covers Latin and Cyrillic; Android falls back to the system font for any
+ * other script, so names in Arabic, Urdu or Chinese still render.
+ */
+@OptIn(ExperimentalTextApi::class)
+private val Onest = FontFamily(
+    listOf(400, 500, 600, 650, 700, 800).map { weight ->
+        Font(R.font.onest, FontWeight(weight), variationSettings = FontVariation.Settings(FontVariation.weight(weight)))
+    },
+)
+
+private fun style(size: Int, line: Int, weight: Int, tracking: Double = 0.0) = TextStyle(
+    fontFamily = Onest,
+    fontWeight = FontWeight(weight),
+    fontSize = size.sp,
+    lineHeight = line.sp,
+    letterSpacing = tracking.em,
+)
 
 internal val HandoverTypography = Typography(
-    displaySmall = TextStyle(fontFamily = Sans, fontWeight = FontWeight.SemiBold, fontSize = 32.sp, lineHeight = 40.sp),
-    headlineMedium = TextStyle(fontFamily = Sans, fontWeight = FontWeight.SemiBold, fontSize = 26.sp, lineHeight = 32.sp),
-    headlineSmall = TextStyle(fontFamily = Sans, fontWeight = FontWeight.SemiBold, fontSize = 22.sp, lineHeight = 28.sp),
-    titleLarge = TextStyle(fontFamily = Sans, fontWeight = FontWeight.SemiBold, fontSize = 20.sp, lineHeight = 26.sp),
-    titleMedium = TextStyle(fontFamily = Sans, fontWeight = FontWeight.SemiBold, fontSize = 16.sp, lineHeight = 22.sp),
-    titleSmall = TextStyle(fontFamily = Sans, fontWeight = FontWeight.Medium, fontSize = 14.sp, lineHeight = 20.sp),
-    bodyLarge = TextStyle(fontFamily = Sans, fontWeight = FontWeight.Normal, fontSize = 16.sp, lineHeight = 24.sp),
-    bodyMedium = TextStyle(fontFamily = Sans, fontWeight = FontWeight.Normal, fontSize = 14.sp, lineHeight = 20.sp),
-    bodySmall = TextStyle(fontFamily = Sans, fontWeight = FontWeight.Normal, fontSize = 12.sp, lineHeight = 16.sp),
-    labelLarge = TextStyle(fontFamily = Sans, fontWeight = FontWeight.Medium, fontSize = 14.sp, lineHeight = 20.sp, letterSpacing = 0.1.sp),
-    labelMedium = TextStyle(fontFamily = Sans, fontWeight = FontWeight.Medium, fontSize = 12.sp, lineHeight = 16.sp, letterSpacing = 0.3.sp),
-    labelSmall = TextStyle(fontFamily = Sans, fontWeight = FontWeight.Medium, fontSize = 11.sp, lineHeight = 16.sp, letterSpacing = 0.4.sp),
+    displaySmall = style(34, 40, 700, -0.025),
+    headlineLarge = style(32, 38, 700, -0.025),
+    headlineMedium = style(28, 34, 700, -0.02),
+    headlineSmall = style(24, 30, 700, -0.02),
+    titleLarge = style(20, 26, 700, -0.01),
+    titleMedium = style(17, 23, 700, -0.005),
+    titleSmall = style(15, 20, 600),
+    bodyLarge = style(16, 24, 400),
+    bodyMedium = style(14, 20, 400),
+    bodySmall = style(13, 18, 400),
+    labelLarge = style(16, 20, 650),
+    labelMedium = style(13, 18, 600),
+    labelSmall = style(12, 16, 600),
 )

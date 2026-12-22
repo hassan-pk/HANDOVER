@@ -2,6 +2,7 @@ package com.handover.feature.assets.navigation
 
 import androidx.navigation.NavGraphBuilder
 import androidx.navigation.compose.composable
+import com.handover.core.ui.system.ProvideScreenScope
 import com.handover.feature.assets.details.AssetDetailsRoute
 import com.handover.feature.assets.edit.AssetEditRoute
 import kotlinx.serialization.Serializable
@@ -24,7 +25,9 @@ fun NavGraphBuilder.assetDetailsScreen(
     onHandOver: (assetKey: String) -> Unit,
     onReturn: (assetKey: String) -> Unit,
 ) {
-    composable<AssetDetailsRoute> { AssetDetailsRoute(onBack = onBack, onEdit = onEdit, onHandOver = onHandOver, onReturn = onReturn) }
+    composable<AssetDetailsRoute> {
+        ProvideScreenScope(this) { AssetDetailsRoute(onBack = onBack, onEdit = onEdit, onHandOver = onHandOver, onReturn = onReturn) }
+    }
 }
 
 /** [onSaved] receives the asset's key and whether it was just created. */

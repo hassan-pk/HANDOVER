@@ -1,6 +1,8 @@
 package com.handover.core.testing.data
 
 import com.handover.core.data.preferences.ActiveOrganizationStore
+import com.handover.core.data.preferences.Appearance
+import com.handover.core.data.preferences.AppearanceStore
 import com.handover.core.data.preferences.OnboardingStore
 import com.handover.core.data.preferences.PendingInviteStore
 import kotlinx.coroutines.flow.Flow
@@ -11,6 +13,13 @@ class FakeOnboardingStore(initiallyCompleted: Boolean = false) : OnboardingStore
     override val isOnboardingCompleted: Flow<Boolean> = completed
     override suspend fun markOnboardingCompleted() {
         completed.value = true
+    }
+}
+
+class FakeAppearanceStore(initial: Appearance = Appearance.System) : AppearanceStore {
+    override val appearance = MutableStateFlow(initial)
+    override suspend fun setAppearance(appearance: Appearance) {
+        this.appearance.value = appearance
     }
 }
 

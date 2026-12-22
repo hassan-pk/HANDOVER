@@ -1,26 +1,39 @@
 package com.handover.feature.handover
 
+import androidx.annotation.OptIn
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.key
 import androidx.lifecycle.SavedStateHandle
 import com.handover.core.common.result.AppError
 import com.handover.core.common.result.Outcome
+import com.handover.core.model.AckDecision
 import com.handover.core.model.ActivityFeed
 import com.handover.core.model.AppNotification
+import com.handover.core.model.AssetCondition
 import com.handover.core.model.DashboardSummary
+import com.handover.core.model.HandoverAcknowledgement
 import com.handover.core.model.HandoverDetails
 import com.handover.core.model.HandoverSegment
 import com.handover.core.model.HandoverStatus
 import com.handover.core.model.NotificationType
+import com.handover.core.model.PartyRole
 import com.handover.core.model.SyncState
+import com.handover.core.model.UserProfile
 import com.handover.core.testing.MainDispatcherRule
 import com.handover.core.testing.data.FakeActivityRepository
 import com.handover.core.testing.data.FakeHandoverRepository
+import com.handover.core.testing.data.FakeOrganizationRepository
+import com.handover.core.testing.data.asset
 import com.handover.core.testing.data.handover
+import com.handover.core.testing.data.membership
 import com.handover.feature.handover.activity.ActivitySection
 import com.handover.feature.handover.activity.ActivityViewModel
 import com.handover.feature.handover.home.HomeViewModel
+import com.handover.feature.handover.home.heldSince
 import com.handover.feature.handover.list.HandoversViewModel
 import java.time.Instant
 import kotlinx.coroutines.ExperimentalCoroutinesApi
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.test.TestScope
 import kotlinx.coroutines.test.UnconfinedTestDispatcher
@@ -39,6 +52,7 @@ class TabsViewModelTest {
     val mainDispatcherRule = MainDispatcherRule()
 
     private val handovers = FakeHandoverRepository()
+    private val organizations = FakeOrganizationRepository()
     private val activity = FakeActivityRepository()
     private val me = "member-org-1"
 
@@ -80,7 +94,7 @@ class TabsViewModelTest {
         activity.dashboardResult = Outcome.Failure(AppError.Network)
         handovers.handovers.value = listOf(details(handover(key = "a", receiver = me)), details(handover(key = "b", receiver = me)))
 
-        val vm = HomeViewModel(activity, handovers).also { collect(it.uiState) }
+        val vm = HomeViewModel(activity, handovers, organizations).also { collect(it.uiState) }
         val state = vm.uiState.value
         assertFalse(state.isLoading)
         assertEquals(10, state.summary?.totalAssets)
@@ -94,9 +108,39 @@ class TabsViewModelTest {
     }
 
     @Test
+    fun `home greets the user and shows the first thing waiting with its condition`() = runTest {
+        organizations.memberships.value = listOf(membership("org-1", "Nordbau"))
+        organizations.profile.value = UserProfile("u1", " Omar Said ", "omar@example.com")
+        val sent = HandoverAcknowledgement(PartyRole.Sender, "s", "Sam", AckDecision.Confirmed, AssetCondition.Fair, null, null, null)
+        handovers.handovers.value = listOf(details(handover(key = "a", receiver = me)).copy(acknowledgements = listOf(sent)))
+
+        val state = HomeViewModel(activity, handovers, organizations).also { collect(it.uiState) }.uiState.value
+
+        assertEquals("Omar", state.firstName)
+        assertEquals("Nordbau", state.organizationName)
+        assertEquals(listOf("a"), state.waiting.map { it.key })
+        assertEquals(AssetCondition.Fair, state.waitingCondition)
+    }
+
+    @Test
+    fun `held since is the last completed handover to the user`() {
+        val early = Instant.parse("2026-01-01T00:00:00Z")
+        val late = Instant.parse("2026-06-01T00:00:00Z")
+        val base = handover(status = HandoverStatus.Completed, receiver = me)
+        val completed = listOf(
+            base.copy(completedAt = early),
+            base.copy(completedAt = late),
+            // To someone else, and one that was rejected.
+            base.copy(receiverMemberId = "other", completedAt = late.plusSeconds(9)),
+            base.copy(status = HandoverStatus.Rejected, completedAt = late.plusSeconds(9)),
+        )
+        assertEquals(mapOf("asset-1" to late), heldSince(completed, listOf(asset("asset-1"), asset("asset-2", id = null)), me))
+    }
+
+    @Test
     fun `home without any summary yet finishes loading`() = runTest {
         activity.dashboardResult = Outcome.Failure(AppError.Network)
-        val vm = HomeViewModel(activity, handovers).also { collect(it.uiState) }
+        val vm = HomeViewModel(activity, handovers, organizations).also { collect(it.uiState) }
         assertFalse(vm.uiState.value.isLoading)
         assertNull(vm.uiState.value.summary)
         assertEquals(AppError.Network, vm.uiState.value.refreshError)

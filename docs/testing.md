@@ -7,6 +7,7 @@ Handover has four layers of automated tests:
 | Database (pgTAP) | `supabase/tests/database` | `Database` workflow (`supabase test db`) |
 | Edge Functions (Deno unit tests) | `supabase/functions/**/*_test.ts` | locally: `cd supabase/functions && deno task check && deno task test` |
 | Android unit / Robolectric tests | `android/**/src/test` | `Android` workflow (`testDebugUnitTest`) |
+| Android screen drawings | `android/**/*ScreensRobolectricTest` (`ScreenTest`) | same task; every screen in light, dark and double-size text, written to `build/outputs/screens/`. Fails when a control has no name or is smaller than 48 dp |
 | **Android end-to-end** (this document) | `.maestro/`, `android/**/src/androidTest`, `scripts/e2e/` | `Android E2E` workflow, on an emulator |
 
 Rules for reporting results (they apply to every layer):
@@ -289,7 +290,8 @@ purpose. Every other flow and test passed in both variants.
 
 ## Known app issues (found by the E2E suite)
 
-1. **"Add asset" button has no accessibility label.** Assets tab, signed in as a manager: the
+1. **"Add asset" button has no accessibility label.** Fixed: the button was replaced in the redesign and
+   the flow finds it by name. As found: Assets tab, signed in as a manager: the
    extended FAB draws "Add asset", but its node in the accessibility hierarchy (what TalkBack and
    UI automation read) is a clickable element with no text and no content description.
    Expected: the node is labelled "Add asset". Actual: unlabelled; selecting it by text fails.
@@ -297,7 +299,7 @@ purpose. Every other flow and test passed in both variants.
    (`debug/15_accessibility_labels/screen-hierarchy/*.json`). Code:
    `feature/assets/.../list/AssetsListScreen.kt` (`ExtendedFloatingActionButton` with
    `text = { Text(stringResource(R.string.assets_add)) }`). Observed on API 34 with animations
-   disabled; the flows work around it by tapping the button's position.
+   disabled.
 2. **Organization form pre-fills a time zone it then rejects.** Organization setup › Create an
    organization on a device whose zone is `Etc/UTC` (the CI emulator): the Time zone field is
    pre-filled with `Etc/UTC` (`ZoneId.systemDefault()`), and "Create organization" fails with

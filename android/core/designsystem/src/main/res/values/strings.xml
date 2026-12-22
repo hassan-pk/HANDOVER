@@ -1,0 +1,8 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="ds_show_password">Show password</string>
+    <string name="ds_hide_password">Hide password</string>
+    <string name="ds_loading">Loading</string>
+    <string name="ds_try_again">Try again</string>
+    <string name="ds_error_title">Something went wrong</string>
+</resources>

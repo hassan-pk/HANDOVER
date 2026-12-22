@@ -22,7 +22,7 @@ tags: [scanner, robustness]
     commands:
       - tapOn: "Allow"
 - extendedWaitUntil:
-    visible: "Point the camera at an asset's QR code"
+    visible: "Point at a label"
     timeout: 20000
 - takeScreenshot: 18_scanner_open
 # Let CameraX bind and ML Kit analyse frames for a while; a crash here closes the app.
@@ -30,7 +30,7 @@ tags: [scanner, robustness]
     visible: "__never_shown__"
     timeout: 10000
     optional: true
-- assertVisible: "Point the camera at an asset's QR code"
+- assertVisible: "Point at a label"
 - takeScreenshot: 18_scanner_still_open
 - back
 - assertVisible: "Add asset"

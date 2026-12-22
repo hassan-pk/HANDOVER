@@ -1,4 +1,4 @@
-package com.handover.feature.handover.common
+package com.handover.core.ui
 
 import androidx.compose.foundation.text.input.TextFieldState
 import androidx.compose.foundation.text.input.rememberTextFieldState
@@ -15,7 +15,7 @@ import kotlinx.coroutines.flow.drop
  * [onChange], so the ViewModel stays the owner of the value.
  */
 @Composable
-internal fun rememberSyncedTextFieldState(initial: String, onChange: (String) -> Unit): TextFieldState {
+fun rememberSyncedTextFieldState(initial: String, onChange: (String) -> Unit): TextFieldState {
     val state = rememberTextFieldState(initial)
     val currentOnChange by rememberUpdatedState(onChange)
     LaunchedEffect(state) {

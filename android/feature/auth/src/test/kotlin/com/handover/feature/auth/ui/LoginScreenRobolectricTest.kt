@@ -22,9 +22,11 @@ import org.junit.Assert.assertTrue
 import org.junit.Rule
 import org.junit.Test
 import org.junit.runner.RunWith
+import org.robolectric.annotation.Config
 
 /** The Login screen wired to its real ViewModel, as LoginRoute does, rendered under Robolectric. */
 @RunWith(AndroidJUnit4::class)
+@Config(qualifiers = "w412dp-h915dp-xhdpi")
 class LoginScreenRobolectricTest {
 
     @get:Rule

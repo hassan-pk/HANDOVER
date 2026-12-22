@@ -1,68 +1,133 @@
 package com.handover.core.ui
 
+import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ColumnScope
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.RowScope
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.WindowInsets
+import androidx.compose.foundation.layout.consumeWindowInsets
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.imePadding
+import androidx.compose.foundation.layout.navigationBars
+import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material.icons.outlined.ErrorOutline
 import androidx.compose.material.icons.outlined.Info
-import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
-import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Scaffold
+import androidx.compose.material3.ScaffoldDefaults
 import androidx.compose.material3.SnackbarHost
 import androidx.compose.material3.SnackbarHostState
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
-import androidx.compose.material3.TopAppBar
-import androidx.compose.material3.TopAppBarDefaults
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.LiveRegionMode
+import androidx.compose.ui.semantics.clearAndSetSemantics
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.liveRegion
 import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.dp
+import com.handover.core.designsystem.component.HoIconButton
+import com.handover.core.designsystem.component.HoIconButtonStyle
+import com.handover.core.designsystem.icon.HoIcons
+import com.handover.core.designsystem.illustration.ItemArt
+import com.handover.core.designsystem.motion.rememberEntrance
+import com.handover.core.designsystem.motion.riseIn
 import com.handover.core.designsystem.theme.HandoverTheme
 import com.handover.core.designsystem.theme.Sizes
 import com.handover.core.designsystem.theme.Spacing
+import com.handover.core.ui.system.StatusBarIcons
+import com.handover.core.ui.thread.HandoverThread
+import com.handover.core.ui.thread.ThreadPerson
 
-/** Top app bar with an optional back arrow. */
-@OptIn(ExperimentalMaterial3Api::class)
+/**
+ * The bar of a screen that was opened from another one: a back button, a title and optional
+ * [actions]. It keeps clear of the status bar itself.
+ */
 @Composable
-fun HoTopAppBar(title: String, onBack: (() -> Unit)?, modifier: Modifier = Modifier) {
-    TopAppBar(
-        title = { Text(title, style = MaterialTheme.typography.titleLarge) },
-        modifier = modifier,
-        navigationIcon = {
-            if (onBack != null) {
-                IconButton(onClick = onBack) {
-                    Icon(Icons.AutoMirrored.Filled.ArrowBack, contentDescription = stringResource(R.string.action_back))
-                }
-            }
-        },
-        colors = TopAppBarDefaults.topAppBarColors(
-            containerColor = MaterialTheme.colorScheme.background,
-            titleContentColor = MaterialTheme.colorScheme.onBackground,
-        ),
-    )
+fun HoTopAppBar(
+    title: String,
+    onBack: (() -> Unit)?,
+    modifier: Modifier = Modifier,
+    backIcon: ImageVector = HoIcons.Back,
+    backDescription: String = stringResource(R.string.action_back),
+    onColor: Boolean = false,
+    actions: @Composable RowScope.() -> Unit = {},
+) {
+    Row(
+        modifier
+            .fillMaxWidth()
+            .statusBarsPadding()
+            .heightIn(min = 64.dp)
+            // The 48 dp touch target reaches 2 dp past the drawn button on every side.
+            .padding(horizontal = Spacing.screen - 2.dp, vertical = Spacing.sm),
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(Spacing.md),
+    ) {
+        if (onBack != null) {
+            HoIconButton(backIcon, backDescription, onBack, style = if (onColor) HoIconButtonStyle.Glass else HoIconButtonStyle.Soft)
+        }
+        Text(
+            title,
+            style = MaterialTheme.typography.titleMedium,
+            color = if (onColor) HandoverTheme.brand.onHero else MaterialTheme.colorScheme.onBackground,
+            maxLines = 2,
+            overflow = TextOverflow.Ellipsis,
+            modifier = Modifier.weight(1f),
+        )
+        actions()
+    }
+}
+
+/** The top of a tab: its name in large type and the tab's main [actions]. */
+@Composable
+fun TabHeader(title: String, modifier: Modifier = Modifier, actions: @Composable RowScope.() -> Unit = {}) {
+    Row(
+        modifier
+            .fillMaxWidth()
+            .statusBarsPadding()
+            .padding(start = Spacing.screen, end = Spacing.screen - 2.dp, top = Spacing.md, bottom = Spacing.sm),
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(Spacing.sm),
+    ) {
+        Text(
+            title,
+            style = MaterialTheme.typography.headlineLarge,
+            color = MaterialTheme.colorScheme.onBackground,
+            modifier = Modifier.weight(1f).semantics { heading() },
+        )
+        actions()
+    }
 }
 
 /**
- * A full-screen form: top bar, then a scrolling column that stays above the keyboard.
- * The top bar (with [topBarTitle]) is shown only when [onBack] is set; [heading] is the large title in the
- * content and is omitted when empty.
+ * A full-screen form: a scrolling column that stays above the keyboard. The bar (with
+ * [topBarTitle]) is shown only when [onBack] is set; [heading] is the large title in the content
+ * and is omitted when empty.
+ *
+ * With [hero] the heading stands on the brand colour under that picture and scrolls away with the
+ * form: for the screens a person meets first (sign-in, sign-up, an invitation).
  */
 @Composable
 fun FormScreen(
@@ -72,36 +137,85 @@ fun FormScreen(
     topBarTitle: String = "",
     onBack: (() -> Unit)? = null,
     snackbarHostState: SnackbarHostState = remember { SnackbarHostState() },
+    hero: (@Composable () -> Unit)? = null,
     content: @Composable ColumnScope.() -> Unit,
 ) {
+    if (hero != null) StatusBarIcons(light = true)
+    val entrance = rememberEntrance()
     Scaffold(
         modifier = modifier,
         containerColor = MaterialTheme.colorScheme.background,
-        topBar = { if (onBack != null) HoTopAppBar(topBarTitle, onBack) },
+        topBar = { if (onBack != null && hero == null) HoTopAppBar(topBarTitle, onBack) },
         snackbarHost = { SnackbarHost(snackbarHostState) },
+        contentWindowInsets = if (hero != null) WindowInsets.navigationBars else ScaffoldDefaults.contentWindowInsets,
     ) { padding ->
         Column(
-            modifier = Modifier
+            Modifier
                 .fillMaxSize()
                 .padding(padding)
+                .consumeWindowInsets(padding)
                 .imePadding()
-                .verticalScroll(rememberScrollState())
-                .padding(horizontal = Spacing.screen, vertical = Spacing.xl),
-            verticalArrangement = Arrangement.spacedBy(Spacing.lg),
+                .verticalScroll(rememberScrollState()),
         ) {
-            if (heading.isNotEmpty() || subtitle != null) {
-                Column(verticalArrangement = Arrangement.spacedBy(Spacing.sm)) {
-                    if (heading.isNotEmpty()) {
-                        Text(heading, style = MaterialTheme.typography.headlineMedium, color = MaterialTheme.colorScheme.onBackground)
-                    }
-                    if (subtitle != null) {
-                        Text(subtitle, style = MaterialTheme.typography.bodyLarge, color = MaterialTheme.colorScheme.onSurfaceVariant)
+            if (hero != null) FormHero(heading, subtitle, onBack, hero)
+            Column(
+                Modifier.fillMaxWidth().padding(horizontal = Spacing.screen, vertical = Spacing.xl).riseIn(entrance, 1),
+                verticalArrangement = Arrangement.spacedBy(14.dp),
+            ) {
+                if (hero == null && (heading.isNotEmpty() || subtitle != null)) {
+                    Column(Modifier.padding(bottom = Spacing.sm), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                        if (heading.isNotEmpty()) {
+                            Text(
+                                heading,
+                                style = MaterialTheme.typography.headlineMedium,
+                                color = MaterialTheme.colorScheme.onBackground,
+                                modifier = Modifier.semantics { heading() },
+                            )
+                        }
+                        if (subtitle != null) {
+                            Text(subtitle, style = MaterialTheme.typography.bodyLarge, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                        }
                     }
                 }
+                content()
             }
-            content()
         }
     }
+}
+
+@Composable
+private fun FormHero(heading: String, subtitle: String?, onBack: (() -> Unit)?, picture: @Composable () -> Unit) {
+    val brand = HandoverTheme.brand
+    Column(Modifier.fillMaxWidth().background(brand.hero)) {
+        if (onBack != null) HoTopAppBar("", onBack, onColor = true) else Spacer(Modifier.statusBarsPadding().height(Spacing.xxl))
+        Column(Modifier.padding(start = Spacing.screen, end = Spacing.screen, bottom = Spacing.xl)) {
+            Box(Modifier.fillMaxWidth().padding(horizontal = Spacing.xxl, vertical = Spacing.sm), contentAlignment = Alignment.Center) { picture() }
+            Text(
+                heading,
+                style = MaterialTheme.typography.headlineMedium,
+                color = brand.onHero,
+                modifier = Modifier.padding(top = Spacing.lg).semantics { heading() },
+            )
+            if (subtitle != null) {
+                Text(subtitle, style = MaterialTheme.typography.bodyLarge, color = brand.onHeroMuted, modifier = Modifier.padding(top = Spacing.xs))
+            }
+        }
+    }
+}
+
+/** The usual hero picture: something on its way from one person to another. */
+@Composable
+fun HeroThread(sender: String, receiver: String, art: ItemArt, modifier: Modifier = Modifier) {
+    HandoverThread(
+        sender = ThreadPerson(sender),
+        receiver = ThreadPerson(receiver, isMe = true),
+        art = art,
+        color = HandoverTheme.brand.onHero,
+        ring = HandoverTheme.brand.onHero.copy(alpha = 0.25f),
+        receiverRing = HandoverTheme.brand.onHero,
+        // An illustration: the heading under it says what matters.
+        modifier = modifier.clearAndSetSemantics {},
+    )
 }
 
 /** An inline message announced by screen readers when it appears. */
@@ -116,7 +230,7 @@ fun MessageBanner(message: String, modifier: Modifier = Modifier, isError: Boole
         shape = MaterialTheme.shapes.small,
     ) {
         Row(
-            modifier = Modifier.padding(Spacing.md),
+            modifier = Modifier.padding(14.dp),
             horizontalArrangement = Arrangement.spacedBy(Spacing.sm),
             verticalAlignment = Alignment.Top,
         ) {
@@ -126,6 +240,44 @@ fun MessageBanner(message: String, modifier: Modifier = Modifier, isError: Boole
                 modifier = Modifier.size(Sizes.iconMd),
             )
             Text(message, style = MaterialTheme.typography.bodyMedium)
+        }
+    }
+}
+
+/** The actions that stay at the bottom of a screen, above the system navigation bar. */
+@Composable
+fun BottomActions(modifier: Modifier = Modifier, content: @Composable ColumnScope.() -> Unit) {
+    Column(
+        modifier
+            .fillMaxWidth()
+            .background(MaterialTheme.colorScheme.background)
+            .navigationBarsPadding()
+            .padding(horizontal = Spacing.screen, vertical = Spacing.md),
+        verticalArrangement = Arrangement.spacedBy(Spacing.sm),
+        content = content,
+    )
+}
+
+/** The large title of a wizard step with an optional line under it. */
+@Composable
+fun StepTitle(text: String, modifier: Modifier = Modifier, subtitle: String? = null, centered: Boolean = false) {
+    val align = if (centered) TextAlign.Center else TextAlign.Start
+    Column(modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+        Text(
+            text,
+            style = MaterialTheme.typography.headlineMedium,
+            color = MaterialTheme.colorScheme.onBackground,
+            textAlign = align,
+            modifier = Modifier.fillMaxWidth().semantics { heading() },
+        )
+        if (subtitle != null) {
+            Text(
+                subtitle,
+                style = MaterialTheme.typography.bodyMedium,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                textAlign = align,
+                modifier = Modifier.fillMaxWidth(),
+            )
         }
     }
 }

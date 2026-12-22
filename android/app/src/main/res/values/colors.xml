@@ -1,5 +1,6 @@
 <resources>
-    <color name="navy">#FF172B4D</color>
-    <color name="background">#FFF7F8FA</color>
-    <color name="dark_background">#FF0F1A2E</color>
+    <!-- Splash and window backgrounds; the same values as in the design system's Color.kt. -->
+    <color name="brand">#FF1F4BFF</color>
+    <color name="background">#FFFFFFFF</color>
+    <color name="dark_background">#FF0B1020</color>
 </resources>

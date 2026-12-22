@@ -28,7 +28,7 @@ tags: [handovers]
 - tapOn: "Mia Member"
 - tapOn: "Continue"
 - extendedWaitUntil:
-    visible: "Inspect the asset"
+    visible: "How does it look?"
     timeout: 15000
 - takeScreenshot: 06_wizard_inspection
 - tapOn: "Continue"

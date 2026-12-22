@@ -106,7 +106,7 @@ A concise overview is in [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md); the full 
 | Networking | supabase-kt (Auth, PostgREST, Storage, Functions) on Ktor OkHttp, kotlinx.serialization |
 | Build | Gradle (Kotlin DSL), version catalog, convention plugins in `build-logic` |
 | Android | minSdk 26, compileSdk/targetSdk 37 |
-| Backend | Supabase: PostgreSQL, row-level security, Auth, Storage, Edge Functions (planned) |
+| Backend | Supabase: PostgreSQL, row-level security, Auth, Storage, Edge Functions |
 | Testing | JUnit 4, Turbine, kotlinx-coroutines-test, AndroidX Test; pgTAP for the database |
 | CI | GitHub Actions |
 

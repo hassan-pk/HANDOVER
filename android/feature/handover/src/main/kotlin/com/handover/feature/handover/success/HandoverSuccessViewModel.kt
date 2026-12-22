@@ -7,13 +7,15 @@ import com.handover.core.common.result.AppError
 import com.handover.core.common.result.Outcome
 import com.handover.core.data.handover.HandoverRepository
 import com.handover.core.model.Handover
+import com.handover.core.model.HandoverDetails
 import dagger.hilt.android.lifecycle.HiltViewModel
 import javax.inject.Inject
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.combine
-import kotlinx.coroutines.flow.map
+import kotlinx.coroutines.flow.distinctUntilChanged
+import kotlinx.coroutines.flow.filterNotNull
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
@@ -26,11 +28,16 @@ sealed interface SuccessEvent {
 
 data class HandoverSuccessUiState(
     val isLoading: Boolean = true,
-    val handover: Handover? = null,
+    val details: HandoverDetails? = null,
+    /** Signatures on this device, by storage path, to print on the receipt. */
+    val evidenceFiles: Map<String, String> = emptyMap(),
+    val myMemberId: String? = null,
     val isResponse: Boolean = false,
     val isWorking: Boolean = false,
     val event: SuccessEvent? = null,
 ) {
+    val handover: Handover? get() = details?.handover
+
     /** A refused submission from this device becomes a draft again; anything else can be retried. */
     val canResubmit: Boolean get() = !isResponse && handover?.id == null
 }
@@ -49,20 +56,38 @@ class HandoverSuccessViewModel @Inject constructor(
     private val isResponse: Boolean = savedStateHandle[IS_RESPONSE_ARG] ?: false
     private val transient = MutableStateFlow(Transient())
 
-    private data class Transient(val isWorking: Boolean = false, val event: SuccessEvent? = null)
+    private data class Transient(
+        val isWorking: Boolean = false,
+        val event: SuccessEvent? = null,
+        val evidenceFiles: Map<String, String> = emptyMap(),
+    )
+
+    private val details = handoverRepository.observeDetails(handoverKey)
 
     val uiState: StateFlow<HandoverSuccessUiState> = combine(
-        handoverRepository.observeDetails(handoverKey).map { it?.handover },
+        details,
+        handoverRepository.observeSettings(),
         transient,
-    ) { handover, state ->
+    ) { details, settings, state ->
         HandoverSuccessUiState(
             isLoading = false,
-            handover = handover,
+            details = details,
+            evidenceFiles = state.evidenceFiles,
+            myMemberId = settings?.myMemberId,
             isResponse = isResponse,
             isWorking = state.isWorking,
             event = state.event,
         )
     }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), HandoverSuccessUiState())
+
+    init {
+        viewModelScope.launch {
+            details.filterNotNull().distinctUntilChanged { old, new -> old.acknowledgements == new.acknowledgements }.collect { current ->
+                val files = handoverRepository.downloadEvidence(current)
+                transient.update { it.copy(evidenceFiles = it.evidenceFiles + files) }
+            }
+        }
+    }
 
     fun retry() {
         viewModelScope.launch { handoverRepository.retry(handoverKey) }

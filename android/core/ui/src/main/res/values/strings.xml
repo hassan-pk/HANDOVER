@@ -7,6 +7,14 @@
     <string name="ui_condition_poor">Poor</string>
     <string name="ui_condition_damaged">Damaged</string>
     <string name="ui_condition_unusable">Unusable</string>
+    <string name="ui_condition_new_description">Unused, no marks</string>
+    <string name="ui_condition_good_description">Works, light signs of use</string>
+    <string name="ui_condition_fair_description">Works, clearly worn</string>
+    <string name="ui_condition_poor_description">Works with problems</string>
+    <string name="ui_condition_damaged_description">Broken in part, needs repair</string>
+    <string name="ui_condition_unusable_description">Does not work</string>
+    <string name="ui_condition_choose">Choose a condition</string>
+    <string name="ui_condition_choose_hint">Tap the scale or drag along it</string>
     <string name="ui_condition_same_as_before">Same as before: %1$s</string>
 
     <!-- Asset status -->
@@ -38,6 +46,10 @@
     <!-- Accessories -->
     <string name="ui_accessories_empty">No accessories listed.</string>
     <string name="ui_accessories_none_sent">The sender listed no accessories.</string>
+    <string name="ui_accessories_edit">Edit list</string>
+    <string name="ui_accessories_edit_done">Done editing</string>
+    <string name="ui_accessories_included">%1$d of %2$d</string>
+    <string name="ui_accessory_chip">%1$s × %2$d</string>
     <string name="ui_accessory_add">Add accessory</string>
     <string name="ui_accessory_add_label">Accessory</string>
     <string name="ui_accessory_add_placeholder">e.g. Charger</string>
@@ -60,6 +72,7 @@
 
     <!-- Signature -->
     <string name="ui_signature_pad_description">Signature pad. Draw your signature with your finger or a stylus.</string>
+    <string name="ui_signature_title">Your signature</string>
     <string name="ui_signature_hint">Sign here</string>
     <string name="ui_signature_clear">Clear</string>
     <string name="ui_signature_state_empty">Not signed</string>
@@ -71,6 +84,8 @@
     <!-- Receipt sync state (proposal §1.7: be honest about what the server has) -->
     <string name="ui_receipt_saved_locally">Saved on this device — not yet recorded</string>
     <string name="ui_receipt_recorded">Recorded</string>
+    <string name="ui_receipt_from">From</string>
+    <string name="ui_receipt_to">To</string>
     <string name="ui_receipt_failed">Failed — needs attention</string>
 
     <string name="action_back">Back</string>
@@ -123,4 +138,12 @@
     <string name="role_admin_description">Manages people, departments and settings.</string>
     <string name="role_manager_description">Registers assets and hands them over.</string>
     <string name="role_member_description">Receives, holds and returns assets.</string>
+    <string name="ui_yesterday">Yesterday</string>
+
+    <!-- Password strength -->
+    <string name="ui_password_short">Too short</string>
+    <string name="ui_password_weak">Weak password</string>
+    <string name="ui_password_fair">Fair password</string>
+    <string name="ui_password_good">Good password</string>
+    <string name="ui_password_strong">Strong password</string>
 </resources>

@@ -7,7 +7,9 @@ import android.os.Handler
 import android.os.Looper
 import android.provider.Settings
 import android.view.accessibility.AccessibilityManager
+import androidx.compose.animation.core.CubicBezierEasing
 import androidx.compose.animation.core.FiniteAnimationSpec
+import androidx.compose.animation.core.LinearEasing
 import androidx.compose.animation.core.snap
 import androidx.compose.animation.core.spring
 import androidx.compose.animation.core.tween
@@ -62,6 +64,20 @@ class HandoverMotion(val reduced: Boolean) {
     /** [gentle] for alpha and other 0..1 floats. */
     val fade: FiniteAnimationSpec<Float> get() = gentle()
 
+    /**
+     * The one clock of a screen's entrance ([Entrance]): every element reads its own window of it,
+     * so a staggered list costs one animation. Linear, because each window applies [EntranceEasing].
+     */
+    val entrance: FiniteAnimationSpec<Float> get() = if (reduced) snap() else tween(ENTRANCE_MILLIS, easing = LinearEasing)
+
+    /** Lines that draw themselves: the thread between two people, a custody chain, a signature. */
+    fun <T> draw(delayMillis: Int = 0): FiniteAnimationSpec<T> =
+        if (reduced) snap() else tween(DRAW_MILLIS, delayMillis, DrawEasing)
+
+    /** A paper receipt feeding out of its slot, or a number counting up: slower, no overshoot. */
+    fun <T> unroll(delayMillis: Int = 0): FiniteAnimationSpec<T> =
+        if (reduced) snap() else tween(UNROLL_MILLIS, delayMillis, DrawEasing)
+
     override fun equals(other: Any?): Boolean = other is HandoverMotion && other.reduced == reduced
     override fun hashCode(): Int = reduced.hashCode()
     override fun toString(): String = "HandoverMotion(reduced=$reduced)"
@@ -70,6 +86,10 @@ class HandoverMotion(val reduced: Boolean) {
         val Standard = HandoverMotion(reduced = false)
         val Reduced = HandoverMotion(reduced = true)
         const val REDUCED_FADE_MILLIS = 150
+        const val ENTRANCE_MILLIS = 760
+        const val DRAW_MILLIS = 620
+        const val UNROLL_MILLIS = 900
+        private val DrawEasing = CubicBezierEasing(0.3f, 0f, 0.1f, 1f)
     }
 }
 

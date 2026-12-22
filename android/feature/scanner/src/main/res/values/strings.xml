@@ -12,4 +12,8 @@
     <string name="scanner_scan_again">Scan again</string>
     <string name="scanner_try_again">Try again</string>
     <string name="scanner_camera_failed">The camera couldn’t start. Close the scanner and try again.</string>
+    <string name="scanner_details">Details</string>
+    <string name="scanner_hand_over">Hand over</string>
+    <string name="scanner_with">With %1$s</string>
+    <string name="scanner_status_condition">%1$s, in %2$s condition</string>
 </resources>

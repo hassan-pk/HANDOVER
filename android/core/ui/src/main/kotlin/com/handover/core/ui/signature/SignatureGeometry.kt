@@ -1,8 +1,10 @@
 package com.handover.core.ui.signature
 
+import androidx.compose.foundation.layout.size
 import kotlin.math.hypot
 import kotlin.math.max
 import kotlin.math.min
+import kotlinx.coroutines.flow.first
 
 /** A point on the signature pad, in the pad's own pixel coordinates. */
 data class SignaturePoint(val x: Float, val y: Float)

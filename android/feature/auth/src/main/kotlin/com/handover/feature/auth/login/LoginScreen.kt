@@ -20,7 +20,9 @@ import androidx.compose.ui.autofill.ContentType
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.contentType
+import androidx.compose.ui.semantics.error
 import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.semantics.text
 import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.tooling.preview.Preview
@@ -30,9 +32,11 @@ import com.handover.core.designsystem.component.HoButton
 import com.handover.core.designsystem.component.HoButtonStyle
 import com.handover.core.designsystem.component.HoSecureTextField
 import com.handover.core.designsystem.component.HoTextField
+import com.handover.core.designsystem.illustration.ItemArt
 import com.handover.core.designsystem.theme.HandoverTheme
 import com.handover.core.designsystem.theme.Spacing
 import com.handover.core.ui.FormScreen
+import com.handover.core.ui.HeroThread
 import com.handover.core.ui.MessageBanner
 import com.handover.core.ui.message
 import com.handover.feature.auth.R
@@ -93,6 +97,7 @@ internal fun LoginScreen(
     FormScreen(
         heading = stringResource(R.string.login_title),
         subtitle = stringResource(R.string.login_subtitle),
+        hero = { HeroThread("Sara", "Omar", ItemArt.Laptop) },
     ) {
         if (hasPendingInvite) MessageBanner(stringResource(R.string.auth_pending_invite), isError = false)
 
@@ -165,7 +170,7 @@ internal fun LoginScreen(
 private fun OrDivider() {
     Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(Spacing.md)) {
         HorizontalDivider(Modifier.weight(1f))
-        Text(stringResource(R.string.auth_or), style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
+        Text(stringResource(R.string.auth_or), style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
         HorizontalDivider(Modifier.weight(1f))
     }
 }

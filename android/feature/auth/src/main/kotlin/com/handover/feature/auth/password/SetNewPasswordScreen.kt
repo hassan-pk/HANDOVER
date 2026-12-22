@@ -10,6 +10,7 @@ import androidx.compose.ui.autofill.ContentType
 import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.contentType
+import androidx.compose.ui.semantics.error
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.input.KeyboardType
@@ -23,6 +24,7 @@ import com.handover.core.designsystem.component.HoSecureTextField
 import com.handover.core.designsystem.theme.HandoverTheme
 import com.handover.core.ui.FormScreen
 import com.handover.core.ui.MessageBanner
+import com.handover.core.ui.PasswordStrengthMeter
 import com.handover.core.ui.message
 import com.handover.feature.auth.R
 import com.handover.feature.auth.common.message
@@ -56,6 +58,7 @@ internal fun SetNewPasswordScreen(
             keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Password, imeAction = ImeAction.Next),
             modifier = Modifier.semantics { contentType = ContentType.NewPassword },
         )
+        PasswordStrengthMeter(password, Validation.MIN_PASSWORD_LENGTH)
         HoSecureTextField(
             state = confirmPassword,
             label = stringResource(R.string.register_confirm_password),

@@ -1,6 +1,7 @@
 plugins {
     alias(libs.plugins.handover.android.application)
     alias(libs.plugins.handover.android.compose)
+    alias(libs.plugins.handover.android.robolectric)
     alias(libs.plugins.handover.android.hilt)
     alias(libs.plugins.kotlin.serialization)
 }

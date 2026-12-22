@@ -1,9 +1,11 @@
 package com.handover.app.root
 
+import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.safeDrawingPadding
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.outlined.CloudOff
 import androidx.compose.material.icons.outlined.ErrorOutline
@@ -110,7 +112,7 @@ fun HandoverRoot(viewModel: AppViewModel) {
 @Composable
 private fun LoadFailed(state: RootState.LoadFailed, onRetry: () -> Unit, onSignOut: () -> Unit) {
     Column(
-        modifier = Modifier.fillMaxSize().padding(Spacing.screen),
+        modifier = Modifier.fillMaxSize().safeDrawingPadding().padding(Spacing.screen),
         verticalArrangement = Arrangement.Center,
         horizontalAlignment = Alignment.CenterHorizontally,
     ) {

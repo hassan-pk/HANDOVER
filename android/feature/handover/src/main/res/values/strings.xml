@@ -27,7 +27,6 @@
     <string name="handover_unknown_person">Someone</string>
     <string name="handover_you">you</string>
     <string name="handover_from_to">From %1$s to %2$s</string>
-    <string name="handover_row_meta">%1$s · %2$s</string>
     <string name="handover_row_saved_locally">Saved on this device — not yet recorded</string>
     <string name="handover_row_failed">Not recorded — needs attention</string>
     <string name="handover_photo_gallery">Choose from gallery</string>
@@ -63,7 +62,7 @@
     <string name="wizard_leave_discard">Discard</string>
     <string name="wizard_leave_keep_editing">Keep editing</string>
     <string name="wizard_asset_heading">Which asset?</string>
-    <string name="wizard_asset_search">Search by name, tag or serial number</string>
+    <string name="wizard_asset_search">Name, tag or serial</string>
     <string name="wizard_asset_none">No assets match.</string>
     <string name="wizard_type_label">This will be recorded as: %1$s</string>
     <string name="wizard_receiver_heading">Who receives it?</string>
@@ -76,9 +75,12 @@
     <string name="wizard_receiver_none_return">A return goes to a manager, admin or owner. There is none other than you.</string>
     <string name="wizard_location">Location</string>
     <string name="wizard_location_none">No location</string>
-    <string name="wizard_inspection_heading">Inspect the asset</string>
+    <string name="wizard_inspection_heading">How does it look?</string>
+    <string name="wizard_going_to">%1$s, going to %2$s</string>
+    <string name="wizard_accessories_count">%1$d of %2$d</string>
+    <string name="wizard_sign_first">Your organization asks for a signature. Sign above to continue.</string>
     <string name="wizard_condition">Condition</string>
-    <string name="wizard_accessories">Accessories</string>
+    <string name="wizard_accessories">Comes with</string>
     <string name="wizard_photos">Photos</string>
     <string name="wizard_photos_hint">A photo of the asset protects both of you.</string>
     <string name="wizard_notes">Notes</string>
@@ -90,8 +92,8 @@
     <string name="wizard_review_receiver">Receiver</string>
     <string name="wizard_review_no_accessories">None</string>
     <string name="wizard_review_change">Change</string>
-    <string name="wizard_signature_required">Your signature (required by your organization)</string>
-    <string name="wizard_signature_optional">Your signature (optional)</string>
+    <string name="wizard_signature_required">Sign here</string>
+    <string name="wizard_signature_optional">Sign here (optional)</string>
     <string name="wizard_review_disclaimer">By confirming you state that this record is accurate. The receiver must accept it before custody changes.</string>
     <plurals name="wizard_review_photos">
         <item quantity="one">%d photo</item>
@@ -100,29 +102,38 @@
 
     <!-- Receiver flow -->
     <string name="respond_title">Inspect and respond</string>
-    <string name="respond_back">Back</string>
     <string name="respond_step_inspect">Inspect</string>
     <string name="respond_step_decide">Decide</string>
     <string name="respond_continue">Continue</string>
     <string name="respond_inspect_heading">What did you receive?</string>
     <string name="respond_sender_condition">Sender recorded: %1$s</string>
-    <string name="respond_sender_notes">Sender’s notes: %1$s</string>
     <string name="respond_missing_reported">Missing accessories are reported as discrepancies automatically.</string>
     <string name="respond_discrepancies">Discrepancies</string>
     <string name="respond_notes_hint">Required when you reject without a discrepancy.</string>
     <string name="respond_decide_heading">Your answer</string>
-    <string name="respond_your_condition">You recorded: %1$s</string>
-    <string name="respond_no_problems">No problems reported.</string>
-    <plurals name="respond_problems">
-        <item quantity="one">%d problem reported</item>
-        <item quantity="other">%d problems reported</item>
+    <plurals name="respond_summary_problems">
+        <item quantity="one">You recorded it as %1$s, with %2$d problem.</item>
+        <item quantity="other">You recorded it as %1$s, with %2$d problems.</item>
     </plurals>
+    <string name="respond_summary_clean">You recorded it as %1$s, with nothing missing.</string>
+    <string name="respond_take_over">Take over %1$s?</string>
+    <string name="respond_take_back">Check in %1$s?</string>
+    <string name="respond_item_from">%1$s, from %2$s</string>
+    <string name="respond_sender_notes_label">Sender’s notes</string>
+    <string name="respond_problem_heading">Anything wrong?</string>
+    <string name="respond_disclaimer_return">Accepting puts it back in the organization’s stock. Rejecting leaves it with %1$s.</string>
+    <string name="respond_sign_first">Sign above to accept</string>
+    <string name="respond_slide">Slide to accept</string>
+    <string name="respond_slide_with_problems">Slide to accept with problems</string>
+    <string name="respond_reject_why">Reject and say why</string>
+    <string name="respond_reject_title">Reject this handover?</string>
+    <string name="respond_reject_message">It stays with %1$s, who will see your reason.</string>
+    <string name="respond_reject_reason">What is wrong?</string>
     <string name="respond_accept">Accept</string>
     <string name="respond_accept_with_discrepancies">Accept with discrepancies</string>
     <string name="respond_reject">Reject</string>
-    <string name="respond_reject_hint">To reject, add a note or a discrepancy that explains why.</string>
-    <string name="respond_signature_required">Your signature (required to accept)</string>
-    <string name="respond_disclaimer">Accepting makes you the holder of the asset. Rejecting leaves it with the sender.</string>
+    <string name="respond_signature_required">Sign here</string>
+    <string name="respond_disclaimer">Accepting makes you the holder. Rejecting leaves it with %1$s.</string>
     <string name="respond_unavailable_title">Nothing to answer</string>
     <string name="respond_unavailable_message">This handover is not waiting for your answer anymore.</string>
 
@@ -151,15 +162,15 @@
     <string name="details_timeline_cancelled">Cancelled</string>
     <string name="details_timeline_expired">Expired</string>
     <string name="details_cancel_reason_value">Reason: %1$s</string>
-    <string name="details_parties">Parties</string>
     <string name="details_from">From</string>
     <string name="details_to">To</string>
     <string name="details_name_you">%1$s (you)</string>
     <string name="details_location">Location: %1$s</string>
-    <string name="details_inspections">Inspections</string>
+    <string name="details_condition_out">Condition out</string>
+    <string name="details_condition_in">Condition in</string>
+    <string name="details_not_inspected">Not inspected</string>
+    <string name="details_signature_by">%1$s signed</string>
     <string name="details_inspection_waiting">Not inspected yet.</string>
-    <string name="details_condition">Condition: %1$s</string>
-    <string name="details_signature_of">Signature of the %1$s</string>
     <string name="details_signed">Signed</string>
     <string name="details_accessory_sent">Sent</string>
     <string name="details_accessory_not_sent">Not sent</string>
@@ -173,7 +184,6 @@
     <string name="details_receipt">Receipt</string>
     <string name="details_receipt_generating">The receipt is being generated. It usually takes a few seconds.</string>
     <string name="details_receipt_check">Check again</string>
-    <string name="details_receipt_rejection">Record of the rejected handover</string>
     <string name="details_receipt_open">Open PDF</string>
     <string name="details_receipt_share">Share</string>
     <string name="details_receipt_share_title">Share receipt</string>
@@ -188,23 +198,39 @@
     <!-- Success -->
     <string name="success_title">Handover sent</string>
     <string name="success_title_response">Answer sent</string>
+    <string name="success_title_yours">It’s yours, on record</string>
+    <string name="success_title_returned">It’s back, on record</string>
+    <string name="success_title_rejected">Rejected, on record</string>
+    <string name="success_title_failed">Not recorded</string>
+    <string name="success_line_received">%1$s handed you %2$s.</string>
+    <string name="success_line_returned">%1$s returned %2$s.</string>
+    <string name="success_line_rejected">%1$s stays with %2$s.</string>
+    <string name="success_line_sent">%1$s is on its way to %2$s.</string>
+    <string name="success_slip_recorded">Recorded</string>
+    <string name="success_slip_saved">Saved on this device</string>
+    <string name="success_when">When</string>
+    <string name="success_signature">Signature</string>
     <string name="success_title_gone">Nothing to show</string>
     <string name="success_pending_detail">It will be sent automatically when you are online. It becomes official once the server records it.</string>
     <string name="success_recorded_detail">The receiver has been asked to confirm.</string>
     <string name="success_recorded_response">Your answer is part of the record.</string>
-    <string name="success_view">View handover</string>
+    <string name="success_view">View</string>
     <string name="success_done">Done</string>
 
     <!-- Handovers tab -->
     <string name="handovers_title">Handovers</string>
     <string name="handovers_new">New handover</string>
-    <string name="handovers_segment_action">Needs my action</string>
+    <string name="handovers_segment_action">For you</string>
     <string name="handovers_segment_progress">In progress</string>
     <string name="handovers_segment_completed">Completed</string>
     <plurals name="handovers_segment_count">
         <item quantity="one">%1$s, %2$d handover</item>
         <item quantity="other">%1$s, %2$d handovers</item>
     </plurals>
+    <string name="handovers_respond">Respond</string>
+    <string name="handovers_from">From %1$s</string>
+    <string name="handovers_to">To %1$s</string>
+    <string name="handovers_who_when">%1$s, %2$s</string>
     <string name="handovers_offline">You are offline. Showing what is saved on this device.</string>
     <string name="handovers_empty_action_title">Nothing needs your action</string>
     <string name="handovers_empty_action_message">Handovers waiting for your answer show up here.</string>
@@ -214,29 +240,49 @@
     <string name="handovers_empty_completed_message">Answered, cancelled and expired handovers are kept here.</string>
 
     <!-- Home -->
-    <string name="home_title">Home</string>
-    <string name="home_scan">Scan</string>
     <string name="home_notifications">Notifications</string>
     <plurals name="home_notifications_unread">
         <item quantity="one">%d unread</item>
         <item quantity="other">%d unread</item>
     </plurals>
+    <string name="home_greeting_morning">Morning</string>
+    <string name="home_greeting_afternoon">Afternoon</string>
+    <string name="home_greeting_evening">Evening</string>
+    <string name="home_greeting_name">%1$s, %2$s</string>
+    <string name="home_needs_you">Needs you</string>
+    <string name="home_handing_you">%1$s is handing you %2$s</string>
+    <string name="home_returning_you">%1$s is returning %2$s</string>
+    <string name="home_not_recorded">%1$s was not recorded</string>
+    <string name="home_sent_in_condition">sent in %1$s condition</string>
+    <string name="home_see_waiting">See what is waiting</string>
+    <string name="home_clear_title">All clear</string>
+    <string name="home_since">Since %1$s</string>
+    <string name="home_stat_away">out of service</string>
+    <plurals name="home_more_waiting">
+        <item quantity="one">%d more is waiting</item>
+        <item quantity="other">%d more are waiting</item>
+    </plurals>
+    <plurals name="home_asset_count">
+        <item quantity="one">%d asset</item>
+        <item quantity="other">%d assets</item>
+    </plurals>
+    <plurals name="home_handovers_waiting">
+        <item quantity="one">%d handover waiting</item>
+        <item quantity="other">%d handovers waiting</item>
+    </plurals>
+    <plurals name="home_item_count">
+        <item quantity="one">%d item</item>
+        <item quantity="other">%d items</item>
+    </plurals>
     <string name="home_new_handover">New handover</string>
-    <string name="home_pending_title">Needs your action</string>
     <string name="home_pending_none">Nothing is waiting for you.</string>
     <plurals name="home_pending_count">
         <item quantity="one">%d handover is waiting for your answer</item>
         <item quantity="other">%d handovers are waiting for your answer</item>
     </plurals>
-    <string name="home_assets_section">Assets</string>
-    <string name="home_stat_total">Total</string>
-    <string name="home_stat_available">Available</string>
-    <string name="home_stat_assigned">Assigned</string>
-    <string name="home_stat_pending">Pending handovers</string>
-    <string name="home_stat_mine">Held by you</string>
-    <string name="home_stat_maintenance">Maintenance or lost</string>
-    <string name="home_my_assets">Your assets</string>
-    <string name="home_return_asset">Return %1$s</string>
+    <string name="home_stat_available">available</string>
+    <string name="home_stat_assigned">assigned</string>
+    <string name="home_my_assets">With you now</string>
     <string name="home_recent">Recent activity</string>
     <string name="home_offline_since">You are offline. Showing data from %1$s.</string>
     <string name="home_offline_empty">You are offline. The summary appears once you are back online.</string>

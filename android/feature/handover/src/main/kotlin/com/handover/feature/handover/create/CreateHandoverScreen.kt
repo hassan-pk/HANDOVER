@@ -1,6 +1,9 @@
 package com.handover.feature.handover.create
 
 import androidx.activity.compose.BackHandler
+import androidx.compose.animation.AnimatedContent
+import androidx.compose.animation.togetherWith
+import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -8,10 +11,11 @@ import androidx.compose.foundation.layout.ExperimentalLayoutApi
 import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.consumeWindowInsets
 import androidx.compose.foundation.layout.fillMaxSize
-import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.imePadding
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.rememberScrollState
@@ -21,29 +25,24 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.outlined.Close
 import androidx.compose.material.icons.outlined.Search
 import androidx.compose.material3.AlertDialog
-import androidx.compose.material3.ExperimentalMaterial3Api
-import androidx.compose.material3.FilterChip
 import androidx.compose.material3.Icon
-import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Scaffold
-import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
-import androidx.compose.material3.TopAppBar
-import androidx.compose.material3.TopAppBarDefaults
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
-import androidx.compose.ui.semantics.heading
-import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.tooling.preview.Preview
+import androidx.compose.ui.unit.dp
 import androidx.core.net.toUri
 import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
@@ -51,9 +50,14 @@ import com.handover.core.designsystem.component.EmptyState
 import com.handover.core.designsystem.component.HoButton
 import com.handover.core.designsystem.component.HoButtonStyle
 import com.handover.core.designsystem.component.HoCard
+import com.handover.core.designsystem.component.HoChip
 import com.handover.core.designsystem.component.HoTextField
 import com.handover.core.designsystem.component.LoadingState
 import com.handover.core.designsystem.component.SectionHeader
+import com.handover.core.designsystem.icon.HoIcons
+import com.handover.core.designsystem.illustration.ItemArt
+import com.handover.core.designsystem.motion.sharedAxisEnter
+import com.handover.core.designsystem.motion.sharedAxisExit
 import com.handover.core.designsystem.theme.HandoverTheme
 import com.handover.core.designsystem.theme.Spacing
 import com.handover.core.model.Asset
@@ -65,9 +69,13 @@ import com.handover.core.model.HandoverType
 import com.handover.core.model.MemberRole
 import com.handover.core.model.SyncState
 import com.handover.core.model.TeamMember
+import com.handover.core.ui.BottomActions
+import com.handover.core.ui.HoTopAppBar
 import com.handover.core.ui.MessageBanner
+import com.handover.core.ui.StepTitle
 import com.handover.core.ui.accessory.AccessoryChecklist
 import com.handover.core.ui.accessory.AccessoryItem
+import com.handover.core.ui.asset.AssetPicture
 import com.handover.core.ui.asset.AssetSummaryCard
 import com.handover.core.ui.condition.ConditionSelector
 import com.handover.core.ui.label
@@ -75,16 +83,18 @@ import com.handover.core.ui.labelRes
 import com.handover.core.ui.message
 import com.handover.core.ui.person.PersonRow
 import com.handover.core.ui.photo.PhotoStrip
+import com.handover.core.ui.rememberSyncedTextFieldState
 import com.handover.core.ui.signature.SignaturePad
 import com.handover.core.ui.signature.SignaturePadState
 import com.handover.core.ui.signature.rememberSignaturePadState
 import com.handover.core.ui.step.StepIndicator
+import com.handover.core.ui.thread.HandoverThread
+import com.handover.core.ui.thread.ThreadPerson
 import com.handover.feature.handover.R
 import com.handover.feature.handover.common.PhotoCaptureDialog
 import com.handover.feature.handover.common.explanationRes
 import com.handover.feature.handover.common.labelRes
 import com.handover.feature.handover.common.messageRes
-import com.handover.feature.handover.common.rememberSyncedTextFieldState
 import java.io.File
 import java.time.Instant
 
@@ -160,33 +170,22 @@ internal data class WizardActions(
     val onDismissError: () -> Unit = {},
 )
 
-@OptIn(ExperimentalMaterial3Api::class)
 @Composable
 internal fun CreateHandoverScreen(uiState: CreateHandoverUiState, actions: WizardActions) {
     val signature = rememberSignaturePadState()
+    val motion = HandoverTheme.motion
     val isReturn = uiState.type == HandoverType.Return || uiState.form?.intent == HandoverIntent.Return
     Scaffold(
         containerColor = MaterialTheme.colorScheme.background,
         topBar = {
-            TopAppBar(
-                title = { Text(stringResource(if (isReturn) R.string.wizard_title_return else R.string.wizard_title)) },
-                navigationIcon = {
-                    IconButton(onClick = actions.onClose) {
-                        Icon(Icons.Outlined.Close, contentDescription = stringResource(R.string.wizard_close))
-                    }
-                },
-                colors = TopAppBarDefaults.topAppBarColors(containerColor = MaterialTheme.colorScheme.background),
-            )
-        },
-        bottomBar = {
-            if (!uiState.isLoading) WizardBottomBar(uiState, signature, actions)
-        },
-    ) { padding ->
-        Box(Modifier.fillMaxSize().padding(padding).imePadding()) {
-            if (uiState.isLoading) {
-                LoadingState()
-            } else {
-                Column(Modifier.fillMaxSize()) {
+            Column {
+                HoTopAppBar(
+                    stringResource(if (isReturn) R.string.wizard_title_return else R.string.wizard_title),
+                    onBack = actions.onClose,
+                    backIcon = HoIcons.Close,
+                    backDescription = stringResource(R.string.wizard_close),
+                )
+                if (!uiState.isLoading) {
                     StepIndicator(
                         steps = listOf(
                             stringResource(R.string.wizard_step_asset),
@@ -195,18 +194,38 @@ internal fun CreateHandoverScreen(uiState: CreateHandoverUiState, actions: Wizar
                             stringResource(R.string.wizard_step_review),
                         ),
                         currentStep = uiState.step.ordinal,
-                        modifier = Modifier.padding(horizontal = Spacing.screen, vertical = Spacing.sm),
+                        modifier = Modifier.padding(start = Spacing.screen, end = Spacing.screen, bottom = Spacing.sm),
                     )
+                }
+            }
+        },
+        bottomBar = {
+            if (!uiState.isLoading) WizardBottomBar(uiState, signature, actions)
+        },
+    ) { padding ->
+        Box(Modifier.fillMaxSize().padding(padding).consumeWindowInsets(padding).imePadding()) {
+            if (uiState.isLoading) {
+                LoadingState()
+            } else {
+                Column(Modifier.fillMaxSize()) {
                     uiState.error?.let { error ->
-                        Row(Modifier.padding(horizontal = Spacing.screen)) {
-                            MessageBanner(error.message(), Modifier.weight(1f))
-                        }
+                        MessageBanner(error.message(), Modifier.padding(horizontal = Spacing.screen, vertical = Spacing.xs))
                     }
-                    when (uiState.step) {
-                        WizardStep.Asset -> AssetStep(uiState, actions)
-                        WizardStep.Receiver -> ReceiverStep(uiState, actions)
-                        WizardStep.Inspection -> InspectionStep(uiState, actions)
-                        WizardStep.Review -> ReviewStep(uiState, signature, actions)
+                    AnimatedContent(
+                        uiState.step,
+                        transitionSpec = {
+                            val forward = targetState.ordinal >= initialState.ordinal
+                            motion.sharedAxisEnter(forward) togetherWith motion.sharedAxisExit(forward)
+                        },
+                        label = "step",
+                        modifier = Modifier.weight(1f),
+                    ) { step ->
+                        when (step) {
+                            WizardStep.Asset -> AssetStep(uiState, actions)
+                            WizardStep.Receiver -> ReceiverStep(uiState, actions)
+                            WizardStep.Inspection -> InspectionStep(uiState, actions)
+                            WizardStep.Review -> ReviewStep(uiState, signature, actions)
+                        }
                     }
                 }
             }
@@ -216,23 +235,21 @@ internal fun CreateHandoverScreen(uiState: CreateHandoverUiState, actions: Wizar
 
 @Composable
 private fun WizardBottomBar(uiState: CreateHandoverUiState, signature: SignaturePadState, actions: WizardActions) {
-    Surface(color = MaterialTheme.colorScheme.surface, tonalElevation = Spacing.xxs) {
-        Row(
-            Modifier.fillMaxWidth().padding(horizontal = Spacing.screen, vertical = Spacing.md),
-            horizontalArrangement = Arrangement.spacedBy(Spacing.md),
-        ) {
+    BottomActions {
+        val signatureMissing = uiState.requireSignature && signature.isEmpty
+        if (uiState.step == WizardStep.Review && signatureMissing) Hint(stringResource(R.string.wizard_sign_first))
+        Row(horizontalArrangement = Arrangement.spacedBy(Spacing.md)) {
             val first = if (uiState.assetPreselected) WizardStep.Receiver else WizardStep.Asset
             if (uiState.step != first) {
                 HoButton(stringResource(R.string.wizard_back), actions.onBack, style = HoButtonStyle.Secondary, modifier = Modifier.weight(1f))
             }
             if (uiState.step == WizardStep.Review) {
-                val signatureMissing = uiState.requireSignature && signature.isEmpty
                 HoButton(
                     text = stringResource(R.string.wizard_confirm),
                     onClick = { actions.onSubmit(if (signature.isEmpty) null else signature.exportPng()) },
                     enabled = uiState.canContinue && !signatureMissing,
                     loading = uiState.isWorking,
-                    modifier = Modifier.weight(1f),
+                    modifier = Modifier.weight(1.6f),
                 )
             } else {
                 HoButton(
@@ -246,32 +263,37 @@ private fun WizardBottomBar(uiState: CreateHandoverUiState, signature: Signature
     }
 }
 
+@Composable
+private fun Hint(text: String) {
+    Text(text, style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
+}
+
 // ── Step 1 ────────────────────────────────────────────────────────────────────────────────
 
 @Composable
 private fun AssetStep(uiState: CreateHandoverUiState, actions: WizardActions) {
     val query = rememberSyncedTextFieldState(uiState.assetQuery, actions.onAssetQueryChange)
-    val candidates = uiState.assetCandidates.filter { !it.isArchived }
+    val candidates = uiState.assetCandidates.filter { !it.isArchived && it.key != uiState.asset?.key }
     LazyColumn(
         Modifier.fillMaxSize(),
         contentPadding = PaddingValues(horizontal = Spacing.screen, vertical = Spacing.md),
         verticalArrangement = Arrangement.spacedBy(Spacing.sm),
     ) {
         item {
-            StepHeading(stringResource(R.string.wizard_asset_heading))
+            StepTitle(stringResource(R.string.wizard_asset_heading))
         }
         uiState.asset?.let { asset ->
-            item { EligibilityNote(uiState.eligibility) }
             item { SelectedAsset(asset) }
+            item { EligibilityNote(uiState.eligibility) }
         }
         item {
             HoTextField(
                 state = query,
                 label = stringResource(R.string.wizard_asset_search),
-                leadingIcon = { Icon(Icons.Outlined.Search, contentDescription = null) },
+                leadingIcon = { Icon(HoIcons.Search, contentDescription = null) },
             )
         }
-        if (candidates.isEmpty()) {
+        if (candidates.isEmpty() && (uiState.asset == null || uiState.assetQuery.isNotBlank())) {
             item {
                 Text(
                     stringResource(R.string.wizard_asset_none),
@@ -285,7 +307,9 @@ private fun AssetStep(uiState: CreateHandoverUiState, actions: WizardActions) {
                 name = asset.name,
                 assetTag = asset.assetTag ?: "",
                 status = asset.status,
+                category = asset.category,
                 holderName = asset.holderName,
+                placeName = asset.locationName,
                 thumbnail = asset.thumbnailPath?.let { File(it) },
                 onClick = { actions.onSelectAsset(asset.key) },
             )
@@ -299,8 +323,11 @@ private fun SelectedAsset(asset: Asset) {
         name = asset.name,
         assetTag = asset.assetTag ?: "",
         status = asset.status,
+        category = asset.category,
         holderName = asset.holderName,
+        placeName = asset.locationName,
         thumbnail = asset.thumbnailPath?.let { File(it) },
+        filled = true,
     )
 }
 
@@ -336,7 +363,7 @@ private fun ReceiverStep(uiState: CreateHandoverUiState, actions: WizardActions)
         contentPadding = PaddingValues(horizontal = Spacing.screen, vertical = Spacing.md),
         verticalArrangement = Arrangement.spacedBy(Spacing.sm),
     ) {
-        item { StepHeading(stringResource(if (uiState.type == HandoverType.Return) R.string.wizard_receiver_heading_return else R.string.wizard_receiver_heading)) }
+        item { StepTitle(stringResource(if (uiState.type == HandoverType.Return) R.string.wizard_receiver_heading_return else R.string.wizard_receiver_heading)) }
         uiState.asset?.let { asset -> item { SelectedAsset(asset) } }
         item { EligibilityNote(uiState.eligibility) }
         if (uiState.type != null) {
@@ -344,7 +371,7 @@ private fun ReceiverStep(uiState: CreateHandoverUiState, actions: WizardActions)
                 HoTextField(
                     state = query,
                     label = stringResource(R.string.wizard_receiver_search),
-                    leadingIcon = { Icon(Icons.Outlined.Search, contentDescription = null) },
+                    leadingIcon = { Icon(HoIcons.Search, contentDescription = null) },
                 )
             }
             if (receivers.isEmpty()) {
@@ -366,17 +393,9 @@ private fun ReceiverStep(uiState: CreateHandoverUiState, actions: WizardActions)
                 item { SectionHeader(stringResource(R.string.wizard_location), Modifier.padding(top = Spacing.md)) }
                 item {
                     FlowRow(horizontalArrangement = Arrangement.spacedBy(Spacing.sm)) {
-                        FilterChip(
-                            selected = uiState.form?.locationId == null,
-                            onClick = { actions.onSelectLocation(null) },
-                            label = { Text(stringResource(R.string.wizard_location_none)) },
-                        )
+                        HoChip(stringResource(R.string.wizard_location_none), selected = uiState.form?.locationId == null, onClick = { actions.onSelectLocation(null) }, role = Role.RadioButton)
                         uiState.locations.forEach { location ->
-                            FilterChip(
-                                selected = uiState.form?.locationId == location.id,
-                                onClick = { actions.onSelectLocation(location.id) },
-                                label = { Text(location.name) },
-                            )
+                            HoChip(location.name, selected = uiState.form?.locationId == location.id, onClick = { actions.onSelectLocation(location.id) }, role = Role.RadioButton)
                         }
                     }
                 }
@@ -389,7 +408,7 @@ private fun ReceiverStep(uiState: CreateHandoverUiState, actions: WizardActions)
 private fun ReceiverRow(member: TeamMember, uiState: CreateHandoverUiState, actions: WizardActions) {
     PersonRow(
         name = member.fullName,
-        subtitle = listOfNotNull(stringResource(member.role.labelRes()), member.jobTitle, member.departmentName).joinToString(" · "),
+        subtitle = listOfNotNull(stringResource(member.role.labelRes()), member.jobTitle, member.departmentName).joinToString(", "),
         selected = uiState.form?.receiverMemberId == member.memberId,
         onClick = { actions.onSelectReceiver(member.memberId) },
     )
@@ -406,13 +425,36 @@ private fun InspectionStep(uiState: CreateHandoverUiState, actions: WizardAction
         Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(horizontal = Spacing.screen, vertical = Spacing.md),
         verticalArrangement = Arrangement.spacedBy(Spacing.md),
     ) {
-        StepHeading(stringResource(R.string.wizard_inspection_heading))
-        SectionHeader(stringResource(R.string.wizard_condition))
-        ConditionSelector(selected = form.condition, onSelect = actions.onSelectCondition, previous = uiState.previousCondition)
-        SectionHeader(stringResource(R.string.wizard_accessories))
+        val asset = uiState.asset
+        val receiver = uiState.receiver
+        StepTitle(
+            stringResource(R.string.wizard_inspection_heading),
+            subtitle = if (asset != null && receiver != null) stringResource(R.string.wizard_going_to, asset.name, receiver.fullName) else null,
+        )
+        ConditionSelector(
+            selected = form.condition,
+            onSelect = actions.onSelectCondition,
+            previous = uiState.previousCondition,
+            header = asset?.let {
+                {
+                    AssetPicture(
+                        ItemArt.forAsset(it.category, it.name),
+                        photo = it.thumbnailPath?.let(::File),
+                        size = 116.dp,
+                        modifier = Modifier.padding(bottom = Spacing.md),
+                    )
+                }
+            },
+        )
+        SectionHeader(
+            stringResource(R.string.wizard_accessories),
+            Modifier.padding(top = Spacing.sm),
+            detail = form.accessories.takeIf { it.isNotEmpty() }
+                ?.let { items -> stringResource(R.string.wizard_accessories_count, items.count { it.present }, items.size) },
+        )
         AccessoryChecklist(items = form.accessories, onItemsChange = actions.onAccessoriesChange)
-        SectionHeader(stringResource(R.string.wizard_photos))
-        Text(stringResource(R.string.wizard_photos_hint), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+        SectionHeader(stringResource(R.string.wizard_photos), Modifier.padding(top = Spacing.sm))
+        Text(stringResource(R.string.wizard_photos_hint), style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
         PhotoStrip(
             photos = form.photoPaths.map { File(it).toUri() },
             onAdd = { showCamera = true },
@@ -441,13 +483,24 @@ private fun ReviewStep(uiState: CreateHandoverUiState, signature: SignaturePadSt
         Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(horizontal = Spacing.screen, vertical = Spacing.md),
         verticalArrangement = Arrangement.spacedBy(Spacing.md),
     ) {
-        StepHeading(stringResource(R.string.wizard_review_heading))
+        StepTitle(stringResource(R.string.wizard_review_heading))
+        val asset = uiState.asset
+        val receiver = uiState.receiver
+        if (asset != null && receiver != null) {
+            HandoverThread(
+                ThreadPerson(stringResource(R.string.handover_you), isMe = true),
+                ThreadPerson(receiver.fullName),
+                ItemArt.forAsset(asset.category, asset.name),
+                photo = asset.thumbnailPath?.let(::File),
+                modifier = Modifier.padding(vertical = Spacing.sm),
+            )
+        }
         HoCard {
             Column(verticalArrangement = Arrangement.spacedBy(Spacing.sm)) {
                 uiState.type?.let { ReviewLine(stringResource(R.string.wizard_review_type), stringResource(it.labelRes())) }
                 ReviewLine(
                     stringResource(R.string.wizard_review_asset),
-                    uiState.asset?.let { listOfNotNull(it.name, it.assetTag).joinToString(" · ") }.orEmpty(),
+                    uiState.asset?.let { listOfNotNull(it.name, it.assetTag).joinToString(", ") }.orEmpty(),
                     onEdit = if (uiState.assetPreselected) null else ({ actions.onGoTo(WizardStep.Asset) }),
                 )
                 ReviewLine(
@@ -477,10 +530,10 @@ private fun ReviewStep(uiState: CreateHandoverUiState, signature: SignaturePadSt
                 if (form.notes.isNotBlank()) ReviewLine(stringResource(R.string.wizard_notes), form.notes.trim())
             }
         }
-        SectionHeader(
-            stringResource(if (uiState.requireSignature) R.string.wizard_signature_required else R.string.wizard_signature_optional),
+        SignaturePad(
+            signature,
+            title = stringResource(if (uiState.requireSignature) R.string.wizard_signature_required else R.string.wizard_signature_optional),
         )
-        SignaturePad(signature)
         Text(
             stringResource(R.string.wizard_review_disclaimer),
             style = MaterialTheme.typography.bodySmall,
@@ -491,20 +544,15 @@ private fun ReviewStep(uiState: CreateHandoverUiState, signature: SignaturePadSt
 
 @Composable
 private fun ReviewLine(label: String, value: String, onEdit: (() -> Unit)? = null) {
-    Row(horizontalArrangement = Arrangement.spacedBy(Spacing.sm)) {
-        Column(Modifier.weight(1f)) {
-            Text(label, style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
-            Text(value, style = MaterialTheme.typography.bodyLarge)
+    Row(horizontalArrangement = Arrangement.spacedBy(Spacing.sm), verticalAlignment = Alignment.CenterVertically) {
+        Column(Modifier.weight(1f).padding(vertical = Spacing.xs)) {
+            Text(label, style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
+            Text(value, style = MaterialTheme.typography.titleSmall)
         }
         if (onEdit != null) {
             TextButton(onClick = onEdit) { Text(stringResource(R.string.wizard_review_change)) }
         }
     }
-}
-
-@Composable
-private fun StepHeading(text: String) {
-    Text(text, style = MaterialTheme.typography.titleLarge, modifier = Modifier.semantics { heading() })
 }
 
 @Preview

@@ -1,5 +1,6 @@
 package com.handover.feature.handover.respond
 
+import androidx.compose.foundation.layout.size
 import androidx.lifecycle.SavedStateHandle
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
@@ -16,8 +17,8 @@ import com.handover.core.model.DraftDiscrepancy
 import com.handover.core.model.HandoverDetails
 import com.handover.core.model.HandoverLimits
 import com.handover.core.model.HandoverPolicy
-import com.handover.core.model.HandoverSettings
 import com.handover.core.model.HandoverResponse
+import com.handover.core.model.HandoverSettings
 import com.handover.core.model.PartyRole
 import com.handover.core.model.ResponseDraft
 import com.handover.core.model.ResponseProblem
@@ -37,6 +38,7 @@ import kotlinx.coroutines.flow.collectLatest
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.filterNotNull
 import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.flow.mapNotNull
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch

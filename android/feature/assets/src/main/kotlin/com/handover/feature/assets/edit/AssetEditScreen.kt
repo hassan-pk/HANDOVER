@@ -8,9 +8,9 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ExperimentalLayoutApi
 import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.fillMaxSize
-import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.safeDrawingPadding
+import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.text.input.TextFieldLineLimits
 import androidx.compose.foundation.text.input.TextFieldState
@@ -19,19 +19,8 @@ import androidx.compose.material.icons.outlined.Close
 import androidx.compose.material.icons.outlined.Lock
 import androidx.compose.material.icons.outlined.PhotoLibrary
 import androidx.compose.material.icons.outlined.SearchOff
-import androidx.compose.material3.DropdownMenuItem
-import androidx.compose.material3.ExperimentalMaterial3Api
-import androidx.compose.material3.ExposedDropdownMenu
-import androidx.compose.material3.ExposedDropdownMenuAnchorType
-import androidx.compose.material3.ExposedDropdownMenuBox
-import androidx.compose.material3.ExposedDropdownMenuDefaults
-import androidx.compose.material3.FilledTonalIconButton
-import androidx.compose.material3.FilterChip
-import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.SnackbarHostState
-import androidx.compose.material3.SuggestionChip
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
@@ -46,8 +35,11 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.error
 import androidx.compose.ui.text.input.KeyboardCapitalization
 import androidx.compose.ui.tooling.preview.Preview
+import androidx.compose.ui.unit.dp
 import androidx.compose.ui.window.Dialog
 import androidx.compose.ui.window.DialogProperties
 import androidx.core.net.toUri
@@ -57,11 +49,17 @@ import com.handover.core.camera.permission.CameraPermissionGate
 import com.handover.core.camera.photo.PhotoCaptureView
 import com.handover.core.camera.photo.rememberGalleryPhotoPicker
 import com.handover.core.designsystem.component.EmptyState
+import com.handover.core.designsystem.component.HoActionChip
 import com.handover.core.designsystem.component.HoButton
 import com.handover.core.designsystem.component.HoButtonStyle
+import com.handover.core.designsystem.component.HoChip
+import com.handover.core.designsystem.component.HoIconButton
+import com.handover.core.designsystem.component.HoIconButtonStyle
 import com.handover.core.designsystem.component.HoTextField
 import com.handover.core.designsystem.component.LoadingState
 import com.handover.core.designsystem.component.SectionHeader
+import com.handover.core.designsystem.icon.HoIcons
+import com.handover.core.designsystem.illustration.ItemArt
 import com.handover.core.designsystem.theme.HandoverTheme
 import com.handover.core.designsystem.theme.Spacing
 import com.handover.core.model.AssetCondition
@@ -70,12 +68,16 @@ import com.handover.core.model.AssetStatus
 import com.handover.core.ui.FormScreen
 import com.handover.core.ui.HoTopAppBar
 import com.handover.core.ui.MessageBanner
+import com.handover.core.ui.OptionField
+import com.handover.core.ui.asset.AssetPicture
 import com.handover.core.ui.condition.ConditionSelector
 import com.handover.core.ui.label
 import com.handover.core.ui.message
 import com.handover.core.ui.photo.PhotoStrip
 import com.handover.feature.assets.R
 import java.io.File
+import kotlin.math.max
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.launch
 
 @Composable
@@ -200,7 +202,18 @@ private fun AssetForm(title: String, uiState: AssetEditUiState, fields: AssetFie
         )
 
         SectionHeader(stringResource(R.string.asset_field_condition))
-        ConditionSelector(selected = uiState.condition, onSelect = actions.onConditionChange)
+        ConditionSelector(
+            selected = uiState.condition,
+            onSelect = actions.onConditionChange,
+            header = {
+                // The drawing follows what is typed, as it will look in the list.
+                AssetPicture(
+                    ItemArt.forAsset(fields.category.text.toString(), fields.name.text.toString()),
+                    size = 96.dp,
+                    modifier = Modifier.padding(bottom = Spacing.md),
+                )
+            },
+        )
 
         if (!uiState.isNew) StatusSection(uiState, actions.onStatusChange)
 
@@ -268,13 +281,14 @@ private fun PhotosSection(
     if (uiState.photos.size > 1) {
         Text(stringResource(R.string.asset_field_cover), style = MaterialTheme.typography.labelLarge)
         val coverId = uiState.coverPhotoId ?: uiState.photos.first().id
-        FlowRow(horizontalArrangement = Arrangement.spacedBy(Spacing.sm)) {
+        FlowRow(horizontalArrangement = Arrangement.spacedBy(Spacing.sm), verticalArrangement = Arrangement.spacedBy(Spacing.xs)) {
             uiState.photos.forEachIndexed { index, photo ->
-                FilterChip(
+                HoChip(
+                    stringResource(R.string.asset_photo_number, index + 1),
                     selected = photo.id == coverId,
                     onClick = { actions.onCoverSelected(photo.id) },
                     enabled = uiState.isNew || photo.existingKey != null,
-                    label = { Text(stringResource(R.string.asset_photo_number, index + 1)) },
+                    role = Role.RadioButton,
                 )
             }
         }
@@ -293,10 +307,10 @@ private fun CategoryField(state: TextFieldState, uiState: AssetEditUiState, acti
     )
     val suggestions = actions.suggestions(state.text.toString(), uiState.categories)
     if (suggestions.isNotEmpty()) {
-        Text(stringResource(R.string.asset_suggestions), style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
-        FlowRow(horizontalArrangement = Arrangement.spacedBy(Spacing.sm)) {
+        Text(stringResource(R.string.asset_suggestions), style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
+        FlowRow(horizontalArrangement = Arrangement.spacedBy(Spacing.sm), verticalArrangement = Arrangement.spacedBy(Spacing.xs)) {
             suggestions.forEach { suggestion ->
-                SuggestionChip(onClick = { actions.onCategorySuggestion(suggestion) }, label = { Text(suggestion) })
+                HoActionChip(suggestion, onClick = { actions.onCategorySuggestion(suggestion) })
             }
         }
     }
@@ -310,43 +324,23 @@ private fun StatusSection(uiState: AssetEditUiState, onStatusChange: (AssetStatu
         Text(stringResource(R.string.asset_field_status_assigned), style = MaterialTheme.typography.bodyMedium)
         return
     }
-    FlowRow(horizontalArrangement = Arrangement.spacedBy(Spacing.sm)) {
+    FlowRow(horizontalArrangement = Arrangement.spacedBy(Spacing.sm), verticalArrangement = Arrangement.spacedBy(Spacing.xs)) {
         AssetStatus.entries.filter { it != AssetStatus.Assigned }.forEach { status ->
-            FilterChip(selected = uiState.status == status, onClick = { onStatusChange(status) }, label = { Text(status.label()) })
+            HoChip(status.label(), selected = uiState.status == status, onClick = { onStatusChange(status) }, role = Role.RadioButton)
         }
     }
 }
 
-/** A read-only dropdown for an optional reference (location, department). */
-@OptIn(ExperimentalMaterial3Api::class)
+/** An optional reference (location, department). */
 @Composable
 private fun OptionPicker(label: String, selectedId: String?, options: List<Pair<String, String>>, onSelect: (String?) -> Unit) {
-    var expanded by rememberSaveable { mutableStateOf(false) }
     val none = stringResource(R.string.asset_field_none)
-    val selected = options.firstOrNull { it.first == selectedId }?.second ?: none
-    ExposedDropdownMenuBox(expanded = expanded, onExpandedChange = { expanded = it }) {
-        OutlinedTextField(
-            value = selected,
-            onValueChange = {},
-            readOnly = true,
-            label = { Text(label) },
-            trailingIcon = { ExposedDropdownMenuDefaults.TrailingIcon(expanded = expanded) },
-            modifier = Modifier.fillMaxWidth().menuAnchor(ExposedDropdownMenuAnchorType.PrimaryNotEditable),
-            shape = MaterialTheme.shapes.small,
-        )
-        ExposedDropdownMenu(expanded = expanded, onDismissRequest = { expanded = false }) {
-            (listOf<Pair<String?, String>>(null to none) + options).forEach { (id, name) ->
-                DropdownMenuItem(
-                    text = { Text(name) },
-                    onClick = {
-                        expanded = false
-                        onSelect(id)
-                    },
-                    contentPadding = ExposedDropdownMenuDefaults.ItemContentPadding,
-                )
-            }
-        }
-    }
+    OptionField(
+        label = label,
+        selected = options.firstOrNull { it.first == selectedId }?.second ?: none,
+        options = listOf<Pair<String?, String>>(null to none) + options,
+        onSelect = onSelect,
+    )
 }
 
 @Composable
@@ -356,9 +350,13 @@ private fun CameraDialog(onDismiss: () -> Unit, onCaptured: (Uri) -> Unit, onErr
             CameraPermissionGate(modifier = Modifier.fillMaxSize().background(MaterialTheme.colorScheme.background)) {
                 PhotoCaptureView(onPhotoCaptured = onCaptured, onError = onError, modifier = Modifier.fillMaxSize())
             }
-            FilledTonalIconButton(onClick = onDismiss, modifier = Modifier.align(Alignment.TopStart).padding(Spacing.lg)) {
-                Icon(Icons.Outlined.Close, contentDescription = stringResource(R.string.asset_photo_close_camera))
-            }
+            HoIconButton(
+                HoIcons.Close,
+                stringResource(R.string.asset_photo_close_camera),
+                onDismiss,
+                style = HoIconButtonStyle.Glass,
+                modifier = Modifier.align(Alignment.TopStart).padding(Spacing.lg),
+            )
         }
     }
 }

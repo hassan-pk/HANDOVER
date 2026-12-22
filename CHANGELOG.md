@@ -10,6 +10,19 @@ and this project aims to follow [Semantic Versioning](https://semver.org/spec/v2
 Work in progress towards 0.1.0. Milestones M0 to M5 and the Phase 2 and Phase 3 features are
 merged; the app is in device testing with optimized preview builds.
 
+### Changed
+
+- **New design for the whole Android app:** cobalt, ink and coral colours, the Onest typeface, drawn
+  pictures for each kind of asset, and one recurring image: two people joined by a thread, with the item
+  on its way. Every screen was rebuilt on it, in light and dark.
+- **New bottom bar:** Home, Assets, Scan, Handovers, Profile. Activity moved behind the bell on Home.
+- Home greets you and puts the first handover waiting for you on top.
+- Accepting is a slide, so it cannot happen by a stray tap; it stays a button for screen readers and
+  when animations are off. Rejecting asks for the reason in one step.
+- A finished handover prints its receipt; until the server has recorded it, the page says so.
+- Asset details show who has had the item, and scanning offers "Details" and "Hand over" at once.
+- Profile: totals, and a choice between light, dark and following the phone.
+
 ### Added
 
 - **M1, authentication and organizations:** email sign-up and sign-in, onboarding, create
@@ -31,7 +44,7 @@ merged; the app is in device testing with optimized preview builds.
   `/invite/<token>` landing page, one-step join for new users (`accept-invitation-signup`, no
   confirmation email), resend with a fresh token, App Links and Play Install Referrer support.
 - **Motion system:** spring tokens derived from damping ratio and stiffness, shared transitions,
-  press feedback and a liquid metaball "Add asset" button; reduced-motion support.
+  press feedback; reduced-motion support.
 - **Testing:** Robolectric suite; Android E2E workflow running instrumented tests and 18 Maestro
   flows on an emulator against a local Supabase stack, with PASSED / FAILED / NOT RUN reporting;
   Edge Function checks in CI.

@@ -1,4 +1,4 @@
-# Android motion: springs, the liquid FAB and reduced motion
+# Android motion: springs, the thread and reduced motion
 
 All motion in the app comes from one small system in `:core:designsystem`
 (`com.handover.core.designsystem.motion`). Screens never pick durations or easing curves. They pick a
@@ -10,10 +10,12 @@ All motion in the app comes from one small system in `:core:designsystem`
 | `motion/Motion.kt` | `HandoverMotion` (tokens as Compose specs, reduced-motion switch), `LocalHandoverMotion`, `rememberReducedMotion()` |
 | `motion/Transitions.kt` | Shared-axis and fade-through screen transitions, `StateCrossfade`, `Modifier.animateListItem` |
 | `motion/PressFeedback.kt` | `Modifier.pressScale(interactionSource)`: spring press feedback (a `Modifier.Node`) |
-| `motion/Metaball.kt` | Connecting-Bézier metaball and area-preserving squash. Pure Kotlin. |
-| `motion/ScrollExpansion.kt` | `ScrollDirectionTracker` / `rememberFabExpansionState()`: collapse the FAB on scroll down, expand on scroll up |
-| `component/LiquidFab.kt` | `LiquidExtendedFab`, `LiquidDropletFab`, `Modifier.liquidBridge`, `LiquidFabState` |
-| `:core:ui` `ConfirmationMark.kt` | The confirmation icon: pop-in and a ring ripple |
+| `motion/Entrance.kt` | `rememberEntrance()`, `riseIn`, `popIn`: the parts of a screen arrive one after another, once |
+| `component/SlideToConfirm.kt` | The slide that accepts a handover |
+| `component/Burst.kt` | The burst when a handover is on record |
+| `:core:ui` `thread/HandoverThread.kt` | Two people joined by a thread, with the item travelling along it |
+| `:core:ui` `receipt/PaperReceipt.kt` | The receipt that prints out of a slot, and the stamp |
+| `:core:ui` `system/SharedAsset.kt` | The asset's picture flying from a list into its details |
 
 ## 1. Springs from physics
 
@@ -102,126 +104,54 @@ change applies immediately. With reduced motion:
 
 - spatial specs (`snappy`, `liquid`) become `snap()`: nothing slides, bounces or wobbles;
 - `gentle` becomes a 150 ms tween: content still cross-fades briefly, which helps orientation;
-- the liquid FAB draws no bridge, does not squash, and the droplet does not emerge;
+- the thread is drawn whole and the item stands where it belongs; the receipt is already printed;
+- there is no burst, and `SlideToConfirm` is an ordinary button;
+- numbers show their value instead of counting up;
 - press scale stays at 1;
-- the confirmation mark appears without the pop and the ring.
 
 CI runs the emulator with animations off (scale 0), so the E2E flows exercise this path. Tests can force
 either path with `HandoverTheme(reduceMotion = true/false)`.
 
-## 3. The liquid "Add asset" button
+## 3. The thread
 
-The Assets tab shows the manager two FABs, and they behave as one blob of liquid. "Add asset" is the
-**body**: a pill-shaped extended FAB. "Scan QR code" sits above it as a small circular **droplet**.
+`HandoverThread` is the picture the whole app is built around: a line from the sender to the receiver,
+with the item on it. The line draws itself, then the item moves to its `ThreadStage`: with the sender,
+between them, or with the receiver. When the stage changes, the item continues from where it is, and it
+tilts with its own velocity (at most 14 degrees). At an end it rests on the lower inner edge of the
+avatar, so the initials stay readable. The thread is decorative and hidden from screen readers; the
+text next to it says who hands what to whom. It is mirrored in right-to-left layouts.
 
-### Squash and stretch, anchored at the finger
+### Slide to accept
 
-A press drives the squash s toward 0.07 on `Snappy`. The body is drawn with
-
-```
-scaleY = 1 − s,   scaleX = 1 / (1 − s)    ⇒  scaleX · scaleY = 1
-```
-
-Liquid is incompressible: it bulges sideways by exactly as much as it loses in height. The transform
-origin is the touch point (`PressInteraction.Press.pressPosition`), so the shape flattens under the
-finger. s is clamped to ±0.3, so a violent fling cannot turn the shape inside out.
-
-### Wobble on release, velocity-aware
-
-On release, s returns to 0 on `Liquid` (ζ = 0.55). It starts from the velocity it has at that moment
-(`animateTo(0, liquid, initialVelocity = squash.velocity)`). After a quick tap the squash is still
-moving inward, so the spring overshoots further. A long press releases from rest and gives the
-textbook 12.6 %. Overshoot makes s negative: the body briefly stretches upward, then settles in about
-0.34 s.
-
-### The metaball bridge
-
-The press also pulls the droplet 14 dp toward the body (`pull` from 0 to 1). The two shapes are
-modelled as circles:
-
-- the droplet: radius 20 dp, at the centre of the small FAB;
-- the body's right end cap: radius h/2 = 28 dp. Its centre moves with the squash, scaled about the
-  touch point by (scaleX, scaleY). Its radius stays 28 dp, because the equal-area radius r·√(scaleX·scaleY) = r.
-
-When the gap between them is less than 10 dp edge to edge, `Metaball.connect` draws a neck between
-them. This is the connecting-Bézier metaball (Hiroyuki Sato's construction, as in the Paper.js
-example):
-
-1. Let d be the distance between centres and θ the angle of c₂ − c₁. Draw nothing if d > reach
-   (the drop has separated) or d ≤ |r₁ − r₂| (one circle is inside the other).
-2. If the circles overlap, find where they intersect with the law of cosines:
-   u₁ = acos((r₁² + d² − r₂²)/(2r₁d)) and u₂ = acos((r₂² + d² − r₁²)/(2r₂d)). Otherwise u₁ = u₂ = 0.
-3. The widest the neck can attach is the outer tangent: maxSpread = acos((r₁ − r₂)/d).
-4. Find the attach angles by interpolating with the spread v ∈ [0, 1]:
-   - on circle 1: θ ± (u₁ + (maxSpread − u₁)·v)
-   - on circle 2: θ + π ∓ (u₂ + (π − u₂ − maxSpread)·v)
-5. Add Bézier handles tangent to each circle, with length r·h, where
-   h = min(v·2.4, |p₁ − p₃|/(r₁ + r₂)) · min(1, 2d/(r₁ + r₂)).
-6. Draw the path: p₁ → cubic → p₃ → line → p₄ → cubic → p₂ → close. Fill it with the FAB's container colour, behind both FABs.
-
-The spread v starts at 0.5 while the circles touch and falls linearly to 0 at the reach. As the droplet
-springs back, the neck therefore thins and then pinches off, like a drop separating from a tap.
-`MetaballTest` checks that:
-
-- the attach points lie on their circles;
-- the handles are tangent;
-- the shape is symmetric;
-- the neck narrows monotonically as d grows;
-- squash preserves area.
-
-When the buttons first appear, the droplet starts inside the body (pull = 2.4) and separates from it
-on the `Liquid` spring. While moving, the droplet also elongates along its motion by
-s = −min(0.012·|v|, 0.3), again preserving area.
-
-### Why no blur
-
-A threshold-on-blur goo would need a `RenderEffect` (blur plus an alpha-threshold `ColorMatrix`,
-API 31+) on a layer that contains both buttons. It would also blur the icons, unless they are drawn in a
-second layer. The path metaball has neither problem: it costs two cubic Béziers per frame, renders the
-same on API 26–37, and needs no fallback beyond reduced motion. On API 26–30 the user sees exactly
-what they see on 31+.
-
-### Expand and collapse on scroll
-
-`rememberFabExpansionState()` watches the list through nested scroll. If the user scrolls down by
-24 dp in one direction, the label folds away; scrolling up by 24 dp brings it back. Overscroll at the
-ends does not count, and neither does jitter while reading. The width animates on `Gentle` (IntSize)
-and the label fades on `Gentle`. The member's single "Scan QR code" FAB uses the same body and
-behaviour, without the droplet.
-
-### Accessibility is unchanged
-
-The body still sets `Modifier.semantics { contentDescription = "Add asset" }` and its visible text
-still uses `clearAndSetSemantics {}`. Clicks, ripples and semantics come from the Material
-`FloatingActionButton`. The liquid only observes the button's `InteractionSource` and never consumes
-input, so one tap is one click. Maestro flow `15_accessibility_labels` relies on this, and so do
-`AssetsListFabRobolectricTest` and `LiquidFabRobolectricTest`. The collapsed button keeps its label.
-
-`subflows/open_add_asset.yaml` taps the button by position (80 %, 84 %). The button is expanded
-whenever the list is at the top, which is how each flow reaches it.
+Accepting moves responsibility to another person, so it takes a deliberate gesture. `SlideToConfirm`
+confirms when the handle is let go past 86 % of the track, and springs back otherwise. The handle nudges
+once when the control becomes available. For assistive technology it is one button with a plain name
+("Accept"), and with reduced motion it is drawn as that button. The E2E emulator runs with animations
+off, so the flows tap the button; the gesture is covered by `SlideToConfirmRobolectricTest`.
 
 ### 60 fps budget
 
-- Every per-frame value (squash, pull, velocity) is read inside `graphicsLayer {}` or `drawBehind {}`
-  lambdas. An animation frame re-runs only those lambdas: no recomposition, no relayout.
-- The droplet moves with `translationY` in its layer, not with `offset`, so layout never runs per
-  frame. Hit testing follows the layer.
-- The bridge reuses one `Path` (`rewind()`) and one `FloatArray`. Scale pairs go into preallocated
-  arrays. Positions are stored in `mutableFloatStateOf` from `onPlaced`. A frame allocates nothing.
+- Per-frame values are read inside `graphicsLayer {}`, `drawBehind {}` or `offset {}` lambdas: an
+  animation frame re-runs only those, without recomposition.
+- The thread's path is built once per size (`drawWithCache`); a frame only cuts a piece of it.
 - `pressScale` is a `Modifier.Node` that reads its `Animatable` in `placeWithLayer {}`.
 
 ## 4. App-wide motion
 
 | Where | What |
 |---|---|
+| Bottom bar (`Dock`) | The chosen tab's icon lifts and grows on `Liquid`; the scan button presses in |
+| Asset pictures | Fly from the list into the details (`sharedAsset`) |
+| Segmented control | The pill's leading edge runs ahead on `Snappy`, the trailing edge follows on `Gentle` |
+| Scanner | The brackets snap onto the code that was read |
 | Main `NavHost` (`HandoverApp`) | Switching bottom-navigation tabs fades through: fade on `Gentle`, scale from 94 % on `Snappy`. Other screens use shared axis X: a 10 % slide on `Snappy` plus a fade, forward on push and backward on pop. The transitions are spring specs, which predictive back can seek. |
 | Auth `NavHost` | Shared axis X |
 | Lists: assets, handovers, activity, notifications | `Modifier.animateListItem`: placement on `Snappy`, fade in/out on `Gentle` |
 | Loading → content → empty / error | `StateCrossfade` on Assets, Asset details, Handovers, Handover details, Activity, Home |
 | Sync badges ("Not yet recorded") | The badge row folds away (`revealExit`) once the asset is recorded. `StatusChip` blends its colours on `Gentle`. |
 | `ReceiptStatusBanner` ("Saved on this device — not yet recorded" → "Recorded") | Colours blend, the icon pops in on `Liquid`, and the size animates on `Gentle`. It is still announced through the polite live region. |
-| Handover success screen | `ConfirmationMark`: the icon pops in from 50 % on `Liquid`. Once the server confirms, a ring ripples out to 1.6× (`Snappy`) and fades (`Gentle`). |
-| `HoButton`, clickable `HoCard`, "New handover" FAB | `pressScale` |
+| Handover success screen | The item arrives at the receiver, a burst plays, and the receipt prints out of its slot. Until the server confirms, the page is cobalt and says "Saved on this device"; it turns green when the record is official. |
+| `HoButton`, clickable `HoCard`, chips, tabs | `pressScale` |
 | Filter chips | The label change ("Status" → "Status: Assigned") animates its width |
 | Dialogs and bottom sheets | Material 3's own enter and exit, unchanged |
 
@@ -231,12 +161,10 @@ ViewModels), texts, labels, content descriptions and navigation logic.
 
 ## 5. What has and has not been verified
 
-- **Unit-tested:** the physics, the metaball geometry and the scroll tracker run as JVM tests. The
-  liquid FAB, reduced motion and one-click-per-tap run as Robolectric Compose tests, which advance
-  the clock frame by frame and check squash, overshoot and settle. See `docs/testing.md`.
-- **Rendered off-device:** `LiquidFabFramesRobolectricTest` writes frames of the emergence, the
-  press and the release to `core/designsystem/build/outputs/motion-frames/` using Robolectric's
-  native graphics, so a person can look at them.
-- **Not verifiable without a device:** perceived smoothness, frame pacing and jank, and how the goo
-  reads at real size. Judge these on a phone, ideally with Profile GPU rendering or a Macrobenchmark
-  `FrameTimingMetric` trace. CI's emulator runs with animations off and has no GPU.
+- **Unit-tested:** the spring physics run as JVM tests. Reduced motion and the slide run as Robolectric
+  Compose tests. See `docs/testing.md`.
+- **Rendered off-device:** the `*ScreensRobolectricTest` classes draw every screen at rest, in light,
+  dark and double-size text, to `build/outputs/screens/` of their module.
+- **Not verifiable without a device:** perceived smoothness, frame pacing and jank. Judge these on a
+  phone, ideally with Profile GPU rendering or a Macrobenchmark `FrameTimingMetric` trace. CI's
+  emulator runs with animations off and has no GPU.

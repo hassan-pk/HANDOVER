@@ -1,6 +1,7 @@
 package com.handover.core.ui
 
 import androidx.annotation.StringRes
+import androidx.compose.material.icons.outlined.Info
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.ReadOnlyComposable
 import androidx.compose.ui.res.stringResource
@@ -21,6 +22,18 @@ val AssetCondition.labelRes: Int
         AssetCondition.Poor -> R.string.ui_condition_poor
         AssetCondition.Damaged -> R.string.ui_condition_damaged
         AssetCondition.Unusable -> R.string.ui_condition_unusable
+    }
+
+/** What the step looks like in real life, so two people choose the same one. */
+@get:StringRes
+val AssetCondition.descriptionRes: Int
+    get() = when (this) {
+        AssetCondition.New -> R.string.ui_condition_new_description
+        AssetCondition.Good -> R.string.ui_condition_good_description
+        AssetCondition.Fair -> R.string.ui_condition_fair_description
+        AssetCondition.Poor -> R.string.ui_condition_poor_description
+        AssetCondition.Damaged -> R.string.ui_condition_damaged_description
+        AssetCondition.Unusable -> R.string.ui_condition_unusable_description
     }
 
 /** Colour hint for a condition: new/good read as healthy, damaged/unusable as a problem. */

@@ -1,23 +1,59 @@
 package com.handover.core.designsystem.component
 
+import androidx.compose.animation.animateColorAsState
+import androidx.compose.foundation.background
+import androidx.compose.foundation.border
+import androidx.compose.foundation.interaction.InteractionSource
+import androidx.compose.foundation.interaction.MutableInteractionSource
+import androidx.compose.foundation.interaction.collectIsFocusedAsState
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.PaddingValues
+import androidx.compose.foundation.layout.defaultMinSize
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.text.BasicSecureTextField
+import androidx.compose.foundation.text.BasicTextField
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.text.input.InputTransformation
 import androidx.compose.foundation.text.input.KeyboardActionHandler
+import androidx.compose.foundation.text.input.TextFieldDecorator
 import androidx.compose.foundation.text.input.TextFieldLineLimits
 import androidx.compose.foundation.text.input.TextFieldState
 import androidx.compose.foundation.text.input.TextObfuscationMode
+import androidx.compose.material3.ExperimentalMaterial3Api
+import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.OutlinedSecureTextField
-import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Text
+import androidx.compose.material3.TextFieldColors
+import androidx.compose.material3.TextFieldDefaults
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.SolidColor
+import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.error
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.text.TextStyle
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.unit.dp
+import com.handover.core.designsystem.R
+import com.handover.core.designsystem.icon.HoIcons
+import com.handover.core.designsystem.theme.HandoverTheme
+import com.handover.core.designsystem.theme.Spacing
 
 /**
- * Labelled text field backed by a [TextFieldState] (owned by the ViewModel or screen state holder).
+ * Labelled text field backed by a [TextFieldState] (owned by the ViewModel or screen state holder):
+ * a filled rounded block with the label above the value, and a cobalt outline while it has focus.
  * A non-null [error] marks the field invalid and replaces [supportingText].
  */
+@OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun HoTextField(
     state: TextFieldState,
@@ -27,6 +63,7 @@ fun HoTextField(
     supportingText: String? = null,
     error: String? = null,
     enabled: Boolean = true,
+    readOnly: Boolean = false,
     lineLimits: TextFieldLineLimits = TextFieldLineLimits.SingleLine,
     inputTransformation: InputTransformation? = null,
     keyboardOptions: KeyboardOptions = KeyboardOptions.Default,
@@ -34,25 +71,30 @@ fun HoTextField(
     leadingIcon: (@Composable () -> Unit)? = null,
     trailingIcon: (@Composable () -> Unit)? = null,
 ) {
-    OutlinedTextField(
+    val interactions = remember { MutableInteractionSource() }
+    BasicTextField(
         state = state,
-        modifier = modifier.fillMaxWidth(),
+        modifier = modifier.fieldLayout(error),
         enabled = enabled,
-        label = { Text(label) },
-        placeholder = placeholder?.let { { Text(it) } },
-        supportingText = (error ?: supportingText)?.let { { Text(it) } },
-        isError = error != null,
-        lineLimits = lineLimits,
+        readOnly = readOnly,
         inputTransformation = inputTransformation,
+        textStyle = valueStyle(enabled),
         keyboardOptions = keyboardOptions,
         onKeyboardAction = onKeyboardAction,
-        leadingIcon = leadingIcon,
-        trailingIcon = trailingIcon,
-        shape = MaterialTheme.shapes.small,
+        lineLimits = lineLimits,
+        interactionSource = interactions,
+        cursorBrush = cursor(error),
+        decorator = fieldDecorator(
+            state, label, enabled, lineLimits, interactions, placeholder, error ?: supportingText, error != null, leadingIcon, trailingIcon,
+        ),
     )
 }
 
-/** Password field: obscured text, no copy, no suggestions. */
+/**
+ * Password field: obscured text, no copy, no suggestions. The eye at its end shows the password
+ * until it is tapped again; pass [trailingIcon] and [textObfuscationMode] to control that yourself.
+ */
+@OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun HoSecureTextField(
     state: TextFieldState,
@@ -66,17 +108,127 @@ fun HoSecureTextField(
     trailingIcon: (@Composable () -> Unit)? = null,
     textObfuscationMode: TextObfuscationMode = TextObfuscationMode.RevealLastTyped,
 ) {
-    OutlinedSecureTextField(
+    val interactions = remember { MutableInteractionSource() }
+    var revealed by rememberSaveable { mutableStateOf(false) }
+    val eye: @Composable () -> Unit = trailingIcon ?: {
+        IconButton(onClick = { revealed = !revealed }) {
+            Icon(
+                if (revealed) HoIcons.EyeOff else HoIcons.Eye,
+                contentDescription = stringResource(if (revealed) R.string.ds_hide_password else R.string.ds_show_password),
+                modifier = Modifier.size(22.dp),
+            )
+        }
+    }
+    BasicSecureTextField(
         state = state,
-        textObfuscationMode = textObfuscationMode,
-        modifier = modifier.fillMaxWidth(),
+        modifier = modifier.fieldLayout(error),
         enabled = enabled,
-        label = { Text(label) },
-        supportingText = (error ?: supportingText)?.let { { Text(it) } },
-        isError = error != null,
+        textObfuscationMode = if (trailingIcon == null && revealed) TextObfuscationMode.Visible else textObfuscationMode,
+        textStyle = valueStyle(enabled),
         keyboardOptions = keyboardOptions,
         onKeyboardAction = onKeyboardAction,
-        trailingIcon = trailingIcon,
-        shape = MaterialTheme.shapes.small,
+        interactionSource = interactions,
+        cursorBrush = cursor(error),
+        decorator = fieldDecorator(
+            state, label, enabled, TextFieldLineLimits.SingleLine, interactions, null, error ?: supportingText, error != null, null, eye,
+        ),
+    )
+}
+
+/** A field that shows [value] and cannot be typed in: the anchor of a dropdown, or fixed information. */
+@Composable
+fun HoValueField(
+    value: String,
+    label: String,
+    modifier: Modifier = Modifier,
+    supportingText: String? = null,
+    enabled: Boolean = true,
+    trailingIcon: (@Composable () -> Unit)? = null,
+) {
+    val state = remember(value) { TextFieldState(value) }
+    HoTextField(state, label, modifier, supportingText = supportingText, enabled = enabled, readOnly = true, trailingIcon = trailingIcon)
+}
+
+private fun Modifier.fieldLayout(message: String?): Modifier = this
+    .then(if (message != null) Modifier.semantics { error(message) } else Modifier)
+    .fillMaxWidth()
+    .defaultMinSize(minHeight = 64.dp)
+
+@Composable
+private fun valueStyle(enabled: Boolean): TextStyle {
+    val color = MaterialTheme.colorScheme.onSurface
+    return MaterialTheme.typography.bodyLarge.copy(
+        fontWeight = FontWeight(500),
+        color = if (enabled) color else color.copy(alpha = 0.5f),
+    )
+}
+
+@Composable
+private fun cursor(error: String?) = SolidColor(if (error != null) MaterialTheme.colorScheme.error else MaterialTheme.colorScheme.primary)
+
+@Composable
+private fun fieldColors(): TextFieldColors {
+    val scheme = MaterialTheme.colorScheme
+    return TextFieldDefaults.colors(
+        focusedLabelColor = scheme.onSurfaceVariant,
+        unfocusedLabelColor = scheme.onSurfaceVariant,
+        errorLabelColor = scheme.error,
+        focusedPlaceholderColor = scheme.onSurfaceVariant,
+        unfocusedPlaceholderColor = scheme.onSurfaceVariant,
+        focusedLeadingIconColor = scheme.onSurfaceVariant,
+        unfocusedLeadingIconColor = scheme.onSurfaceVariant,
+        focusedTrailingIconColor = scheme.onSurface,
+        unfocusedTrailingIconColor = scheme.onSurfaceVariant,
+    )
+}
+
+@OptIn(ExperimentalMaterial3Api::class)
+@Composable
+private fun fieldDecorator(
+    state: TextFieldState,
+    label: String,
+    enabled: Boolean,
+    lineLimits: TextFieldLineLimits,
+    interactions: InteractionSource,
+    placeholder: String?,
+    supporting: String?,
+    isError: Boolean,
+    leadingIcon: (@Composable () -> Unit)?,
+    trailingIcon: (@Composable () -> Unit)?,
+): TextFieldDecorator = TextFieldDefaults.decorator(
+    state = state,
+    enabled = enabled,
+    lineLimits = lineLimits,
+    outputTransformation = null,
+    interactionSource = interactions,
+    label = { Text(label) },
+    placeholder = placeholder?.let { { Text(it) } },
+    leadingIcon = leadingIcon,
+    trailingIcon = trailingIcon,
+    supportingText = supporting?.let { { Text(it) } },
+    isError = isError,
+    colors = fieldColors(),
+    contentPadding = PaddingValues(horizontal = 18.dp, vertical = Spacing.md),
+    container = { FieldContainer(interactions, isError) },
+)
+
+/** The filled block; its outline fades in with focus and turns red with an error. */
+@Composable
+private fun FieldContainer(interactions: InteractionSource, isError: Boolean) {
+    val focused by interactions.collectIsFocusedAsState()
+    val scheme = MaterialTheme.colorScheme
+    val outline by animateColorAsState(
+        when {
+            isError -> scheme.error
+            focused -> scheme.primary
+            else -> Color.Transparent
+        },
+        HandoverTheme.motion.gentle(),
+        label = "field-outline",
+    )
+    Box(
+        Modifier
+            .background(scheme.surfaceVariant, MaterialTheme.shapes.medium)
+            .border(2.dp, outline, MaterialTheme.shapes.medium),
     )
 }

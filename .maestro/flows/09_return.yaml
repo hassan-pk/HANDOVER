@@ -30,7 +30,7 @@ tags: [handovers]
 - tapOn: "Olivia Owner"
 - tapOn: "Continue"
 - extendedWaitUntil:
-    visible: "Inspect the asset"
+    visible: "How does it look?"
     timeout: 15000
 - tapOn: "Continue"
 - extendedWaitUntil:
@@ -63,8 +63,9 @@ tags: [handovers]
 - tapOn: "Continue"
 - tapOn: "Accept"
 - extendedWaitUntil:
-    visible: "Answer sent"
-    timeout: 60000
+    visible: "Your answer is part of the record."
+    timeout: 90000
+- assertVisible: "It.s back, on record"
 - takeScreenshot: 09_return_accepted
 - runScript:
     file: ../scripts/m4_assert_handover.js

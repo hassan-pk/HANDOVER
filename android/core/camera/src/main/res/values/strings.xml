@@ -8,7 +8,7 @@
     <string name="camera_permission_open_settings">Open settings</string>
 
     <!-- QR scanner -->
-    <string name="camera_scanner_hint">Point the camera at an asset\'s QR code</string>
+    <string name="camera_scanner_hint">Point at a label</string>
     <string name="camera_scanner_description">QR code scanner camera view</string>
     <string name="camera_torch_on">Turn on flashlight</string>
     <string name="camera_torch_off">Turn off flashlight</string>

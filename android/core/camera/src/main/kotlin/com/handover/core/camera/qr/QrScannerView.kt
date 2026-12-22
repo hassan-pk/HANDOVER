@@ -1,24 +1,28 @@
 package com.handover.core.camera.qr
 
 import android.os.SystemClock
-import androidx.annotation.OptIn
 import androidx.camera.core.Camera
 import androidx.camera.core.ExperimentalGetImage
 import androidx.camera.core.ImageAnalysis
 import androidx.camera.core.ImageProxy
+import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.animation.animateColorAsState
+import androidx.compose.animation.core.animateFloatAsState
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
 import androidx.compose.foundation.Canvas
+import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.padding
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.outlined.FlashlightOff
-import androidx.compose.material.icons.outlined.FlashlightOn
-import androidx.compose.material3.FilledTonalIconToggleButton
-import androidx.compose.material3.Icon
+import androidx.compose.foundation.layout.safeDrawingPadding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -26,14 +30,16 @@ import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.geometry.CornerRadius
 import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.geometry.Rect
 import androidx.compose.ui.geometry.Size
-import androidx.compose.ui.graphics.BlendMode
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.graphics.CompositingStrategy
+import androidx.compose.ui.graphics.Path
+import androidx.compose.ui.graphics.StrokeCap
+import androidx.compose.ui.graphics.StrokeJoin
+import androidx.compose.ui.graphics.drawscope.DrawScope
 import androidx.compose.ui.graphics.drawscope.Stroke
-import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.graphics.lerp
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.contentDescription
@@ -48,13 +54,19 @@ import com.google.mlkit.vision.barcode.common.Barcode
 import com.google.mlkit.vision.common.InputImage
 import com.handover.core.camera.R
 import com.handover.core.camera.preview.CameraPreview
+import com.handover.core.designsystem.component.HoIconButton
+import com.handover.core.designsystem.component.HoIconButtonStyle
+import com.handover.core.designsystem.icon.HoIcons
+import com.handover.core.designsystem.theme.HandoverTheme
 import com.handover.core.designsystem.theme.Spacing
 import java.util.concurrent.Executor
 import java.util.concurrent.Executors
+import kotlin.math.max
 import kotlin.math.min
+import kotlinx.coroutines.flow.mapNotNull
 
 /**
- * Full-bleed QR scanner: CameraX preview, a viewfinder overlay and a torch toggle. Frames are analysed
+ * Full-bleed QR scanner: CameraX preview, four brackets that snap onto the code, and a torch toggle. Frames are analysed
  * on a background thread by ML Kit's bundled (offline) model, restricted to QR codes, keeping only the
  * latest frame so analysis never lags behind the preview.
  *
@@ -75,6 +87,9 @@ fun QrScannerView(
     val currentEnabled by rememberUpdatedState(enabled)
     var camera by remember { mutableStateOf<Camera?>(null) }
     var torchOn by remember { mutableStateOf(false) }
+    var target by remember { mutableStateOf<CodeBounds?>(null) }
+    // Scanning again: the brackets let go of the last code.
+    LaunchedEffect(enabled) { if (enabled) target = null }
 
     val analysisExecutor = remember { Executors.newSingleThreadExecutor() }
     val scanner = remember {
@@ -88,10 +103,13 @@ fun QrScannerView(
             .apply {
                 setAnalyzer(
                     analysisExecutor,
-                    QrAnalyzer(scanner, ContextCompat.getMainExecutor(context)) { values ->
+                    QrAnalyzer(scanner, ContextCompat.getMainExecutor(context)) { codes ->
                         if (!currentEnabled) return@QrAnalyzer
                         val now = SystemClock.elapsedRealtime()
-                        values.firstOrNull { deduplicator.accept(it, now) }?.let { currentOnScanned(it) }
+                        codes.firstOrNull { deduplicator.accept(it.value, now) }?.let {
+                            target = it.bounds
+                            currentOnScanned(it.value)
+                        }
                     },
                 )
             }
@@ -116,65 +134,99 @@ fun QrScannerView(
             },
             onError = onError,
         )
-        ViewfinderOverlay(Modifier.fillMaxSize())
-        Text(
-            hint,
-            color = Color.White,
-            style = MaterialTheme.typography.bodyLarge,
-            textAlign = TextAlign.Center,
-            modifier = Modifier.align(Alignment.TopCenter).padding(top = Spacing.xxxl, start = Spacing.xl, end = Spacing.xl),
-        )
+        ViewfinderOverlay(target, Modifier.fillMaxSize())
+        AnimatedVisibility(
+            visible = enabled,
+            enter = fadeIn(HandoverTheme.motion.fade),
+            exit = fadeOut(HandoverTheme.motion.fade),
+            modifier = Modifier.align(Alignment.TopCenter).safeDrawingPadding().padding(top = 84.dp, start = Spacing.xl, end = Spacing.xl),
+        ) {
+            Text(
+                hint,
+                color = Color.White,
+                style = MaterialTheme.typography.titleSmall,
+                textAlign = TextAlign.Center,
+                modifier = Modifier.background(Color.Black.copy(alpha = 0.45f), CircleShape).padding(horizontal = 18.dp, vertical = 10.dp),
+            )
+        }
         val bound = camera
         if (bound != null && bound.cameraInfo.hasFlashUnit()) {
-            FilledTonalIconToggleButton(
-                checked = torchOn,
-                onCheckedChange = { on ->
-                    torchOn = on
-                    bound.cameraControl.enableTorch(on)
+            HoIconButton(
+                HoIcons.Flash,
+                stringResource(if (torchOn) R.string.camera_torch_off else R.string.camera_torch_on),
+                onClick = {
+                    torchOn = !torchOn
+                    bound.cameraControl.enableTorch(torchOn)
                 },
-                modifier = Modifier.align(Alignment.BottomCenter).padding(bottom = Spacing.xxxl),
-            ) {
-                Icon(
-                    if (torchOn) Icons.Outlined.FlashlightOn else Icons.Outlined.FlashlightOff,
-                    contentDescription = stringResource(if (torchOn) R.string.camera_torch_off else R.string.camera_torch_on),
-                )
-            }
+                style = if (torchOn) HoIconButtonStyle.Raised else HoIconButtonStyle.Glass,
+                modifier = Modifier.align(Alignment.TopEnd).safeDrawingPadding().padding(horizontal = Spacing.lg, vertical = Spacing.sm),
+            )
         }
     }
 }
 
-/** Dims everything outside a centred square and draws corner brackets around it. */
-@Composable
-private fun ViewfinderOverlay(modifier: Modifier) {
-    Canvas(modifier.graphicsLayer(compositingStrategy = CompositingStrategy.Offscreen)) {
-        val side = min(size.width, size.height) * 0.68f
-        val topLeft = Offset((size.width - side) / 2f, (size.height - side) / 2f)
-        val radius = CornerRadius(24.dp.toPx())
-        drawRect(Color.Black.copy(alpha = 0.55f))
-        drawRoundRect(Color.Transparent, topLeft, Size(side, side), radius, blendMode = BlendMode.Clear)
+/** Where a code is in the upright camera picture, as fractions of that picture's size. */
+internal data class CodeBounds(val left: Float, val top: Float, val right: Float, val bottom: Float, val pictureRatio: Float) {
 
-        val stroke = 4.dp.toPx()
-        val arm = side * 0.14f
-        val r = radius.x
-        val left = topLeft.x
-        val top = topLeft.y
-        val right = left + side
-        val bottom = top + side
-        val style = Stroke(width = stroke)
-        // Corner arcs plus short straight arms.
-        drawArc(Color.White, 180f, 90f, false, Offset(left, top), Size(2 * r, 2 * r), style = style)
-        drawArc(Color.White, 270f, 90f, false, Offset(right - 2 * r, top), Size(2 * r, 2 * r), style = style)
-        drawArc(Color.White, 0f, 90f, false, Offset(right - 2 * r, bottom - 2 * r), Size(2 * r, 2 * r), style = style)
-        drawArc(Color.White, 90f, 90f, false, Offset(left, bottom - 2 * r), Size(2 * r, 2 * r), style = style)
-        drawLine(Color.White, Offset(left + r, top), Offset(left + r + arm, top), stroke)
-        drawLine(Color.White, Offset(left, top + r), Offset(left, top + r + arm), stroke)
-        drawLine(Color.White, Offset(right - r, top), Offset(right - r - arm, top), stroke)
-        drawLine(Color.White, Offset(right, top + r), Offset(right, top + r + arm), stroke)
-        drawLine(Color.White, Offset(right - r, bottom), Offset(right - r - arm, bottom), stroke)
-        drawLine(Color.White, Offset(right, bottom - r), Offset(right, bottom - r - arm), stroke)
-        drawLine(Color.White, Offset(left + r, bottom), Offset(left + r + arm, bottom), stroke)
-        drawLine(Color.White, Offset(left, bottom - r), Offset(left, bottom - r - arm), stroke)
+    /** The same place on a view the picture fills by cropping. */
+    fun on(view: Size): Rect {
+        val scale = max(view.width / pictureRatio, view.height)
+        val width = scale * pictureRatio
+        val x = (view.width - width) / 2f
+        val y = (view.height - scale) / 2f
+        return Rect(x + left * width, y + top * scale, x + right * width, y + bottom * scale)
     }
+}
+
+private class ScannedCode(val value: String, val bounds: CodeBounds?)
+
+/** Four rounded brackets in the middle of the view, which spring onto [target] when a code is read. */
+@Composable
+private fun ViewfinderOverlay(target: CodeBounds?, modifier: Modifier) {
+    val motion = HandoverTheme.motion
+    val snap by animateFloatAsState(if (target != null) 1f else 0f, motion.liquid(), label = "brackets")
+    var last by remember { mutableStateOf(target) }
+    if (target != null) last = target
+    val found = HandoverTheme.statusColors.success
+    val color by animateColorAsState(if (target != null) lerp(found, Color.White, 0.25f) else Color.White, motion.gentle(), label = "bracket-color")
+    Canvas(modifier) {
+        val side = min(size.width, size.height) * 0.62f
+        val rest = Rect(Offset((size.width - side) / 2f, (size.height - side) * 0.42f), Size(side, side))
+        val code = last?.on(size)?.inflate(18.dp.toPx())
+        val frame = if (code == null) {
+            rest
+        } else {
+            Rect(
+                rest.left + (code.left - rest.left) * snap,
+                rest.top + (code.top - rest.top) * snap,
+                rest.right + (code.right - rest.right) * snap,
+                rest.bottom + (code.bottom - rest.bottom) * snap,
+            )
+        }
+        drawBrackets(frame, color)
+    }
+}
+
+private fun DrawScope.drawBrackets(frame: Rect, color: Color) {
+    if (frame.width <= 0f || frame.height <= 0f) return
+    val arm = min(frame.width, frame.height) * 0.22f
+    val r = min(26.dp.toPx(), arm)
+    val path = Path()
+    for (right in listOf(false, true)) {
+        for (bottom in listOf(false, true)) {
+            val x = if (right) frame.right else frame.left
+            val y = if (bottom) frame.bottom else frame.top
+            val dx = if (right) -1 else 1
+            val dy = if (bottom) -1 else 1
+            path.moveTo(x, y + dy * arm)
+            path.lineTo(x, y + dy * r)
+            path.quadraticTo(x, y, x + dx * r, y)
+            path.lineTo(x + dx * arm, y)
+        }
+    }
+    // A dark edge keeps the white visible on a bright label.
+    drawPath(path, Color.Black.copy(alpha = 0.25f), style = Stroke(9.dp.toPx(), cap = StrokeCap.Round, join = StrokeJoin.Round))
+    drawPath(path, color, style = Stroke(6.dp.toPx(), cap = StrokeCap.Round, join = StrokeJoin.Round))
 }
 
 /**
@@ -184,7 +236,7 @@ private fun ViewfinderOverlay(modifier: Modifier) {
 private class QrAnalyzer(
     private val scanner: BarcodeScanner,
     private val mainExecutor: Executor,
-    private val onValues: (List<String>) -> Unit,
+    private val onCodes: (List<ScannedCode>) -> Unit,
 ) : ImageAnalysis.Analyzer {
 
     @OptIn(ExperimentalGetImage::class)
@@ -194,10 +246,20 @@ private class QrAnalyzer(
             image.close()
             return
         }
-        scanner.process(InputImage.fromMediaImage(media, image.imageInfo.rotationDegrees))
+        val rotation = image.imageInfo.rotationDegrees
+        // ML Kit reports positions in the upright picture.
+        val upright = rotation % 180 == 0
+        val width = (if (upright) image.width else image.height).toFloat()
+        val height = (if (upright) image.height else image.width).toFloat()
+        scanner.process(InputImage.fromMediaImage(media, rotation))
             .addOnSuccessListener(DirectExecutor) { barcodes ->
-                val values = barcodes.mapNotNull { it.rawValue }
-                if (values.isNotEmpty()) mainExecutor.execute { onValues(values) }
+                val codes = barcodes.mapNotNull { code ->
+                    code.rawValue?.let { value ->
+                        val box = code.boundingBox
+                        ScannedCode(value, box?.let { CodeBounds(it.left / width, it.top / height, it.right / width, it.bottom / height, width / height) })
+                    }
+                }
+                if (codes.isNotEmpty()) mainExecutor.execute { onCodes(codes) }
             }
             .addOnCompleteListener(DirectExecutor) { image.close() }
     }

@@ -5,7 +5,6 @@ import android.graphics.Canvas
 import android.graphics.Paint
 import android.graphics.Path
 import androidx.compose.foundation.Canvas
-import androidx.compose.foundation.border
 import androidx.compose.foundation.gestures.awaitEachGesture
 import androidx.compose.foundation.gestures.awaitFirstDown
 import androidx.compose.foundation.layout.Box
@@ -14,6 +13,7 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.outlined.Draw
 import androidx.compose.material3.Icon
@@ -30,6 +30,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.Path as ComposePath
 import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.graphics.StrokeJoin
 import androidx.compose.ui.graphics.drawscope.Stroke
@@ -38,6 +39,7 @@ import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.semantics.stateDescription
 import androidx.compose.ui.tooling.preview.Preview
@@ -49,7 +51,6 @@ import com.handover.core.designsystem.theme.Sizes
 import com.handover.core.designsystem.theme.Spacing
 import com.handover.core.ui.R
 import java.io.ByteArrayOutputStream
-import androidx.compose.ui.graphics.Path as ComposePath
 
 /** Fixed output size of a signature image, matching the `signatures/{org}/{handover}/{party}.png` objects. */
 object SignatureExport {
@@ -156,13 +157,15 @@ fun rememberSignaturePadState(): SignaturePadState =
     rememberSaveable(saver = SignaturePadState.Saver) { SignaturePadState(emptyList()) }
 
 /**
- * A paper-like area to sign with a finger or stylus, with a "Sign here" hint and a Clear action.
- * The pad is always white with black ink, matching exactly what [SignaturePadState.export] produces.
+ * An area to sign with a finger or stylus, with its [title], a "Sign here" hint and a Clear action.
+ * On screen the ink takes the theme's text colour; [SignaturePadState.export] always produces black
+ * ink on white paper, whatever the theme.
  */
 @Composable
 fun SignaturePad(
     state: SignaturePadState,
     modifier: Modifier = Modifier,
+    title: String = stringResource(R.string.ui_signature_title),
     height: Dp = 180.dp,
     enabled: Boolean = true,
 ) {
@@ -171,15 +174,26 @@ fun SignaturePad(
         if (state.isEmpty) R.string.ui_signature_state_empty else R.string.ui_signature_state_signed,
     )
     val strokePx = with(LocalDensity.current) { 2.5.dp.toPx() }
-    val shape = MaterialTheme.shapes.medium
+    val shape = MaterialTheme.shapes.large
+    val paper = MaterialTheme.colorScheme.surfaceVariant
+    val ink = MaterialTheme.colorScheme.onSurface
+    val rule = MaterialTheme.colorScheme.outline
+    val quiet = MaterialTheme.colorScheme.onSurfaceVariant
 
     Column(modifier.fillMaxWidth()) {
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            Text(title, style = MaterialTheme.typography.titleMedium, modifier = Modifier.weight(1f).semantics { heading() })
+            TextButton(
+                onClick = state::clear,
+                enabled = enabled && !state.isEmpty,
+                modifier = Modifier.height(Sizes.minTouchTarget),
+            ) { Text(stringResource(R.string.ui_signature_clear)) }
+        }
         Box(
             Modifier
                 .fillMaxWidth()
                 .height(height)
                 .clip(shape)
-                .border(1.dp, MaterialTheme.colorScheme.outline, shape)
                 .semantics {
                     contentDescription = description
                     stateDescription = stateText
@@ -190,36 +204,31 @@ fun SignaturePad(
                     .matchParentSize()
                     .then(if (enabled) Modifier.pointerInput(state) { trackStrokes(state) } else Modifier),
             ) {
-                drawRect(Color.White)
-                val style = Stroke(width = strokePx, cap = StrokeCap.Round, join = StrokeJoin.Round)
-                state.strokes.forEach { drawPath(SignatureGeometry.smooth(it.points).toComposePath(), Color.Black, style = style) }
-                if (state.activePoints.isNotEmpty()) {
-                    drawPath(SignatureGeometry.smooth(state.activePoints).toComposePath(), Color.Black, style = style)
-                }
+                drawRect(paper)
                 // Signature line, as on paper.
                 val y = size.height * 0.75f
-                drawLine(Color.LightGray, Offset(24f, y), Offset(size.width - 24f, y), 2f)
+                drawLine(rule, Offset(24.dp.toPx(), y), Offset(size.width - 24.dp.toPx(), y), 1.5.dp.toPx())
+                val style = Stroke(width = strokePx, cap = StrokeCap.Round, join = StrokeJoin.Round)
+                state.strokes.forEach { drawPath(SignatureGeometry.smooth(it.points).toComposePath(), ink, style = style) }
+                if (state.activePoints.isNotEmpty()) {
+                    drawPath(SignatureGeometry.smooth(state.activePoints).toComposePath(), ink, style = style)
+                }
             }
             if (state.isEmpty) {
                 Row(
                     Modifier.align(Alignment.Center),
                     verticalAlignment = Alignment.CenterVertically,
                 ) {
-                    Icon(Icons.Outlined.Draw, contentDescription = null, tint = Color.Gray)
+                    Icon(Icons.Outlined.Draw, contentDescription = null, tint = quiet)
                     Text(
                         stringResource(R.string.ui_signature_hint),
-                        color = Color.Gray,
+                        color = quiet,
                         style = MaterialTheme.typography.bodyLarge,
                         modifier = Modifier.padding(start = Spacing.sm),
                     )
                 }
             }
         }
-        TextButton(
-            onClick = state::clear,
-            enabled = enabled && !state.isEmpty,
-            modifier = Modifier.align(Alignment.End).height(Sizes.minTouchTarget),
-        ) { Text(stringResource(R.string.ui_signature_clear)) }
     }
 }
 

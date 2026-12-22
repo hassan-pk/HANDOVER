@@ -1,6 +1,13 @@
 package com.handover.core.ui.person
 
+import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.animation.animateColorAsState
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
+import androidx.compose.animation.scaleIn
+import androidx.compose.animation.scaleOut
 import androidx.compose.foundation.background
+import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -18,17 +25,23 @@ import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.Immutable
+import androidx.compose.runtime.getValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.clearAndSetSemantics
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.role
+import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
-import androidx.compose.ui.unit.sp
 import com.handover.core.designsystem.theme.HandoverTheme
-import com.handover.core.designsystem.theme.Sizes
 import com.handover.core.designsystem.theme.Spacing
 
 /**
@@ -46,20 +59,42 @@ fun initialsOf(name: String): String {
     }
 }
 
+/** Colour of a person's avatar: always the same one for the same name, always readable. */
+@Immutable
+data class AvatarColors(val container: Color, val content: Color)
+
+private val AvatarPalette = listOf(
+    AvatarColors(Color(0xFFFF6B3D), Color(0xFF2A0D02)),
+    AvatarColors(Color(0xFF1FA37A), Color(0xFF04271B)),
+    AvatarColors(Color(0xFFE2A100), Color(0xFF2B1E00)),
+    AvatarColors(Color(0xFF7D6BFF), Color(0xFF0D0638)),
+    AvatarColors(Color(0xFF4FA8E8), Color(0xFF03213A)),
+)
+private val MyAvatar = AvatarColors(Color(0xFF1F4BFF), Color.White)
+
+/** The user's own avatar is always cobalt; everyone else gets one of five colours from their name. */
+fun avatarColorsFor(name: String, isMe: Boolean = false): AvatarColors =
+    if (isMe) MyAvatar else AvatarPalette[Math.floorMod(name.trim().lowercase().hashCode(), AvatarPalette.size)]
+
 /** Circular initials avatar. Decorative: the name next to it carries the meaning for screen readers. */
 @Composable
-fun PersonAvatar(name: String, modifier: Modifier = Modifier, size: Dp = 40.dp) {
+fun PersonAvatar(name: String, modifier: Modifier = Modifier, size: Dp = 40.dp, isMe: Boolean = false, ring: Color? = null) {
+    val colors = avatarColorsFor(name, isMe)
+    // The letters belong to the picture: they do not grow with the text size and spill out of the circle.
+    val fontSize = with(LocalDensity.current) { (size * 0.36f).toSp() }
     Box(
         modifier
             .size(size)
-            .background(MaterialTheme.colorScheme.primaryContainer, CircleShape)
+            .background(colors.container, CircleShape)
+            .then(if (ring != null) Modifier.border(3.dp, ring, CircleShape) else Modifier)
             .clearAndSetSemantics {},
         contentAlignment = Alignment.Center,
     ) {
         Text(
             initialsOf(name),
-            color = MaterialTheme.colorScheme.onPrimaryContainer,
-            style = MaterialTheme.typography.titleSmall.copy(fontSize = (size.value * 0.38f).sp),
+            color = colors.content,
+            style = MaterialTheme.typography.titleSmall.copy(fontSize = fontSize, lineHeight = fontSize * 1.2f, fontWeight = FontWeight.Bold),
+            maxLines = 1,
         )
     }
 }
@@ -77,20 +112,24 @@ fun PersonRow(
     onClick: (() -> Unit)? = null,
     trailing: (@Composable RowScope.() -> Unit)? = null,
 ) {
-    val background = if (selected) MaterialTheme.colorScheme.primaryContainer else MaterialTheme.colorScheme.surface
+    val motion = HandoverTheme.motion
+    val background by animateColorAsState(
+        if (selected) MaterialTheme.colorScheme.primaryContainer else Color.Transparent, motion.gentle(), label = "person",
+    )
     Row(
         modifier
             .fillMaxWidth()
-            .heightIn(min = Sizes.minTouchTarget + Spacing.sm)
-            .background(background, MaterialTheme.shapes.small)
+            .clip(MaterialTheme.shapes.medium)
+            .background(background)
             .then(if (onClick != null) Modifier.selectable(selected = selected, role = Role.RadioButton, onClick = onClick) else Modifier)
+            .heightIn(min = 64.dp)
             .padding(horizontal = Spacing.md, vertical = Spacing.sm),
         verticalAlignment = Alignment.CenterVertically,
-        horizontalArrangement = Arrangement.spacedBy(Spacing.md),
+        horizontalArrangement = Arrangement.spacedBy(14.dp),
     ) {
-        PersonAvatar(name)
+        PersonAvatar(name, size = 44.dp)
         Column(Modifier.weight(1f)) {
-            Text(name, style = MaterialTheme.typography.bodyLarge, maxLines = 1, overflow = TextOverflow.Ellipsis)
+            Text(name, style = MaterialTheme.typography.titleSmall, maxLines = 1, overflow = TextOverflow.Ellipsis)
             if (!subtitle.isNullOrBlank()) {
                 Text(
                     subtitle,
@@ -102,7 +141,7 @@ fun PersonRow(
             }
         }
         trailing?.invoke(this)
-        if (selected) {
+        AnimatedVisibility(selected, enter = scaleIn(motion.liquid()) + fadeIn(motion.fade), exit = scaleOut(motion.snappy()) + fadeOut(motion.fade)) {
             Icon(Icons.Filled.CheckCircle, contentDescription = null, tint = MaterialTheme.colorScheme.primary)
         }
     }

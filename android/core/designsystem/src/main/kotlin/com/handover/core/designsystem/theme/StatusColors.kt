@@ -19,27 +19,27 @@ data class StatusColors(
 )
 
 internal val LightStatusColors = StatusColors(
-    success = Green700,
-    onSuccessContainer = Green700,
-    successContainer = Green050,
-    warning = Amber700,
-    onWarningContainer = Amber700,
-    warningContainer = Amber050,
-    info = Blue700,
-    onInfoContainer = Blue700,
-    infoContainer = Blue050,
+    success = Green600,
+    onSuccessContainer = SuccessText,
+    successContainer = Success050,
+    warning = AttentionText,
+    onWarningContainer = AttentionText,
+    warningContainer = Attention050,
+    info = Cobalt,
+    onInfoContainer = Cobalt800,
+    infoContainer = Cobalt050,
 )
 
 internal val DarkStatusColors = StatusColors(
     success = Green300,
     onSuccessContainer = Green300,
-    successContainer = Green900,
-    warning = Amber300,
-    onWarningContainer = Amber300,
-    warningContainer = Amber900,
-    info = Blue300,
-    onInfoContainer = Blue300,
-    infoContainer = Navy700,
+    successContainer = Green950,
+    warning = Attention300,
+    onWarningContainer = Attention300,
+    warningContainer = Attention950,
+    info = CobaltSoft,
+    onInfoContainer = CobaltSoft,
+    infoContainer = Cobalt900,
 )
 
 internal val LocalStatusColors = staticCompositionLocalOf { LightStatusColors }

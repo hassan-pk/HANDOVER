@@ -1,5 +1,5 @@
 # The receiver opens a pending issue from the Handovers tab, inspects (condition prefilled) and
-# accepts → "Answer sent"; the server shows it completed.
+# accepts → "It’s yours, on record"; the server shows it completed.
 appId: com.handover.app.debug
 tags: [handovers]
 ---
@@ -31,13 +31,12 @@ tags: [handovers]
     visible: "Your answer"
     timeout: 15000
 - takeScreenshot: 07_decide
+# A slider for sighted touch use; with animations off, as here, it is a plain button.
 - tapOn: "Accept"
-- extendedWaitUntil:
-    visible: "Answer sent"
-    timeout: 60000
 - extendedWaitUntil:
     visible: "Your answer is part of the record."
     timeout: 90000
+- assertVisible: "It.s yours, on record"
 - takeScreenshot: 07_accepted
 - runScript:
     file: ../scripts/m4_assert_handover.js

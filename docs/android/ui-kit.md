@@ -30,7 +30,7 @@ HoButton("Confirm", onClick = { upload(signature.exportPng()) }, enabled = !sign
 ConditionSelector(selected = condition, onSelect = { condition = it }, previous = lastCondition)
 ```
 
-Shows a chip per `AssetCondition` with a colour dot, plus a "Same as before: Good" quick action
+A scale from unusable to new with the item above it, to drag or tap, plus a "Same as before: Good" quick action
 when `previous` is set. `AssetCondition.tone`, `.label()` and `.labelRes` are public, and so are
 the same helpers for `AssetStatus` and `DiscrepancyType`.
 
@@ -102,15 +102,23 @@ ReceiptStatusBanner(ReceiptSyncState.Failed, detail = error, actionLabel = "Revi
 Never show `Recorded` before the server has confirmed the handover (proposal §1.7).
 State changes animate (colours blend, the icon pops in); see [motion.md](motion.md).
 
-### ConfirmationMark
+### HandoverThread / MiniThread
 
 ```kotlin
-ConfirmationMark(Icons.Outlined.CheckCircle, tint = HandoverTheme.statusColors.success, celebrate = recorded)
+HandoverThread(ThreadPerson("Sara Haddad"), ThreadPerson("Omar Said", isMe = true), ItemArt.Laptop, stage = ThreadStage.WithReceiver)
 ```
 
-The big icon of a confirmation screen: it pops in on the liquid spring, and a ring ripples out once
-`celebrate` becomes true. Plain with reduced motion. Motion tokens, the liquid FAB and press
-feedback live in `:core:designsystem` and are documented in [motion.md](motion.md).
+Who hands what to whom, as a picture. Decorative: always say it in text too. See [motion.md](motion.md).
+
+### PrintedReceipt / Stamp
+
+The paper slip on the success screen, and the "Completed" stamp on a receipt.
+
+### OptionField, PasswordStrengthMeter, HoTextField helpers
+
+`OptionField` opens a menu of choices (location, role, department). `passwordStrength(password, minLength)`
+gives 0 to 4; anything the server would refuse stays at 1. `rememberSyncedTextFieldState` connects a
+text field to a string in a ViewModel.
 
 ## `:core:camera`
 

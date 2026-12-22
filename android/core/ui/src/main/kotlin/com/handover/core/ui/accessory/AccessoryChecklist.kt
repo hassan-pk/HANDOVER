@@ -1,12 +1,23 @@
 package com.handover.core.ui.accessory
 
+import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.animation.animateColorAsState
+import androidx.compose.animation.animateContentSize
+import androidx.compose.animation.expandHorizontally
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
+import androidx.compose.animation.shrinkHorizontally
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.ExperimentalLayoutApi
+import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.selection.toggleable
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.text.input.clearText
@@ -21,29 +32,43 @@ import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.role
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.semantics.stateDescription
+import androidx.compose.ui.semantics.text
 import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.input.KeyboardCapitalization
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.tooling.preview.Preview
+import androidx.compose.ui.unit.dp
+import com.handover.core.designsystem.component.HoButton
+import com.handover.core.designsystem.component.HoButtonStyle
+import com.handover.core.designsystem.component.HoCard
 import com.handover.core.designsystem.component.HoTextField
 import com.handover.core.designsystem.component.StatusChip
 import com.handover.core.designsystem.component.StatusTone
+import com.handover.core.designsystem.icon.HoIcons
 import com.handover.core.designsystem.theme.HandoverTheme
 import com.handover.core.designsystem.theme.Sizes
 import com.handover.core.designsystem.theme.Spacing
 import com.handover.core.ui.R
 
 /**
- * Sender mode: the accessories going with the item. Each row has an "included" checkbox, a quantity
- * stepper and a remove button; an input row at the bottom adds new accessories. Stateless — every
- * change is reported through [onItemsChange] with the new list (built with [AccessoryChecklistLogic]).
+ * Sender mode: the accessories going with the item, as chips to tick. "Edit list" turns them into
+ * rows with a quantity stepper and a remove button; the field at the bottom adds new ones.
+ * Stateless — every change is reported through [onItemsChange] with the new list (built with
+ * [AccessoryChecklistLogic]).
  */
+@OptIn(ExperimentalLayoutApi::class)
 @Composable
 fun AccessoryChecklist(
     items: List<AccessoryItem>,
@@ -52,26 +77,70 @@ fun AccessoryChecklist(
     enabled: Boolean = true,
     allowAdd: Boolean = true,
 ) {
-    Column(modifier.fillMaxWidth()) {
-        if (items.isEmpty()) {
-            Text(
+    var editing by rememberSaveable { mutableStateOf(false) }
+    val showRows = editing && items.isNotEmpty()
+    Column(modifier.fillMaxWidth().animateContentSize(HandoverTheme.motion.size)) {
+        when {
+            items.isEmpty() -> Text(
                 stringResource(R.string.ui_accessories_empty),
                 style = MaterialTheme.typography.bodyMedium,
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
-                modifier = Modifier.padding(vertical = Spacing.sm),
+                modifier = Modifier.padding(vertical = Spacing.xs),
             )
+            showRows -> HoCard {
+                items.forEach { item ->
+                    SenderRow(
+                        item = item,
+                        enabled = enabled,
+                        onPresentChange = { onItemsChange(AccessoryChecklistLogic.setPresent(items, item.id, it)) },
+                        onQuantityChange = { onItemsChange(AccessoryChecklistLogic.setQuantity(items, item.id, it)) },
+                        onRemove = { onItemsChange(AccessoryChecklistLogic.remove(items, item.id)) },
+                    )
+                }
+            }
+            else -> FlowRow(horizontalArrangement = Arrangement.spacedBy(Spacing.sm)) {
+                items.forEach { item ->
+                    AccessoryChip(item, enabled) { onItemsChange(AccessoryChecklistLogic.setPresent(items, item.id, !item.present)) }
+                }
+            }
         }
-        items.forEach { item ->
-            SenderRow(
-                item = item,
-                enabled = enabled,
-                onPresentChange = { onItemsChange(AccessoryChecklistLogic.setPresent(items, item.id, it)) },
-                onQuantityChange = { onItemsChange(AccessoryChecklistLogic.setQuantity(items, item.id, it)) },
-                onRemove = { onItemsChange(AccessoryChecklistLogic.remove(items, item.id)) },
+        if (items.isNotEmpty() && enabled) {
+            HoButton(
+                stringResource(if (showRows) R.string.ui_accessories_edit_done else R.string.ui_accessories_edit),
+                onClick = { editing = !editing },
+                style = HoButtonStyle.Text,
+                fullWidth = false,
             )
         }
         if (allowAdd && enabled) {
             AddAccessoryRow(onAdd = { name -> onItemsChange(AccessoryChecklistLogic.add(items, name)) })
+        }
+    }
+}
+
+/** Green with a tick when it goes along, grey and without one when it stays behind. */
+@Composable
+private fun AccessoryChip(item: AccessoryItem, enabled: Boolean, onToggle: () -> Unit) {
+    val status = HandoverTheme.statusColors
+    val scheme = MaterialTheme.colorScheme
+    val motion = HandoverTheme.motion
+    val container by animateColorAsState(if (item.present) status.successContainer else scheme.surfaceVariant, motion.gentle(), label = "accessory")
+    val content by animateColorAsState(if (item.present) status.onSuccessContainer else scheme.onSurfaceVariant, motion.gentle(), label = "accessory-text")
+    val label = if (item.quantity > 1) stringResource(R.string.ui_accessory_chip, item.name, item.quantity) else item.name
+    Box(
+        Modifier
+            .heightIn(min = Sizes.minTouchTarget)
+            .toggleable(item.present, interactionSource = null, indication = null, enabled = enabled, role = Role.Checkbox) { onToggle() },
+        contentAlignment = Alignment.Center,
+    ) {
+        Row(
+            Modifier.background(container, MaterialTheme.shapes.small).heightIn(min = 42.dp).padding(horizontal = 14.dp, vertical = Spacing.sm),
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            AnimatedVisibility(item.present, enter = fadeIn(motion.fade) + expandHorizontally(motion.size), exit = fadeOut(motion.fade) + shrinkHorizontally(motion.size)) {
+                Icon(HoIcons.Check, contentDescription = null, tint = content, modifier = Modifier.padding(end = 6.dp).size(18.dp))
+            }
+            Text(label, style = MaterialTheme.typography.titleSmall, color = content)
         }
     }
 }
@@ -88,7 +157,7 @@ fun AccessoryVerificationChecklist(
     modifier: Modifier = Modifier,
     enabled: Boolean = true,
 ) {
-    Column(modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(Spacing.xs)) {
+    Column(modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(Spacing.sm)) {
         if (checks.isEmpty()) {
             Text(
                 stringResource(R.string.ui_accessories_none_sent),
@@ -154,13 +223,13 @@ private fun ReceiverRow(
     onQuantityChange: (Int) -> Unit,
 ) {
     val missing = check.isMissing
-    val background = if (missing) MaterialTheme.colorScheme.errorContainer else MaterialTheme.colorScheme.surface
+    val background = if (missing) MaterialTheme.colorScheme.errorContainer else MaterialTheme.colorScheme.surfaceVariant
     Row(
         Modifier
             .fillMaxWidth()
-            .background(background, MaterialTheme.shapes.small)
-            .heightIn(min = Sizes.minTouchTarget)
-            .padding(end = Spacing.xs),
+            .background(background, MaterialTheme.shapes.medium)
+            .heightIn(min = 60.dp)
+            .padding(start = 14.dp, end = Spacing.sm, top = Spacing.xs, bottom = Spacing.xs),
         verticalAlignment = Alignment.CenterVertically,
     ) {
         val sentLabel = if (check.sent.present) {
@@ -182,7 +251,7 @@ private fun ReceiverRow(
         ) {
             Checkbox(checked = check.received, onCheckedChange = null, enabled = enabled && check.sent.present)
             Column(Modifier.padding(start = Spacing.md).weight(1f)) {
-                Text(check.sent.name, style = MaterialTheme.typography.bodyLarge, maxLines = 2, overflow = TextOverflow.Ellipsis)
+                Text(check.sent.name, style = MaterialTheme.typography.titleSmall, maxLines = 2, overflow = TextOverflow.Ellipsis)
                 Text(sentLabel, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
             }
         }

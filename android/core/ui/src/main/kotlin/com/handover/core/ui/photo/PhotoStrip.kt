@@ -1,8 +1,8 @@
 package com.handover.core.ui.photo
 
 import android.net.Uri
+import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
-import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -15,8 +15,8 @@ import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.pager.HorizontalPager
 import androidx.compose.foundation.pager.rememberPagerState
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.outlined.AddAPhoto
 import androidx.compose.material.icons.outlined.Close
+import androidx.compose.material3.Button
 import androidx.compose.material3.FilledTonalIconButton
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
@@ -31,8 +31,13 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.drawBehind
+import androidx.compose.ui.geometry.CornerRadius
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.PathEffect
+import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.tooling.preview.Preview
@@ -42,6 +47,7 @@ import androidx.compose.ui.window.Dialog
 import androidx.compose.ui.window.DialogProperties
 import androidx.core.net.toUri
 import coil3.compose.AsyncImage
+import com.handover.core.designsystem.icon.HoIcons
 import com.handover.core.designsystem.theme.HandoverTheme
 import com.handover.core.designsystem.theme.Spacing
 import com.handover.core.ui.R
@@ -61,7 +67,7 @@ fun PhotoStrip(
     onAdd: (() -> Unit)? = null,
     onRemove: ((Uri) -> Unit)? = null,
     maxPhotos: Int = DEFAULT_MAX_PHOTOS,
-    thumbnailSize: Dp = 88.dp,
+    thumbnailSize: Dp = 96.dp,
 ) {
     var viewerIndex by rememberSaveable { mutableStateOf<Int?>(null) }
 
@@ -89,7 +95,7 @@ const val DEFAULT_MAX_PHOTOS = 6
 
 @Composable
 private fun Thumbnail(uri: Uri, description: String, size: Dp, onClick: () -> Unit, onRemove: (() -> Unit)?) {
-    val shape = MaterialTheme.shapes.small
+    val shape = MaterialTheme.shapes.medium
     Box(Modifier.size(size)) {
         AsyncImage(
             model = uri,
@@ -117,18 +123,25 @@ private fun Thumbnail(uri: Uri, description: String, size: Dp, onClick: () -> Un
 
 @Composable
 private fun AddTile(size: Dp, onClick: () -> Unit) {
-    val shape = MaterialTheme.shapes.small
+    val shape = MaterialTheme.shapes.medium
+    val line = MaterialTheme.colorScheme.outline
     Column(
         Modifier
-            .size(size)
+            .size(size * LocalDensity.current.fontScale.coerceIn(1f, 1.6f))
             .clip(shape)
-            .border(1.dp, MaterialTheme.colorScheme.outline, shape)
+            .drawBehind {
+                drawRoundRect(
+                    line,
+                    style = Stroke(2.dp.toPx(), pathEffect = PathEffect.dashPathEffect(floatArrayOf(7.dp.toPx(), 6.dp.toPx()))),
+                    cornerRadius = CornerRadius(20.dp.toPx()),
+                )
+            }
             .clickable(role = Role.Button, onClick = onClick)
             .padding(Spacing.xs),
         verticalArrangement = Arrangement.Center,
         horizontalAlignment = Alignment.CenterHorizontally,
     ) {
-        Icon(Icons.Outlined.AddAPhoto, contentDescription = null, tint = MaterialTheme.colorScheme.primary)
+        Icon(HoIcons.Camera, contentDescription = null, tint = MaterialTheme.colorScheme.primary)
         Text(
             stringResource(R.string.ui_photo_add),
             style = MaterialTheme.typography.labelMedium,

@@ -2,6 +2,7 @@
 // receipt, the Handovers tab, the Home dashboard and the Activity tab.
 plugins {
     alias(libs.plugins.handover.android.feature)
+    alias(libs.plugins.handover.android.robolectric)
 }
 
 dependencies {

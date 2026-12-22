@@ -1,7 +1,6 @@
 # Accessibility labels of the main actions: what TalkBack (and Maestro) can read. Selecting by
 # visible text fails when an action exposes no label to accessibility services.
-# Known failure (CI run of 2026-12-11): the Assets tab's "Add asset" extended FAB is a clickable
-# node with no text or content description, although "Add asset" is drawn on screen.
+# Regression (2026-12-11): the "Add asset" button once had no text or content description.
 appId: com.handover.app.debug
 tags: [accessibility]
 ---
@@ -11,7 +10,7 @@ tags: [accessibility]
       EMAIL: ${OWNER_EMAIL}
 - tapOn:
     text: "Assets"
-    rightOf: "Home"   # the bottom-navigation tab, not M4's "Assets" section on Home
+    rightOf: "Home"   # the tab in the bottom bar
 - scrollUntilVisible:          # the list is long once other flows have added assets
     element: ${QR_ASSET_NAME}
     timeout: 60000
