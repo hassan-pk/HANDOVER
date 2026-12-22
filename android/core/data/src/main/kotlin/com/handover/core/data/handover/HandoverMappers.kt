@@ -181,6 +181,9 @@ internal fun HandoverWithNames.toModel(): Handover = with(handover) {
         cancelReason = cancelReason,
         syncState = syncState.toModel(),
         syncErrorCode = syncError,
+        assetCategory = assetCategory,
+        problemCount = problemCount,
+        openProblemCount = openProblemCount,
     )
 }
 

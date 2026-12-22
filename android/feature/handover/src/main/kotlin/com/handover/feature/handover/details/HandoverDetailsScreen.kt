@@ -9,7 +9,6 @@ import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ColumnScope
-import androidx.compose.foundation.layout.ExperimentalLayoutApi
 import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.IntrinsicSize
 import androidx.compose.foundation.layout.Row
@@ -23,9 +22,6 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.text.input.TextFieldLineLimits
 import androidx.compose.foundation.text.input.rememberTextFieldState
 import androidx.compose.foundation.verticalScroll
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.outlined.ErrorOutline
-import androidx.compose.material.icons.outlined.Share
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Scaffold
@@ -50,6 +46,7 @@ import androidx.compose.ui.semantics.error
 import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.core.net.toUri
 import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
@@ -64,6 +61,7 @@ import com.handover.core.designsystem.component.HoTextField
 import com.handover.core.designsystem.component.LoadingState
 import com.handover.core.designsystem.component.SectionHeader
 import com.handover.core.designsystem.component.StatusChip
+import com.handover.core.designsystem.component.StatusTone
 import com.handover.core.designsystem.component.Ticket
 import com.handover.core.designsystem.component.colors
 import com.handover.core.designsystem.icon.HoIcons
@@ -72,6 +70,7 @@ import com.handover.core.designsystem.motion.StateCrossfade
 import com.handover.core.designsystem.motion.rememberEntrance
 import com.handover.core.designsystem.motion.riseIn
 import com.handover.core.designsystem.theme.Spacing
+import com.handover.core.designsystem.theme.isLargeText
 import com.handover.core.model.AckDecision
 import com.handover.core.model.Handover
 import com.handover.core.model.HandoverAcknowledgement
@@ -91,17 +90,24 @@ import com.handover.core.ui.receipt.ReceiptStatusBanner
 import com.handover.core.ui.receipt.ReceiptSyncState
 import com.handover.core.ui.receipt.Stamp
 import com.handover.core.ui.syncErrorMessageRes
+import com.handover.core.ui.system.sideInsets
 import com.handover.core.ui.thread.HandoverThread
 import com.handover.core.ui.thread.ThreadStage
+import com.handover.core.ui.time.Moments
 import com.handover.feature.handover.R
+import com.handover.feature.handover.common.endedAt
 import com.handover.feature.handover.common.formatDate
 import com.handover.feature.handover.common.formatDateTime
 import com.handover.feature.handover.common.labelRes
+import com.handover.feature.handover.common.problemsLabel
 import com.handover.feature.handover.common.receiptSyncState
 import com.handover.feature.handover.common.receiver
 import com.handover.feature.handover.common.sender
+import com.handover.feature.handover.common.stateLabelRes
+import com.handover.feature.handover.common.stateTone
 import com.handover.feature.handover.common.tone
 import java.io.File
+import java.time.Instant
 import kotlinx.coroutines.cancel
 import kotlinx.coroutines.flow.catch
 import kotlinx.coroutines.flow.mapNotNull
@@ -188,6 +194,7 @@ internal fun HandoverDetailsScreen(
     var confirmDiscard by rememberSaveable { mutableStateOf(false) }
     val details = uiState.details
     Scaffold(
+        modifier = Modifier.background(MaterialTheme.colorScheme.background).sideInsets(),
         containerColor = MaterialTheme.colorScheme.background,
         snackbarHost = { SnackbarHost(snackbarHostState) },
         topBar = {
@@ -195,7 +202,7 @@ internal fun HandoverDetailsScreen(
         },
         bottomBar = { if (details != null) DetailsBottomBar(details.handover, uiState, actions) },
     ) { padding ->
-        Box(Modifier.fillMaxSize().padding(padding)) {
+        Box(Modifier.fillMaxSize().padding(top = padding.calculateTopPadding())) {
             val contentKey = when {
                 uiState.isLoading -> 0
                 details == null -> 1
@@ -205,7 +212,7 @@ internal fun HandoverDetailsScreen(
                 when {
                     key == 0 -> LoadingState()
                     key == 1 || details == null -> EmptyState(
-                        Icons.Outlined.ErrorOutline,
+                        HoIcons.Error,
                         stringResource(R.string.details_not_found_title),
                         uiState.loadError?.message() ?: stringResource(R.string.details_not_found_message),
                     )
@@ -215,6 +222,7 @@ internal fun HandoverDetailsScreen(
                         actions = actions,
                         onCancel = { confirmCancel = true },
                         onDiscard = { confirmDiscard = true },
+                        bottomInset = padding.calculateBottomPadding(),
                     )
                 }
             }
@@ -277,11 +285,17 @@ private fun DetailsContent(
     actions: DetailsActions,
     onCancel: () -> Unit,
     onDiscard: () -> Unit,
+    bottomInset: Dp,
 ) {
     val handover = details.handover
     val entrance = rememberEntrance()
     Column(
-        Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(horizontal = Spacing.screen, vertical = Spacing.sm),
+        Modifier
+            .fillMaxSize()
+            .verticalScroll(rememberScrollState())
+            .padding(horizontal = Spacing.screen, vertical = Spacing.sm)
+            // Inside the scrolling part, so the page runs on behind the system's gesture bar.
+            .padding(bottom = bottomInset),
         verticalArrangement = Arrangement.spacedBy(Spacing.xl),
     ) {
         RecordBanner(handover, uiState, actions, onDiscard)
@@ -340,7 +354,12 @@ private fun RecordTicket(details: HandoverDetails, uiState: HandoverDetailsUiSta
         contentPadding = 20.dp,
         sections = listOfNotNull(
             { TicketHead(handover, myId, receiver) },
-            { TicketConditions(handover, sender, receiver) },
+            {
+                Column(verticalArrangement = Arrangement.spacedBy(Spacing.lg)) {
+                    TimeStrip(handover, sender, receiver)
+                    TicketConditions(handover, sender, receiver)
+                }
+            },
             if (signatures.isEmpty() && !handover.status.isFinal) null else ({ TicketFoot(handover, signatures, uiState.evidenceFiles) }),
         ),
     )
@@ -349,7 +368,7 @@ private fun RecordTicket(details: HandoverDetails, uiState: HandoverDetailsUiSta
 @Composable
 private fun TicketHead(handover: Handover, myId: String?, receiver: HandoverAcknowledgement?) {
     val name = handover.assetName ?: stringResource(R.string.handover_unknown_asset)
-    val art = ItemArt.forAsset(null, name)
+    val art = ItemArt.forAsset(handover.assetCategory, name)
     Column(verticalArrangement = Arrangement.spacedBy(Spacing.md)) {
         Row(horizontalArrangement = Arrangement.spacedBy(Spacing.md)) {
             Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(Spacing.xxs)) {
@@ -363,7 +382,10 @@ private fun TicketHead(handover: Handover, myId: String?, receiver: HandoverAckn
         }
         FlowRow(horizontalArrangement = Arrangement.spacedBy(Spacing.sm), verticalArrangement = Arrangement.spacedBy(Spacing.xs)) {
             StatusChip(stringResource(handover.type.labelRes()), handover.type.tone)
-            if (!handover.status.isFinal) StatusChip(stringResource(handover.status.labelRes()), handover.status.tone)
+            if (!handover.status.isFinal || handover.syncState != SyncState.Recorded) {
+                StatusChip(stringResource(handover.stateLabelRes(myId)), handover.stateTone())
+            }
+            problemsLabel(handover)?.let { StatusChip(it, if (handover.openProblemCount > 0) StatusTone.Error else StatusTone.Neutral) }
         }
         HandoverThread(
             handover.sender(myId),
@@ -400,6 +422,52 @@ private fun PartyName(label: String, name: String?, isMe: Boolean, align: TextAl
     }
 }
 
+private data class TimeStep(val label: String, val at: Instant?)
+
+/** The proof at a glance: when it started, when the sender confirmed and how it ended. The timeline below has every date. */
+@Composable
+private fun TimeStrip(handover: Handover, sender: HandoverAcknowledgement?, receiver: HandoverAcknowledgement?) {
+    val steps = listOfNotNull(
+        TimeStep(stringResource(R.string.details_timeline_started), handover.createdAt),
+        sender?.let {
+            TimeStep(stringResource(if (it.signaturePath != null) R.string.details_by_signed else R.string.details_by_confirmed, it.firstName()), it.acknowledgedAt)
+        },
+        when {
+            receiver != null -> TimeStep(
+                stringResource(if (receiver.decision == AckDecision.Rejected) R.string.details_by_rejected else R.string.details_by_accepted, receiver.firstName()),
+                receiver.acknowledgedAt,
+            )
+            handover.id == null -> null
+            handover.status == HandoverStatus.Cancelled -> TimeStep(stringResource(R.string.details_timeline_cancelled), handover.endedAt)
+            else -> handover.expiresAt?.let {
+                val passed = handover.status == HandoverStatus.Expired || it.isBefore(Instant.now())
+                TimeStep(stringResource(if (passed) R.string.details_timeline_expired else R.string.details_timeline_expires), it)
+            }
+        },
+    )
+    // Times alone are enough only while everything happened on one day.
+    val showDays = steps.mapNotNull { it.at }.zipWithNext().any { (a, b) -> Moments.day(a) != Moments.day(b) }
+    if (isLargeText()) {
+        Column(verticalArrangement = Arrangement.spacedBy(Spacing.sm)) { steps.forEach { TimeStepText(it, showDays) } }
+    } else {
+        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
+            steps.forEach { TimeStepText(it, showDays, Modifier.weight(1f, fill = false).padding(end = Spacing.xs)) }
+        }
+    }
+}
+
+@Composable
+private fun HandoverAcknowledgement.firstName(): String = memberName?.substringBefore(' ') ?: stringResource(party.labelRes())
+
+@Composable
+private fun TimeStepText(step: TimeStep, showDay: Boolean, modifier: Modifier = Modifier) {
+    Column(modifier.semantics(mergeDescendants = true) {}) {
+        Text(step.at?.let { Moments.time(it) } ?: stringResource(R.string.details_time_not_recorded), style = MaterialTheme.typography.titleMedium)
+        if (showDay && step.at != null) Text(Moments.day(step.at), style = MaterialTheme.typography.bodySmall)
+        Text(step.label, style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
+    }
+}
+
 @Composable
 private fun TicketConditions(handover: Handover, sender: HandoverAcknowledgement?, receiver: HandoverAcknowledgement?) {
     Row(Modifier.height(IntrinsicSize.Min), horizontalArrangement = Arrangement.spacedBy(Spacing.md)) {
@@ -423,39 +491,44 @@ private fun ConditionTile(label: String, ack: HandoverAcknowledgement?, modifier
     }
 }
 
-@OptIn(ExperimentalLayoutApi::class)
+/** The signatures, with the stamp at the right beside the last one. */
 @Composable
 private fun TicketFoot(handover: Handover, signatures: List<HandoverAcknowledgement>, files: Map<String, String>) {
-    FlowRow(
-        Modifier.fillMaxWidth(),
-        horizontalArrangement = Arrangement.SpaceBetween,
-        verticalArrangement = Arrangement.spacedBy(Spacing.lg),
-        itemVerticalAlignment = Alignment.CenterVertically,
-    ) {
-        signatures.forEach { ack ->
-            Column(verticalArrangement = Arrangement.spacedBy(Spacing.xs)) {
-                val whose = stringResource(R.string.details_signature_by, ack.memberName ?: stringResource(ack.party.labelRes()))
-                Text(whose, style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
-                val file = files[ack.signaturePath]
-                if (file != null) {
-                    // Signatures are black ink on white paper, also in the dark theme.
-                    AsyncImage(File(file), whose, Modifier.size(128.dp, 60.dp).clip(MaterialTheme.shapes.small).background(Color.White))
-                } else {
-                    Text(stringResource(R.string.details_signed), style = MaterialTheme.typography.titleSmall)
-                }
-            }
+    val isStamped = handover.status.isFinal && handover.syncState == SyncState.Recorded
+    val large = isLargeText()
+    Column(verticalArrangement = Arrangement.spacedBy(Spacing.lg)) {
+        signatures.dropLast(1).forEach { Signature(it, files) }
+        val last = signatures.lastOrNull()
+        Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(Spacing.sm)) {
+            Box(Modifier.weight(1f)) { if (last != null) Signature(last, files) }
+            if (isStamped && !large) RecordStamp(handover)
         }
-        if (handover.status.isFinal && handover.syncState == SyncState.Recorded) {
-            val at = handover.completedAt ?: handover.cancelledAt ?: handover.updatedAt
-            Stamp(
-                stringResource(handover.status.labelRes()),
-                date = formatDate(at),
-                color = handover.status.tone.colors().onContainer,
-                modifier = Modifier.padding(horizontal = Spacing.sm, vertical = Spacing.md),
-            )
+        if (isStamped && large) RecordStamp(handover, Modifier.align(Alignment.End))
+    }
+}
+
+@Composable
+private fun Signature(ack: HandoverAcknowledgement, files: Map<String, String>) {
+    Column(verticalArrangement = Arrangement.spacedBy(Spacing.xs)) {
+        val whose = stringResource(R.string.details_signature_by, ack.memberName ?: stringResource(ack.party.labelRes()))
+        Text(whose, style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
+        val file = files[ack.signaturePath]
+        if (file != null) {
+            // Signatures are black ink on white paper, also in the dark theme.
+            AsyncImage(File(file), whose, Modifier.size(128.dp, 60.dp).clip(MaterialTheme.shapes.small).background(Color.White))
+        } else {
+            Text(stringResource(R.string.details_signed), style = MaterialTheme.typography.titleSmall)
         }
     }
 }
+
+@Composable
+private fun RecordStamp(handover: Handover, modifier: Modifier = Modifier) = Stamp(
+    stringResource(handover.status.labelRes()),
+    date = formatDate(handover.endedAt),
+    color = handover.status.tone.colors().onContainer,
+    modifier = modifier.padding(vertical = Spacing.md),
+)
 
 @Composable
 private fun ReceiptPending(actions: DetailsActions) {
@@ -495,7 +568,16 @@ private fun Section(title: String, content: @Composable ColumnScope.() -> Unit) 
 @Composable
 private fun RecordBanner(handover: Handover, uiState: HandoverDetailsUiState, actions: DetailsActions, onDiscard: () -> Unit) {
     when (handover.syncState) {
-        SyncState.Pending -> ReceiptStatusBanner(ReceiptSyncState.SavedLocally, detail = stringResource(R.string.details_saved_locally_detail))
+        SyncState.Pending -> ReceiptStatusBanner(
+            ReceiptSyncState.SavedLocally,
+            detail = stringResource(
+                when {
+                    handover.id == null -> R.string.details_saved_locally_detail
+                    uiState.isAnswerUnrecorded -> R.string.details_saved_answer_detail
+                    else -> R.string.details_saved_change_detail
+                },
+            ),
+        )
         // The ticket below is the record; a banner would only repeat it.
         SyncState.Recorded -> Unit
         SyncState.Failed -> Column(verticalArrangement = Arrangement.spacedBy(Spacing.xs)) {
@@ -503,13 +585,27 @@ private fun RecordBanner(handover: Handover, uiState: HandoverDetailsUiState, ac
                 handover.receiptSyncState,
                 detail = stringResource(syncErrorMessageRes(handover.syncErrorCode)),
             )
-            Row(horizontalArrangement = Arrangement.spacedBy(Spacing.sm)) {
+            val remove = stringResource(
+                when {
+                    handover.id == null -> R.string.details_discard
+                    uiState.isAnswerUnrecorded -> R.string.details_remove_answer
+                    else -> R.string.details_remove_change
+                },
+            )
+            FlowRow(horizontalArrangement = Arrangement.spacedBy(Spacing.sm)) {
+                val sendsAgain = uiState.canResubmit || uiState.canRetry
                 if (uiState.canResubmit) {
                     HoButton(stringResource(R.string.details_edit_resubmit), actions.onResubmit, fullWidth = false, loading = uiState.isWorking)
-                } else {
+                } else if (sendsAgain) {
                     HoButton(stringResource(R.string.details_retry), actions.onRetry, fullWidth = false)
                 }
-                HoButton(stringResource(R.string.details_discard), onDiscard, style = HoButtonStyle.Text, fullWidth = false)
+                // When sending again cannot help, removing is the one thing left to do.
+                HoButton(
+                    remove, onDiscard,
+                    style = if (sendsAgain) HoButtonStyle.Text else HoButtonStyle.Primary,
+                    fullWidth = false,
+                    loading = uiState.isWorking && !sendsAgain,
+                )
             }
         }
     }
@@ -547,7 +643,11 @@ private fun Timeline(details: HandoverDetails) {
 
 @Composable
 private fun TimelineRow(label: String, value: String) {
-    Row(horizontalArrangement = Arrangement.spacedBy(Spacing.md), verticalAlignment = Alignment.Top) {
+    Row(
+        Modifier.semantics(mergeDescendants = true) {},
+        horizontalArrangement = Arrangement.spacedBy(Spacing.md),
+        verticalAlignment = Alignment.Top,
+    ) {
         Text(label, style = MaterialTheme.typography.bodyMedium, modifier = Modifier.weight(1f))
         Text(value, style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
     }
@@ -561,7 +661,11 @@ private fun Accessories(details: HandoverDetails) {
             Column(verticalArrangement = Arrangement.spacedBy(Spacing.sm)) {
                 details.accessories.forEach { accessory ->
                     val missing = accessory.presentAtSend && accessory.presentAtReceipt == false
-                    Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(Spacing.md)) {
+                    Row(
+                        Modifier.semantics(mergeDescendants = true) {},
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(Spacing.md),
+                    ) {
                         Text(
                             if (accessory.quantity > 1) "${accessory.name} × ${accessory.quantity}" else accessory.name,
                             style = MaterialTheme.typography.bodyLarge,
@@ -598,7 +702,15 @@ private fun Discrepancies(details: HandoverDetails) {
     Section(stringResource(R.string.respond_discrepancies)) {
         details.discrepancies.forEach { discrepancy ->
             HoCard {
-                Text(discrepancy.type.label(), style = MaterialTheme.typography.titleSmall)
+                Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(Spacing.sm)) {
+                    Text(discrepancy.type.label(), style = MaterialTheme.typography.titleSmall, modifier = Modifier.weight(1f))
+                    // Before the server has the answer there is nothing to resolve yet.
+                    if (discrepancy.resolvedAt != null) {
+                        StatusChip(stringResource(R.string.details_problem_resolved), StatusTone.Success)
+                    } else if (details.handover.syncState == SyncState.Recorded) {
+                        StatusChip(stringResource(R.string.details_problem_open), StatusTone.Error)
+                    }
+                }
                 discrepancy.accessoryName?.let { Text(stringResource(R.string.details_discrepancy_accessory, it), style = MaterialTheme.typography.bodySmall) }
                 if (discrepancy.description.isNotBlank() && discrepancy.description != discrepancy.accessoryName) {
                     Text(discrepancy.description, style = MaterialTheme.typography.bodyMedium)
@@ -612,6 +724,13 @@ private fun Discrepancies(details: HandoverDetails) {
                     )
                 }
             }
+        }
+        if (details.handover.syncState == SyncState.Recorded && details.discrepancies.any { it.resolvedAt == null }) {
+            Text(
+                stringResource(R.string.details_problem_resolve_on_web),
+                style = MaterialTheme.typography.bodyMedium,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+            )
         }
     }
 }

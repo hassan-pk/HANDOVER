@@ -4,9 +4,13 @@ import androidx.lifecycle.SavedStateHandle
 import com.handover.core.common.result.AppError
 import com.handover.core.common.result.Outcome
 import com.handover.core.common.result.RuleCode
+import com.handover.core.model.AckDecision
+import com.handover.core.model.AssetCondition
+import com.handover.core.model.HandoverAcknowledgement
 import com.handover.core.model.HandoverDetails
 import com.handover.core.model.HandoverStatus
 import com.handover.core.model.MemberRole
+import com.handover.core.model.PartyRole
 import com.handover.core.model.SyncState
 import com.handover.core.testing.MainDispatcherRule
 import com.handover.core.testing.data.FakeActivityRepository
@@ -119,5 +123,37 @@ class HandoverDetailsViewModelTest {
         val vm = viewModel()
         vm.cancel("Wrong person")
         assertEquals(listOf("h1" to "Wrong person"), repository.cancels)
+    }
+
+    @Test
+    fun `a refused answer is sent again only when that can help`() = runTest {
+        val mine = HandoverAcknowledgement(PartyRole.Receiver, "me", "Me", AckDecision.Confirmed, AssetCondition.Good, null, null, null)
+        fun refused(code: String) = details(handover(receiver = "me", syncState = SyncState.Failed, syncErrorCode = code)).copy(acknowledgements = listOf(mine))
+        repository.settings.value = handoverSettings(myMemberId = "me")
+        repository.handovers.value = listOf(refused("SIGNATURE_REQUIRED"))
+        val vm = viewModel()
+        assertTrue(vm.uiState.value.isAnswerUnrecorded)
+        assertTrue(vm.uiState.value.canRetry)
+
+        repository.handovers.value = listOf(refused("HANDOVER_EXPIRED"))
+        assertFalse(vm.uiState.value.canRetry)
+        assertFalse(vm.uiState.value.canCancel)
+    }
+
+    @Test
+    fun `discarding says when it failed and stays on a handover the server had after all`() = runTest {
+        val unsent = handover(id = null, sender = "me", receiver = "x", syncState = SyncState.Failed)
+        repository.handovers.value = listOf(details(unsent))
+        repository.discardResult = Outcome.Failure(AppError.Network)
+        val vm = viewModel()
+        vm.discard()
+        assertEquals(DetailsEvent.Failed(AppError.Network), vm.uiState.value.event)
+        vm.onEventHandled()
+
+        repository.discardResult = Outcome.Success(Unit)
+        repository.foundOnServer = details(unsent.copy(id = "server-h1", syncState = SyncState.Recorded))
+        vm.discard()
+        assertEquals(null, vm.uiState.value.event)
+        assertEquals(SyncState.Recorded, vm.uiState.value.details?.handover?.syncState)
     }
 }

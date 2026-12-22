@@ -5,12 +5,14 @@ import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.handover.core.common.result.AppError
 import com.handover.core.common.result.Outcome
+import com.handover.core.common.result.RuleCode
 import com.handover.core.data.activity.ActivityRepository
 import com.handover.core.data.handover.HandoverRepository
 import com.handover.core.model.HandoverDetails
 import com.handover.core.model.HandoverPolicy
 import com.handover.core.model.HandoverSettings
 import com.handover.core.model.HandoverStatus
+import com.handover.core.model.PartyRole
 import com.handover.core.model.SyncState
 import dagger.hilt.android.lifecycle.HiltViewModel
 import java.io.File
@@ -58,16 +60,26 @@ data class HandoverDetailsUiState(
     val canRespond: Boolean
         get() = handover?.let { h -> me?.let { HandoverPolicy.canRespond(h.status, h.receiverMemberId, it) } == true && h.syncState == SyncState.Recorded } == true
 
-    /** The initiator or a Manager+ may cancel while pending and nothing else is queued for it. */
+    /** The initiator or a Manager+ may cancel while pending, once the server has it and nothing else is queued for it. */
     val canCancel: Boolean
         get() {
             val h = handover ?: return false
             val s = settings ?: return false
-            return h.syncState != SyncState.Pending && HandoverPolicy.canCancel(h.status, h.initiatedBy, s.myMemberId, s.myRole)
+            return h.syncState == SyncState.Recorded && HandoverPolicy.canCancel(h.status, h.initiatedBy, s.myMemberId, s.myRole)
         }
 
     /** A refused submission from this device can be edited and sent again as a new handover. */
     val canResubmit: Boolean get() = handover?.let { it.syncState == SyncState.Failed && it.id == null && it.initiatedBy == me } == true
+
+    /** What is not recorded is the receiver's answer from this device, not the handover itself. */
+    val isAnswerUnrecorded: Boolean
+        get() = handover?.let { it.syncState != SyncState.Recorded && it.id != null } == true &&
+            details?.acknowledgement(PartyRole.Receiver)?.let { it.acknowledgedAt == null } == true
+
+    /** Sending again unchanged can help, unless the handover has ended meanwhile. */
+    val canRetry: Boolean
+        get() = handover?.syncState == SyncState.Failed &&
+            RuleCode.fromWire(handover?.syncErrorCode) !in setOf(RuleCode.HandoverExpired, RuleCode.HandoverNotPending)
 
     val isFinal: Boolean get() = handover?.status?.isFinal == true
 
@@ -145,8 +157,8 @@ class HandoverDetailsViewModel @Inject constructor(
     }
 
     fun discard() {
-        val neverRecorded = uiState.value.details?.handover?.id == null
-        perform(onSuccess = { if (neverRecorded) DetailsEvent.Discarded else null }) { handoverRepository.discard(handoverKey) }
+        // It can stay: the server's version, also of one the server turns out to have after all.
+        perform(onSuccess = { if (details.first() == null) DetailsEvent.Discarded else null }) { handoverRepository.discard(handoverKey) }
     }
 
     fun editAndResubmit() = perform(onSuccess = { draftId: String -> DetailsEvent.Resubmit(draftId) }) {
@@ -166,7 +178,7 @@ class HandoverDetailsViewModel @Inject constructor(
 
     fun onEventHandled() = transient.update { it.copy(event = null) }
 
-    private fun <T> perform(onSuccess: (T) -> DetailsEvent? = { null }, block: suspend () -> Outcome<T>) {
+    private fun <T> perform(onSuccess: suspend (T) -> DetailsEvent? = { null }, block: suspend () -> Outcome<T>) {
         if (transient.value.isWorking) return
         transient.update { it.copy(isWorking = true) }
         viewModelScope.launch {

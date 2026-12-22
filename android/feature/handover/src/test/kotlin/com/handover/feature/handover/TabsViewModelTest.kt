@@ -6,6 +6,7 @@ import androidx.compose.runtime.key
 import androidx.lifecycle.SavedStateHandle
 import com.handover.core.common.result.AppError
 import com.handover.core.common.result.Outcome
+import com.handover.core.data.sync.UnsentWork
 import com.handover.core.model.AckDecision
 import com.handover.core.model.ActivityFeed
 import com.handover.core.model.AppNotification
@@ -15,19 +16,24 @@ import com.handover.core.model.HandoverAcknowledgement
 import com.handover.core.model.HandoverDetails
 import com.handover.core.model.HandoverSegment
 import com.handover.core.model.HandoverStatus
+import com.handover.core.model.MemberRole
 import com.handover.core.model.NotificationType
 import com.handover.core.model.PartyRole
 import com.handover.core.model.SyncState
 import com.handover.core.model.UserProfile
 import com.handover.core.testing.MainDispatcherRule
 import com.handover.core.testing.data.FakeActivityRepository
+import com.handover.core.testing.data.FakeAssetRepository
 import com.handover.core.testing.data.FakeHandoverRepository
 import com.handover.core.testing.data.FakeOrganizationRepository
+import com.handover.core.testing.data.FakeUnsentWorkRepository
 import com.handover.core.testing.data.asset
 import com.handover.core.testing.data.handover
+import com.handover.core.testing.data.handoverSettings
 import com.handover.core.testing.data.membership
 import com.handover.feature.handover.activity.ActivitySection
 import com.handover.feature.handover.activity.ActivityViewModel
+import com.handover.feature.handover.common.stateLabelRes
 import com.handover.feature.handover.home.HomeViewModel
 import com.handover.feature.handover.home.heldSince
 import com.handover.feature.handover.list.HandoversViewModel
@@ -54,7 +60,11 @@ class TabsViewModelTest {
     private val handovers = FakeHandoverRepository()
     private val organizations = FakeOrganizationRepository()
     private val activity = FakeActivityRepository()
+    private val assets = FakeAssetRepository()
+    private val unsent = FakeUnsentWorkRepository()
     private val me = "member-org-1"
+
+    private fun home() = HomeViewModel(activity, handovers, assets, organizations, unsent)
 
     private fun details(h: com.handover.core.model.Handover) = HandoverDetails(h, emptyList(), emptyList(), emptyList(), emptyList())
 
@@ -94,7 +104,7 @@ class TabsViewModelTest {
         activity.dashboardResult = Outcome.Failure(AppError.Network)
         handovers.handovers.value = listOf(details(handover(key = "a", receiver = me)), details(handover(key = "b", receiver = me)))
 
-        val vm = HomeViewModel(activity, handovers, organizations).also { collect(it.uiState) }
+        val vm = home().also { collect(it.uiState) }
         val state = vm.uiState.value
         assertFalse(state.isLoading)
         assertEquals(10, state.summary?.totalAssets)
@@ -114,7 +124,7 @@ class TabsViewModelTest {
         val sent = HandoverAcknowledgement(PartyRole.Sender, "s", "Sam", AckDecision.Confirmed, AssetCondition.Fair, null, null, null)
         handovers.handovers.value = listOf(details(handover(key = "a", receiver = me)).copy(acknowledgements = listOf(sent)))
 
-        val state = HomeViewModel(activity, handovers, organizations).also { collect(it.uiState) }.uiState.value
+        val state = home().also { collect(it.uiState) }.uiState.value
 
         assertEquals("Omar", state.firstName)
         assertEquals("Nordbau", state.organizationName)
@@ -140,7 +150,7 @@ class TabsViewModelTest {
     @Test
     fun `home without any summary yet finishes loading`() = runTest {
         activity.dashboardResult = Outcome.Failure(AppError.Network)
-        val vm = HomeViewModel(activity, handovers, organizations).also { collect(it.uiState) }
+        val vm = home().also { collect(it.uiState) }
         assertFalse(vm.uiState.value.isLoading)
         assertNull(vm.uiState.value.summary)
         assertEquals(AppError.Network, vm.uiState.value.refreshError)
@@ -153,7 +163,7 @@ class TabsViewModelTest {
         val read = unread.copy(id = "n2", isRead = true)
         activity.notifications.value = listOf(unread, read)
 
-        val vm = ActivityViewModel(SavedStateHandle(mapOf(ActivityViewModel.SHOW_NOTIFICATIONS_ARG to true)), activity).also { collect(it.uiState) }
+        val vm = ActivityViewModel(SavedStateHandle(mapOf(ActivityViewModel.SHOW_NOTIFICATIONS_ARG to true)), activity, handovers).also { collect(it.uiState) }
         assertEquals(ActivitySection.Notifications, vm.uiState.value.section)
         assertEquals(1, vm.uiState.value.unreadCount)
 
@@ -172,8 +182,147 @@ class TabsViewModelTest {
         activity.notifications.value = (1..3).map {
             AppNotification("n$it", NotificationType.ReceiptReady, "t", "b", null, Instant.EPOCH, isRead = it == 2)
         }
-        val vm = ActivityViewModel(SavedStateHandle(), activity).also { collect(it.uiState) }
+        val vm = ActivityViewModel(SavedStateHandle(), activity, handovers).also { collect(it.uiState) }
         vm.markAllRead()
         assertEquals(listOf("n1", "n3"), activity.markedRead)
+    }
+
+    private val summary = DashboardSummary(10, 6, 3, 1, 0, 0, 2, 1, 3, emptyList(), Instant.parse("2026-12-11T08:00:00Z"))
+
+    @Test
+    fun `home trusts this device over an old summary once it has synced`() = runTest {
+        // The server still counts one answer; it was given on this device and is not sent yet.
+        activity.dashboard.value = summary
+        activity.dashboardResult = Outcome.Failure(AppError.Network)
+        handovers.refreshResult = Outcome.Failure(AppError.Network)
+        assets.lastSyncedAt.value = summary.fetchedAt
+        handovers.handovers.value = listOf(details(handover(receiver = me, syncState = SyncState.Pending)))
+
+        assertEquals(0, home().also { collect(it.uiState) }.uiState.value.pendingActions)
+    }
+
+    @Test
+    fun `home uses the server's count until the first sync`() = runTest {
+        activity.dashboard.value = summary
+        handovers.refreshResult = Outcome.Failure(AppError.Network)
+        val vm = home().also { collect(it.uiState) }
+        assertEquals(1, vm.uiState.value.pendingActions)
+
+        assets.lastSyncedAt.value = summary.fetchedAt
+        assertEquals(0, vm.uiState.value.pendingActions)
+    }
+
+    @Test
+    fun `home refreshes when shown again, after switching organization and after sending`() = runTest {
+        organizations.memberships.value = listOf(membership("org-1", "Nordbau"), membership("org-2", "Acme"))
+        val vm = home().also { collect(it.uiState) }
+        assertEquals(1, handovers.refreshCount)
+
+        vm.onShown()
+        assertEquals(2, handovers.refreshCount)
+        assertFalse(vm.uiState.value.isRefreshing)
+
+        organizations.activeOrganizationId.value = "org-2"
+        assertEquals(3, handovers.refreshCount)
+
+        unsent.work.value = UnsentWork(waiting = 2)
+        assertEquals(3, handovers.refreshCount)
+        unsent.work.value = UnsentWork(waiting = 0)
+        assertEquals(4, handovers.refreshCount)
+    }
+
+    @Test
+    fun `home does not claim that all is clear when nothing could be loaded`() = runTest {
+        activity.dashboardResult = Outcome.Failure(AppError.Network)
+        handovers.refreshResult = Outcome.Failure(AppError.Network)
+        val vm = home().also { collect(it.uiState) }
+        assertTrue(vm.uiState.value.isUnknown)
+
+        assets.lastSyncedAt.value = summary.fetchedAt
+        assertFalse(vm.uiState.value.isUnknown)
+    }
+
+    @Test
+    fun `home shows unsent and refused work, refused first`() = runTest {
+        unsent.work.value = UnsentWork(waiting = 1, refused = 2)
+        handovers.handovers.value = listOf(
+            details(handover(key = "new", receiver = me)),
+            details(handover(key = "refused", id = null, sender = me, receiver = "x", syncState = SyncState.Failed)),
+        )
+        assets.assets.value = listOf(
+            asset("a-waiting").copy(syncState = SyncState.Pending),
+            asset("a-refused").copy(syncState = SyncState.Failed),
+            asset("a-recorded"),
+        )
+        val state = home().also { collect(it.uiState) }.uiState.value
+        assertEquals(UnsentWork(1, 2), state.unsent)
+        assertEquals(listOf("refused", "a-refused", "a-waiting"), state.unsentItems.map { it.key })
+        assertEquals(listOf("refused", "new"), state.waiting.map { it.key })
+    }
+
+    @Test
+    fun `without assets a manager starts by adding one and a member waits`() = runTest {
+        activity.dashboard.value = summary.copy(totalAssets = 0)
+        val vm = home().also { collect(it.uiState) }
+        assertTrue(vm.uiState.value.needsFirstAsset)
+
+        handovers.settings.value = handoverSettings(role = MemberRole.Member)
+        assertFalse(vm.uiState.value.needsFirstAsset)
+        assertFalse(vm.uiState.value.canHandOver)
+
+        handovers.settings.value = handoverSettings()
+        // Added here and not sent yet: the summary cannot know it.
+        assets.assets.value = listOf(asset("a").copy(syncState = SyncState.Pending))
+        assertFalse(vm.uiState.value.needsFirstAsset)
+        assertTrue(vm.uiState.value.canHandOver)
+    }
+
+    @Test
+    fun `handovers are found by asset, tag, person and receipt number in every list`() = runTest {
+        val laptop = handover(key = "laptop", receiver = me).copy(assetName = "Dell XPS 13", assetTag = "LAP-7", assetCategory = "Laptop")
+        val done = handover(key = "done", status = HandoverStatus.Completed, receiver = me)
+            .copy(assetName = "Drill", assetTag = "TL-1", receiverName = "Omar Said", receiptNumber = "HO-2026-000214")
+        handovers.handovers.value = listOf(details(laptop), details(done))
+        val vm = HandoversViewModel(SavedStateHandle(), handovers).also { collect(it.uiState) }
+
+        fun found(query: String): Map<HandoverSegment, Int> {
+            vm.search(query)
+            return vm.uiState.value.counts.filterValues { it > 0 }
+        }
+        val waiting = mapOf(HandoverSegment.NeedsMyAction to 1)
+        val completed = mapOf(HandoverSegment.Completed to 1)
+        assertEquals(waiting, found("xps"))
+        assertEquals(waiting, found(" laptop  lap-7 "))
+        assertEquals(completed, found("omar drill"))
+        assertEquals(completed, found("000214"))
+        assertEquals(emptyMap<HandoverSegment, Int>(), found("omar xps"))
+        assertEquals(waiting + completed, found(""))
+    }
+
+    @Test
+    fun `activity says when either the feed or the notifications could not be refreshed`() = runTest {
+        val error = AppError.Unexpected()
+        handovers.refreshResult = Outcome.Failure(error)
+        val vm = ActivityViewModel(SavedStateHandle(), activity, handovers).also { collect(it.uiState) }
+        assertEquals(error, vm.uiState.value.refreshError)
+
+        handovers.refreshResult = Outcome.Success(Unit)
+        vm.refresh()
+        assertNull(vm.uiState.value.refreshError)
+    }
+
+    @Test
+    fun `an unsent or refused handover never says it waits for a response`() {
+        fun label(id: String?, state: SyncState, receiver: String = "x") =
+            handover(id = id, sender = me, receiver = receiver, syncState = state).stateLabelRes(me, Instant.parse("2026-12-11T10:00:00Z"))
+        assertEquals(R.string.handover_status_pending, label("s1", SyncState.Recorded))
+        assertEquals(R.string.state_not_sent, label(null, SyncState.Pending))
+        assertEquals(R.string.state_refused, label(null, SyncState.Failed))
+        assertEquals(R.string.state_answer_not_sent, label("s1", SyncState.Pending, receiver = me))
+        assertEquals(R.string.state_answer_refused, label("s1", SyncState.Failed, receiver = me))
+        assertEquals(R.string.state_change_not_sent, label("s1", SyncState.Pending))
+        // Three days later nobody can answer it anymore.
+        val late = Instant.parse("2026-12-20T00:00:00Z")
+        assertEquals(R.string.handover_status_expired, handover(receiver = me).stateLabelRes(me, late))
     }
 }

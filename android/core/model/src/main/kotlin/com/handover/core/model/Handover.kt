@@ -37,6 +37,11 @@ data class Handover(
     val syncState: SyncState,
     /** Server rule code when [syncState] is [SyncState.Failed]. */
     val syncErrorCode: String?,
+    /** The asset's category, when the asset is stored on this device. */
+    val assetCategory: String? = null,
+    /** Problems the receiver reported, and how many of them nobody has resolved yet. */
+    val problemCount: Int = 0,
+    val openProblemCount: Int = 0,
 )
 
 data class HandoverAccessory(

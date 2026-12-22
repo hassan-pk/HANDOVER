@@ -301,4 +301,67 @@
     <string name="activity_you_to">You → %1$s</string>
     <string name="activity_from_to_you">%1$s → you</string>
     <string name="activity_by">By %1$s</string>
+
+    <!-- Home, Handovers, Activity and details: states of a record, problems and refreshing -->
+    <string name="state_not_sent">Not sent yet</string>
+    <string name="state_refused">Refused</string>
+    <string name="state_answer_not_sent">Answer not sent yet</string>
+    <string name="state_answer_refused">Answer refused</string>
+    <string name="state_change_not_sent">Change not sent yet</string>
+    <string name="state_change_refused">Change refused</string>
+    <plurals name="problems_open">
+        <item quantity="one">%d open problem</item>
+        <item quantity="other">%d open problems</item>
+    </plurals>
+    <plurals name="problems_resolved">
+        <item quantity="one">%d problem, resolved</item>
+        <item quantity="other">%d problems, resolved</item>
+    </plurals>
+    <string name="handovers_expires">expires %1$s</string>
+    <string name="handovers_search">Asset, tag, person or receipt number</string>
+    <string name="handovers_search_open">Search handovers</string>
+    <string name="handovers_search_close">Close search</string>
+    <string name="handovers_no_match_title">No match here</string>
+    <string name="handovers_no_match_message">Try fewer words, or look in the other lists above.</string>
+    <string name="refresh_failed">Could not refresh. This is what was saved on this device. Pull down to try again.</string>
+    <string name="refresh_failed_since">Could not refresh. Showing data from %1$s. Pull down to try again.</string>
+    <string name="activity_offline">You are offline. This list is updated once you are back online.</string>
+    <string name="activity_notification_new">New</string>
+    <string name="home_answer_not_recorded">Your answer about %1$s was not recorded</string>
+    <string name="home_change_not_recorded">Your change to %1$s was not recorded</string>
+    <string name="home_unknown_title">Not loaded yet</string>
+    <string name="home_unknown_offline">Go online once to see what is waiting for you.</string>
+    <string name="home_unknown_error">The server did not answer as expected.</string>
+    <string name="home_try_again">Try again</string>
+    <string name="home_first_asset_title">Start with an asset</string>
+    <string name="home_first_asset_message">Add something your organization owns. Then you can hand it over.</string>
+    <string name="home_first_asset_add">Add your first asset</string>
+    <string name="home_member_message">Nothing is waiting for you. When someone hands you something, it appears here.</string>
+    <plurals name="home_unsent_refused">
+        <item quantity="one">%d refused, needs you</item>
+        <item quantity="other">%d refused, need you</item>
+    </plurals>
+    <plurals name="home_unsent_waiting">
+        <item quantity="one">%d not sent yet</item>
+        <item quantity="other">%d not sent yet</item>
+    </plurals>
+    <string name="home_unsent_waiting_detail">Saved on this device. Sent automatically when you are online.</string>
+    <string name="home_unsent_refused_detail">The server did not accept it. Open it to see why.</string>
+    <string name="home_unsent_title">Not recorded yet</string>
+    <string name="home_unsent_asset">Asset</string>
+    <string name="home_unsent_handover">Handover</string>
+    <string name="home_unsent_row">%1$s, %2$s</string>
+    <string name="home_unsent_elsewhere">Open the asset or handover to see what is not sent.</string>
+    <string name="details_saved_answer_detail">Your answer is sent automatically when you are online. It counts once the server has recorded it.</string>
+    <string name="details_saved_change_detail">Your change is sent automatically when you are online. It counts once the server has recorded it.</string>
+    <string name="details_remove_answer">Remove my answer</string>
+    <string name="details_remove_change">Remove my change</string>
+    <string name="details_by_signed">%1$s signed</string>
+    <string name="details_by_confirmed">%1$s confirmed</string>
+    <string name="details_by_accepted">%1$s accepted</string>
+    <string name="details_by_rejected">%1$s rejected</string>
+    <string name="details_time_not_recorded">Not recorded</string>
+    <string name="details_problem_open">Open</string>
+    <string name="details_problem_resolved">Resolved</string>
+    <string name="details_problem_resolve_on_web">A manager can mark it as resolved in the web app.</string>
 </resources>

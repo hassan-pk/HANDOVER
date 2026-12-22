@@ -172,6 +172,9 @@ data class HandoverWithNames(
     @ColumnInfo(name = "sender_name") val senderName: String?,
     @ColumnInfo(name = "receiver_name") val receiverName: String?,
     @ColumnInfo(name = "location_name") val locationName: String?,
+    @ColumnInfo(name = "asset_category") val assetCategory: String? = null,
+    @ColumnInfo(name = "problem_count") val problemCount: Int = 0,
+    @ColumnInfo(name = "open_problem_count") val openProblemCount: Int = 0,
 )
 
 /** A team member for the receiver picker, with the last time the user handed something to them. */

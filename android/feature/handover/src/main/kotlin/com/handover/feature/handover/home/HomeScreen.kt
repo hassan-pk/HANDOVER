@@ -4,9 +4,11 @@ import androidx.compose.animation.animateContentSize
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.ColumnScope
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
@@ -17,6 +19,7 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.rememberScrollState
@@ -24,6 +27,7 @@ import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.ModalBottomSheet
 import androidx.compose.material3.Text
 import androidx.compose.material3.pulltorefresh.PullToRefreshBox
 import androidx.compose.runtime.Composable
@@ -44,9 +48,13 @@ import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.layout.onSizeChanged
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalLayoutDirection
 import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.clearAndSetSemantics
+import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.semantics.stateDescription
@@ -54,14 +62,19 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.unit.dp
 import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
+import androidx.lifecycle.compose.LifecycleResumeEffect
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.handover.core.common.result.AppError
+import com.handover.core.data.sync.UnsentWork
+import com.handover.core.designsystem.R as DesignR
 import com.handover.core.designsystem.component.CountUpText
 import com.handover.core.designsystem.component.HoButton
 import com.handover.core.designsystem.component.HoButtonStyle
 import com.handover.core.designsystem.component.HoCard
 import com.handover.core.designsystem.component.HoIconButton
 import com.handover.core.designsystem.component.HoIconButtonStyle
+import com.handover.core.designsystem.component.HoListGroup
+import com.handover.core.designsystem.component.HoListRow
 import com.handover.core.designsystem.component.SectionHeader
 import com.handover.core.designsystem.component.StatusChip
 import com.handover.core.designsystem.component.StatusTone
@@ -71,27 +84,29 @@ import com.handover.core.designsystem.illustration.ItemArt
 import com.handover.core.designsystem.motion.rememberEntrance
 import com.handover.core.designsystem.motion.riseIn
 import com.handover.core.designsystem.theme.HandoverTheme
+import com.handover.core.designsystem.theme.Sizes
 import com.handover.core.designsystem.theme.Spacing
+import com.handover.core.designsystem.theme.isLargeText
 import com.handover.core.model.DashboardSummary
 import com.handover.core.model.Handover
 import com.handover.core.model.HandoverType
 import com.handover.core.model.SyncState
-import com.handover.core.ui.MessageBanner
+import com.handover.core.ui.StepTitle
 import com.handover.core.ui.asset.AssetPicture
 import com.handover.core.ui.asset.PictureSize
 import com.handover.core.ui.label
-import com.handover.core.ui.message
 import com.handover.core.ui.system.HeroStatusBar
 import com.handover.core.ui.system.dockClearance
 import com.handover.core.ui.system.sharedAssetPicture
+import com.handover.core.ui.system.sideInsets
 import com.handover.core.ui.thread.HandoverThread
 import com.handover.core.ui.time.Moments
 import com.handover.core.ui.time.momentLabel
 import com.handover.feature.handover.R
 import com.handover.feature.handover.activity.EventMarker
 import com.handover.feature.handover.activity.FeedRow
+import com.handover.feature.handover.common.RefreshNote
 import com.handover.feature.handover.common.canRespond
-import com.handover.feature.handover.common.formatDateTime
 import com.handover.feature.handover.common.labelRes
 import com.handover.feature.handover.common.receiver
 import com.handover.feature.handover.common.sender
@@ -106,12 +121,18 @@ data class HomeActions(
     val onOpenHandover: (handoverKey: String) -> Unit,
     val onRespond: (handoverKey: String) -> Unit,
     val onOpenAsset: (assetKey: String) -> Unit,
+    /** Opens the form for a new asset. Without it Home does not offer to add one. */
+    val onAddAsset: (() -> Unit)? = null,
 )
 
 /** The Home tab: what needs the user, the organization's assets in one bar, and what they hold. */
 @Composable
 fun HomeTab(actions: HomeActions, viewModel: HomeViewModel = hiltViewModel()) {
     val uiState by viewModel.uiState.collectAsStateWithLifecycle()
+    LifecycleResumeEffect(viewModel) {
+        viewModel.onShown()
+        onPauseOrDispose {}
+    }
     HomeScreen(uiState, actions, onRefresh = viewModel::refresh)
 }
 
@@ -120,6 +141,8 @@ fun HomeTab(actions: HomeActions, viewModel: HomeViewModel = hiltViewModel()) {
 internal fun HomeScreen(uiState: HomeUiState, actions: HomeActions, onRefresh: () -> Unit, hour: Int = LocalTime.now().hour) {
     val scroll = rememberScrollState()
     val entrance = rememberEntrance(ready = !uiState.isLoading)
+    var showUnsent by rememberSaveable { mutableStateOf(false) }
+    val sides = Modifier.sideInsets()
     var heroHeight by remember { mutableIntStateOf(0) }
     val overHero by remember { derivedStateOf { heroHeight == 0 || scroll.value < heroHeight } }
     Box(Modifier.fillMaxSize().background(MaterialTheme.colorScheme.background)) {
@@ -131,16 +154,26 @@ internal fun HomeScreen(uiState: HomeUiState, actions: HomeActions, onRefresh: (
                         Modifier.matchParentSize().padding(bottom = 74.dp).background(HandoverTheme.brand.hero)
                             .onSizeChanged { heroHeight = it.height },
                     )
-                    Column(Modifier.statusBarsPadding()) {
+                    Column(sides.statusBarsPadding()) {
                         Greeting(uiState, hour, actions.onOpenNotifications)
-                        Box(Modifier.padding(start = Spacing.screen, end = Spacing.screen, top = Spacing.md, bottom = Spacing.sm).riseIn(entrance, 0)) {
-                            NeedsYou(uiState, actions)
+                        Box(Modifier.padding(start = Spacing.screen, end = Spacing.screen, top = Spacing.md, bottom = Spacing.sm)) {
+                            NeedsYou(uiState, actions, onRefresh, Modifier.riseIn(entrance, 0))
                         }
                     }
                 }
-                Column(Modifier.padding(top = Spacing.lg), verticalArrangement = Arrangement.spacedBy(26.dp)) {
-                    if (uiState.refreshError != null) Box(Modifier.padding(horizontal = Spacing.screen)) { RefreshNote(uiState) }
-                    uiState.summary?.let { AssetsBar(it, Modifier.padding(horizontal = Spacing.screen).riseIn(entrance, 2)) }
+                if (uiState.isLoading) HomeSkeleton(sides)
+                Column(sides.padding(top = Spacing.lg), verticalArrangement = Arrangement.spacedBy(26.dp)) {
+                    if (!uiState.unsent.isEmpty) UnsentLines(uiState.unsent, { showUnsent = true }, Modifier.padding(horizontal = Spacing.screen))
+                    // Without anything loaded the card itself says so.
+                    if (uiState.refreshError != null && !uiState.isUnknown) {
+                        RefreshNote(
+                            uiState.refreshError,
+                            offline = stringResource(R.string.home_offline_empty),
+                            modifier = Modifier.padding(horizontal = Spacing.screen),
+                            fetchedAt = uiState.summary?.fetchedAt,
+                        )
+                    }
+                    uiState.summary?.takeIf { it.totalAssets > 0 }?.let { AssetsBar(it, Modifier.padding(horizontal = Spacing.screen).riseIn(entrance, 2)) }
                     if (uiState.myAssets.isNotEmpty()) WithYou(uiState, actions.onOpenAsset, Modifier.riseIn(entrance, 4))
                     uiState.summary?.recent?.takeIf { it.isNotEmpty() }?.let { recent ->
                         Column(Modifier.padding(horizontal = Spacing.screen - Spacing.sm).riseIn(entrance, 6)) {
@@ -161,6 +194,7 @@ internal fun HomeScreen(uiState: HomeUiState, actions: HomeActions, onRefresh: (
         }
         HeroStatusBar(overHero)
     }
+    if (showUnsent) UnsentSheet(uiState.unsentItems, actions, onDismiss = { showUnsent = false })
 }
 
 @Composable
@@ -206,38 +240,168 @@ private fun Greeting(uiState: HomeUiState, hour: Int, onOpenNotifications: () ->
 
 /** The one thing to do next: the first handover waiting for the user, or a calm "nothing". */
 @Composable
-private fun NeedsYou(uiState: HomeUiState, actions: HomeActions) {
+private fun NeedsYou(uiState: HomeUiState, actions: HomeActions, onRefresh: () -> Unit, content: Modifier) {
     val brand = HandoverTheme.brand
     val first = uiState.waiting.firstOrNull()
     Column(
         Modifier
             .fillMaxWidth()
-            .shadow(18.dp, MaterialTheme.shapes.extraLarge, ambientColor = brand.shadow, spotColor = brand.shadow)
+            .shadow(24.dp, MaterialTheme.shapes.extraLarge, ambientColor = brand.shadow, spotColor = brand.shadow)
             .background(brand.raised, MaterialTheme.shapes.extraLarge)
             .animateContentSize(HandoverTheme.motion.size)
             .padding(18.dp),
         verticalArrangement = Arrangement.spacedBy(Spacing.md),
     ) {
         when {
-            uiState.isLoading -> Box(Modifier.fillMaxWidth().height(196.dp).clip(MaterialTheme.shapes.medium).shimmer())
-            first != null -> WaitingHandover(first, uiState, actions)
-            uiState.pendingActions > 0 -> {
-                Text(pluralStringResource(R.plurals.home_pending_count, uiState.pendingActions, uiState.pendingActions), style = MaterialTheme.typography.titleLarge)
+            uiState.isLoading -> CardSkeleton()
+            first != null -> CardContent(content) { WaitingHandover(first, uiState, actions) }
+            uiState.isUnknown -> CardContent(content) {
+                CardMessage(
+                    stringResource(R.string.home_unknown_title),
+                    stringResource(if (uiState.refreshError == AppError.Network) R.string.home_unknown_offline else R.string.home_unknown_error),
+                )
+                HoButton(stringResource(R.string.home_try_again), onRefresh, loading = uiState.isRefreshing)
+            }
+            uiState.pendingActions > 0 -> CardContent(content) {
+                Text(
+                    pluralStringResource(R.plurals.home_pending_count, uiState.pendingActions, uiState.pendingActions),
+                    style = MaterialTheme.typography.titleLarge,
+                    modifier = Modifier.semantics { heading() },
+                )
                 HoButton(stringResource(R.string.home_see_waiting), actions.onOpenHandovers)
             }
-            else -> {
-                Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(Spacing.lg)) {
-                    Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(Spacing.xs)) {
-                        Text(stringResource(R.string.home_clear_title), style = MaterialTheme.typography.titleLarge)
-                        Text(
-                            stringResource(R.string.home_pending_none),
-                            style = MaterialTheme.typography.bodyMedium,
-                            color = MaterialTheme.colorScheme.onSurfaceVariant,
-                        )
-                    }
-                    AssetPicture(ItemArt.Box, size = PictureSize.card)
+            uiState.needsFirstAsset && actions.onAddAsset != null -> CardContent(content) {
+                CardMessage(stringResource(R.string.home_first_asset_title), stringResource(R.string.home_first_asset_message))
+                HoButton(stringResource(R.string.home_first_asset_add), actions.onAddAsset, leadingIcon = HoIcons.Plus)
+            }
+            else -> CardContent(content) {
+                CardMessage(
+                    stringResource(R.string.home_clear_title),
+                    stringResource(if (uiState.canHandOver) R.string.home_pending_none else R.string.home_member_message),
+                )
+                if (uiState.canHandOver) HoButton(stringResource(R.string.home_new_handover), actions.onNewHandover, leadingIcon = HoIcons.Swap)
+            }
+        }
+    }
+}
+
+@Composable
+private fun CardContent(modifier: Modifier, content: @Composable ColumnScope.() -> Unit) =
+    Column(modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(Spacing.md), content = content)
+
+@Composable
+private fun CardMessage(title: String, message: String) {
+    Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(Spacing.lg)) {
+        Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(Spacing.xs)) {
+            Text(title, style = MaterialTheme.typography.titleLarge, modifier = Modifier.semantics { heading() })
+            Text(message, style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
+        }
+        AssetPicture(ItemArt.Box, size = PictureSize.card)
+    }
+}
+
+/** The card in the shape of a waiting handover, while nothing is known yet. */
+@Composable
+private fun CardSkeleton() {
+    val loading = stringResource(DesignR.string.ds_loading)
+    // In the dark theme the card has the colour that blocks have elsewhere.
+    val block = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.08f)
+    Column(
+        Modifier.fillMaxWidth().shimmer().clearAndSetSemantics { contentDescription = loading },
+        verticalArrangement = Arrangement.spacedBy(Spacing.lg),
+    ) {
+        Box(Modifier.size(84.dp, 28.dp).background(block, MaterialTheme.shapes.extraSmall))
+        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
+            repeat(2) { Box(Modifier.size(48.dp).background(block, CircleShape)) }
+        }
+        Box(Modifier.fillMaxWidth(0.8f).height(22.dp).background(block, MaterialTheme.shapes.extraSmall))
+        Box(Modifier.fillMaxWidth().height(Sizes.buttonHeight).background(block, MaterialTheme.shapes.medium))
+    }
+}
+
+/** The bar and two held assets, while nothing is known yet. The card above says "Loading". */
+@Composable
+private fun HomeSkeleton(modifier: Modifier = Modifier) {
+    val block = MaterialTheme.colorScheme.surfaceVariant
+    Column(
+        modifier.fillMaxWidth().padding(horizontal = Spacing.screen, vertical = Spacing.xl).shimmer(),
+        verticalArrangement = Arrangement.spacedBy(Spacing.xl),
+    ) {
+        Box(Modifier.fillMaxWidth(0.4f).height(18.dp).background(block, MaterialTheme.shapes.extraSmall))
+        Box(Modifier.fillMaxWidth().height(12.dp).background(block, CircleShape))
+        Row(horizontalArrangement = Arrangement.spacedBy(Spacing.md)) {
+            repeat(2) { Box(Modifier.size(148.dp).background(block, MaterialTheme.shapes.large)) }
+        }
+    }
+}
+
+/** What the server does not have: refused first, because only the user can solve that. */
+@Composable
+private fun UnsentLines(unsent: UnsentWork, onOpen: () -> Unit, modifier: Modifier = Modifier) {
+    HoListGroup(
+        modifier,
+        listOfNotNull(
+            if (unsent.refused == 0) null else ({
+                HoListRow(
+                    HoIcons.Error,
+                    pluralStringResource(R.plurals.home_unsent_refused, unsent.refused, unsent.refused),
+                    subtitle = stringResource(R.string.home_unsent_refused_detail),
+                    tint = MaterialTheme.colorScheme.error,
+                    onClick = onOpen,
+                )
+            }),
+            if (unsent.waiting == 0) null else ({
+                HoListRow(
+                    HoIcons.CloudOff,
+                    pluralStringResource(R.plurals.home_unsent_waiting, unsent.waiting, unsent.waiting),
+                    subtitle = stringResource(R.string.home_unsent_waiting_detail),
+                    onClick = onOpen,
+                )
+            }),
+        ),
+    )
+}
+
+@OptIn(ExperimentalMaterial3Api::class)
+@Composable
+private fun UnsentSheet(items: List<UnsentItem>, actions: HomeActions, onDismiss: () -> Unit) {
+    ModalBottomSheet(onDismissRequest = onDismiss, containerColor = HandoverTheme.brand.raised) {
+        UnsentList(items) { item ->
+            onDismiss()
+            if (item.isAsset) actions.onOpenAsset(item.key) else actions.onOpenHandover(item.key)
+        }
+    }
+}
+
+@Composable
+internal fun UnsentList(items: List<UnsentItem>, onOpen: (UnsentItem) -> Unit) {
+    LazyColumn(contentPadding = PaddingValues(start = Spacing.screen, end = Spacing.screen, bottom = Spacing.xl)) {
+        item { StepTitle(stringResource(R.string.home_unsent_title), Modifier.padding(bottom = Spacing.sm)) }
+        if (items.isEmpty()) item { Text(stringResource(R.string.home_unsent_elsewhere), style = MaterialTheme.typography.bodyLarge) }
+        items(items, key = { "${it.isAsset} ${it.key}" }) { item ->
+            Row(
+                Modifier
+                    .fillMaxWidth()
+                    .clip(MaterialTheme.shapes.medium)
+                    .clickable(role = Role.Button) { onOpen(item) }
+                    .padding(vertical = 10.dp),
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(14.dp),
+            ) {
+                AssetPicture(ItemArt.forAsset(item.category, item.name), size = PictureSize.ticket)
+                Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(Spacing.xxs)) {
+                    Text(item.name ?: stringResource(R.string.handover_unknown_asset), style = MaterialTheme.typography.titleSmall)
+                    val kind = stringResource(if (item.isAsset) R.string.home_unsent_asset else R.string.home_unsent_handover)
+                    Text(
+                        item.tag?.let { stringResource(R.string.home_unsent_row, kind, it) } ?: kind,
+                        style = MaterialTheme.typography.bodyMedium,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    )
+                    StatusChip(
+                        stringResource(if (item.isRefused) R.string.state_refused else R.string.state_not_sent),
+                        if (item.isRefused) StatusTone.Error else StatusTone.Warning,
+                    )
                 }
-                HoButton(stringResource(R.string.home_new_handover), actions.onNewHandover, leadingIcon = HoIcons.Swap)
             }
         }
     }
@@ -255,17 +419,20 @@ private fun WaitingHandover(handover: Handover, uiState: HomeUiState, actions: H
         Text(momentLabel(handover.createdAt), style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
     }
     HandoverThread(
-        handover.sender(myId), handover.receiver(myId), ItemArt.forAsset(null, item),
+        handover.sender(myId), handover.receiver(myId), ItemArt.forAsset(handover.assetCategory, item),
         ring = HandoverTheme.brand.raised, modifier = Modifier.padding(top = Spacing.xs),
     )
     Column(verticalArrangement = Arrangement.spacedBy(Spacing.xs)) {
         Text(
             when {
-                failed -> stringResource(R.string.home_not_recorded, item)
+                failed && handover.id == null -> stringResource(R.string.home_not_recorded, item)
+                failed && handover.receiverMemberId == myId -> stringResource(R.string.home_answer_not_recorded, item)
+                failed -> stringResource(R.string.home_change_not_recorded, item)
                 handover.type == HandoverType.Return -> stringResource(R.string.home_returning_you, sender, item)
                 else -> stringResource(R.string.home_handing_you, sender, item)
             },
             style = MaterialTheme.typography.titleLarge,
+            modifier = Modifier.semantics { heading() },
         )
         val condition = uiState.waitingCondition?.label()?.lowercase()
         val detail = listOfNotNull(
@@ -291,16 +458,21 @@ private fun AssetsBar(summary: DashboardSummary, modifier: Modifier = Modifier) 
     val colors = HandoverTheme.statusColors
     val away = summary.maintenance + summary.retired + summary.lost
     val parts = listOf(summary.available to colors.success, summary.assigned to HandoverTheme.brand.fill, away to HandoverTheme.brand.action)
+    val large = isLargeText()
+    val waiting = summary.pendingHandovers.takeIf { it > 0 }?.let { pluralStringResource(R.plurals.home_handovers_waiting, it, it) }
     Column(modifier) {
-        SectionHeader(
-            pluralStringResource(R.plurals.home_asset_count, summary.totalAssets, summary.totalAssets),
-            detail = summary.pendingHandovers.takeIf { it > 0 }?.let { pluralStringResource(R.plurals.home_handovers_waiting, it, it) },
-        )
+        SectionHeader(pluralStringResource(R.plurals.home_asset_count, summary.totalAssets, summary.totalAssets), detail = waiting.takeIf { !large })
+        if (large && waiting != null) Text(waiting, style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
         PartsBar(parts, Modifier.padding(vertical = Spacing.md))
-        Row {
-            Stat(summary.available, stringResource(R.string.home_stat_available), Modifier.weight(1f))
-            Stat(summary.assigned, stringResource(R.string.home_stat_assigned), Modifier.weight(1f))
-            Stat(away, stringResource(R.string.home_stat_away), Modifier.weight(1f))
+        val stats = listOf(
+            summary.available to stringResource(R.string.home_stat_available),
+            summary.assigned to stringResource(R.string.home_stat_assigned),
+            away to stringResource(R.string.home_stat_away),
+        )
+        if (large) {
+            stats.forEach { (value, label) -> StatRow(value, label) }
+        } else {
+            Row { stats.forEach { (value, label) -> Stat(value, label, Modifier.weight(1f)) } }
         }
     }
 }
@@ -340,9 +512,25 @@ private fun Stat(value: Int, label: String, modifier: Modifier = Modifier) {
     }
 }
 
+/** The number beside its label: three columns are too narrow for large text. */
+@Composable
+private fun StatRow(value: Int, label: String) {
+    Row(
+        Modifier.semantics(mergeDescendants = true) {},
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(Spacing.md),
+    ) {
+        CountUpText(value, MaterialTheme.typography.headlineSmall)
+        Text(label, style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
+    }
+}
+
 @Composable
 private fun WithYou(uiState: HomeUiState, onOpenAsset: (String) -> Unit, modifier: Modifier = Modifier) {
     val count = uiState.myAssets.size
+    // The cards grow with the text, up to most of a small phone's width.
+    val cardWidth = 148.dp * LocalDensity.current.fontScale.coerceIn(1f, 1.9f)
+    val lines = if (isLargeText()) 3 else 1
     Column(modifier, verticalArrangement = Arrangement.spacedBy(Spacing.md)) {
         SectionHeader(
             stringResource(R.string.home_my_assets),
@@ -351,7 +539,7 @@ private fun WithYou(uiState: HomeUiState, onOpenAsset: (String) -> Unit, modifie
         )
         LazyRow(contentPadding = PaddingValues(horizontal = Spacing.screen), horizontalArrangement = Arrangement.spacedBy(Spacing.md)) {
             items(uiState.myAssets, key = { it.key }) { asset ->
-                HoCard(Modifier.width(148.dp), onClick = { onOpenAsset(asset.key) }) {
+                HoCard(Modifier.width(cardWidth), onClick = { onOpenAsset(asset.key) }) {
                     AssetPicture(
                         ItemArt.forAsset(asset.category, asset.name),
                         Modifier.sharedAssetPicture(asset.key),
@@ -361,7 +549,7 @@ private fun WithYou(uiState: HomeUiState, onOpenAsset: (String) -> Unit, modifie
                     Text(
                         asset.name,
                         style = MaterialTheme.typography.titleSmall,
-                        maxLines = 1,
+                        maxLines = lines,
                         overflow = TextOverflow.Ellipsis,
                         modifier = Modifier.padding(top = Spacing.sm),
                     )
@@ -369,22 +557,11 @@ private fun WithYou(uiState: HomeUiState, onOpenAsset: (String) -> Unit, modifie
                         uiState.heldSince[asset.key]?.let { stringResource(R.string.home_since, Moments.day(it)) } ?: asset.assetTag.orEmpty(),
                         style = MaterialTheme.typography.bodyMedium,
                         color = MaterialTheme.colorScheme.onSurfaceVariant,
-                        maxLines = 1,
+                        maxLines = lines,
+                        overflow = TextOverflow.Ellipsis,
                     )
                 }
             }
         }
     }
-}
-
-@Composable
-private fun RefreshNote(uiState: HomeUiState) {
-    val error = uiState.refreshError ?: return
-    val summary = uiState.summary
-    val text = when {
-        summary != null && error == AppError.Network -> stringResource(R.string.home_offline_since, formatDateTime(summary.fetchedAt))
-        summary == null && error == AppError.Network -> stringResource(R.string.home_offline_empty)
-        else -> error.message()
-    }
-    MessageBanner(text, isError = error != AppError.Network)
 }
