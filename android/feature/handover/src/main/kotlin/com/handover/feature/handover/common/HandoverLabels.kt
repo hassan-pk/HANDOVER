@@ -63,6 +63,31 @@ internal val HandoverStatus.tone: StatusTone
         HandoverStatus.Cancelled, HandoverStatus.Expired -> StatusTone.Neutral
     }
 
+/** Still pending for the server, but past its deadline: nobody can answer it anymore. */
+private fun Handover.isPastDeadline(now: Instant): Boolean =
+    status == HandoverStatus.Pending && syncState == SyncState.Recorded && expiresAt?.isBefore(now) == true
+
+/**
+ * Where the handover stands for the user. While something of it is not recorded that comes first:
+ * nobody has been asked yet, or the user's own answer has not counted yet.
+ */
+@StringRes
+internal fun Handover.stateLabelRes(myMemberId: String?, now: Instant = Instant.now()): Int {
+    val failed = syncState == SyncState.Failed
+    return when {
+        syncState == SyncState.Recorded -> if (isPastDeadline(now)) R.string.handover_status_expired else status.labelRes()
+        id == null -> if (failed) R.string.state_refused else R.string.state_not_sent
+        receiverMemberId == myMemberId -> if (failed) R.string.state_answer_refused else R.string.state_answer_not_sent
+        else -> if (failed) R.string.state_change_refused else R.string.state_change_not_sent
+    }
+}
+
+internal fun Handover.stateTone(now: Instant = Instant.now()): StatusTone = when (syncState) {
+    SyncState.Recorded -> if (isPastDeadline(now)) HandoverStatus.Expired.tone else status.tone
+    SyncState.Pending -> StatusTone.Warning
+    SyncState.Failed -> StatusTone.Error
+}
+
 @StringRes
 internal fun AckDecision.labelRes(): Int = when (this) {
     AckDecision.Confirmed -> R.string.handover_decision_confirmed

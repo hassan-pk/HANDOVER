@@ -255,7 +255,11 @@ abstract class HandoverDao {
 
         const val SELECT_HANDOVER = """
             SELECT h.*, a.client_id AS asset_client_id, a.name AS asset_name, a.asset_tag AS asset_tag,
-                   s.full_name AS sender_name, r.full_name AS receiver_name, l.name AS location_name
+                   s.full_name AS sender_name, r.full_name AS receiver_name, l.name AS location_name,
+                   a.category AS asset_category,
+                   (SELECT COUNT(*) FROM handover_discrepancies d WHERE d.handover_client_id = h.client_id) AS problem_count,
+                   (SELECT COUNT(*) FROM handover_discrepancies d
+                    WHERE d.handover_client_id = h.client_id AND d.resolved_at IS NULL) AS open_problem_count
             FROM handovers h
             LEFT JOIN assets a ON a.id = h.asset_id
             LEFT JOIN org_members s ON s.id = h.sender_member_id

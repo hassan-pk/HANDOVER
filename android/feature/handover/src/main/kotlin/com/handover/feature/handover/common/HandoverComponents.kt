@@ -7,10 +7,15 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.WindowInsets
+import androidx.compose.foundation.layout.WindowInsetsSides
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.layout.only
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.safeDrawing
 import androidx.compose.foundation.layout.safeDrawingPadding
 import androidx.compose.foundation.layout.size
 import androidx.compose.material.icons.Icons
@@ -18,6 +23,7 @@ import androidx.compose.material.icons.outlined.Close
 import androidx.compose.material.icons.outlined.CloudOff
 import androidx.compose.material.icons.outlined.ErrorOutline
 import androidx.compose.material.icons.outlined.PhotoLibrary
+import androidx.compose.material.icons.outlined.ReportProblem
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
@@ -26,6 +32,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.error
 import androidx.compose.ui.text.style.TextOverflow
@@ -46,14 +53,17 @@ import com.handover.core.designsystem.theme.Sizes
 import com.handover.core.designsystem.theme.Spacing
 import com.handover.core.designsystem.theme.isLargeText
 import com.handover.core.model.Handover
+import com.handover.core.model.HandoverStatus
 import com.handover.core.model.SyncState
 import com.handover.core.ui.asset.AssetPicture
 import com.handover.core.ui.asset.PictureSize
 import com.handover.core.ui.thread.MiniThread
 import com.handover.core.ui.thread.ThreadPerson
+import com.handover.core.ui.time.Moments
 import com.handover.core.ui.time.momentLabel
 import com.handover.feature.handover.R
 import java.io.File
+import java.time.Instant
 
 /**
  * One handover as a ticket: the item and its type above the cut; below it the two people and
@@ -76,7 +86,7 @@ internal fun HandoverTicket(
         sections = listOf(
             {
                 Row(horizontalArrangement = Arrangement.spacedBy(14.dp), verticalAlignment = Alignment.CenterVertically) {
-                    AssetPicture(ItemArt.forAsset(null, name), size = PictureSize.ticket)
+                    AssetPicture(ItemArt.forAsset(handover.assetCategory, name), size = PictureSize.ticket)
                     Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(Spacing.xxs)) {
                         Text(name, style = MaterialTheme.typography.titleSmall, maxLines = 2, overflow = TextOverflow.Ellipsis)
                         Text(
@@ -86,6 +96,12 @@ internal fun HandoverTicket(
                             maxLines = if (large) 4 else 2,
                             overflow = TextOverflow.Ellipsis,
                         )
+                        if (handover.status.isFinal) {
+                            handover.receiptNumber?.let {
+                                Text(it, style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                            }
+                        }
+                        problemsLabel(handover)?.let { SyncLine(Icons.Outlined.ReportProblem, it, isError = handover.openProblemCount > 0) }
                         when (handover.syncState) {
                             SyncState.Recorded -> Unit
                             SyncState.Pending -> SyncLine(Icons.Outlined.CloudOff, stringResource(R.string.handover_row_saved_locally))
@@ -105,9 +121,15 @@ internal fun HandoverTicket(
                 ) {
                     MiniThread(handover.sender(myMemberId), handover.receiver(myMemberId))
                     if (onRespond != null) {
-                        HoButton(stringResource(R.string.handovers_respond), onRespond, fullWidth = false)
+                        // Lighter than a screen's main action: 44 dp to look at, still 48 dp to touch.
+                        HoButton(
+                            stringResource(R.string.handovers_respond),
+                            onRespond,
+                            fullWidth = false,
+                            modifier = if (large) Modifier else Modifier.height(Sizes.iconButton),
+                        )
                     } else {
-                        StatusChip(stringResource(handover.status.labelRes()), handover.status.tone)
+                        StatusChip(stringResource(handover.stateLabelRes(myMemberId)), handover.stateTone())
                     }
                 }
             },
@@ -115,11 +137,32 @@ internal fun HandoverTicket(
     )
 }
 
-/** "From Sara Rehman, 10:36 AM", "To Daniel Meyer, 2 Dec", or both names for a manager looking on. */
+/** "2 open problems", "1 problem, resolved", or null when the receiver reported nothing. */
+@Composable
+internal fun problemsLabel(handover: Handover): String? = when {
+    handover.openProblemCount > 0 -> pluralStringResource(R.plurals.problems_open, handover.openProblemCount, handover.openProblemCount)
+    handover.problemCount > 0 -> pluralStringResource(R.plurals.problems_resolved, handover.problemCount, handover.problemCount)
+    else -> null
+}
+
+/**
+ * "From Sara Rehman, 10:36 AM", "To Daniel Meyer, expires 24 Dec", or both names for a manager
+ * looking on. The moment is the one that matters: when it ended, the deadline of someone else's
+ * answer, or when it started.
+ */
 @Composable
 private fun ticketLine(handover: Handover, myMemberId: String?): String {
     val unknown = stringResource(R.string.handover_unknown_person)
-    val moment = momentLabel(handover.createdAt)
+    val expiresAt = handover.expiresAt
+    val now = Instant.now()
+    val moment = when {
+        handover.status.isFinal -> momentLabel(handover.endedAt)
+        handover.syncState != SyncState.Recorded || expiresAt == null -> momentLabel(handover.createdAt)
+        // Past its deadline the chip says "Expired".
+        expiresAt.isBefore(now) -> momentLabel(expiresAt)
+        handover.receiverMemberId == myMemberId -> momentLabel(handover.createdAt)
+        else -> stringResource(R.string.handovers_expires, if (Moments.days(now, expiresAt) == 0) Moments.time(expiresAt) else Moments.day(expiresAt))
+    }
     val who = when (myMemberId) {
         null -> partiesLine(handover, null)
         handover.receiverMemberId -> stringResource(R.string.handovers_from, handover.senderName ?: unknown)
@@ -128,6 +171,18 @@ private fun ticketLine(handover: Handover, myMemberId: String?): String {
     }
     return stringResource(R.string.handovers_who_when, who, moment)
 }
+
+/** Keeps content clear of a side navigation bar or a camera cutout in landscape. */
+internal val sideInsets: WindowInsets
+    @Composable get() = WindowInsets.safeDrawing.only(WindowInsetsSides.Horizontal)
+
+/** When a final handover ended. */
+internal val Handover.endedAt: Instant
+    get() = when (status) {
+        HandoverStatus.Cancelled -> cancelledAt
+        HandoverStatus.Expired -> expiresAt
+        else -> completedAt
+    } ?: updatedAt
 
 @Composable
 internal fun Handover.sender(myMemberId: String?): ThreadPerson =

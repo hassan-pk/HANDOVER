@@ -6,10 +6,12 @@ import androidx.lifecycle.viewModelScope
 import com.handover.core.common.result.AppError
 import com.handover.core.common.result.Outcome
 import com.handover.core.data.activity.ActivityRepository
+import com.handover.core.data.handover.HandoverRepository
 import com.handover.core.model.ActivityFeed
 import com.handover.core.model.AppNotification
 import dagger.hilt.android.lifecycle.HiltViewModel
 import javax.inject.Inject
+import kotlinx.coroutines.async
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
@@ -36,6 +38,7 @@ data class ActivityUiState(
 class ActivityViewModel @Inject constructor(
     private val savedStateHandle: SavedStateHandle,
     private val activityRepository: ActivityRepository,
+    private val handoverRepository: HandoverRepository,
 ) : ViewModel() {
 
     private val section = savedStateHandle.getStateFlow(SECTION_KEY, initialSection(savedStateHandle))
@@ -74,8 +77,11 @@ class ActivityViewModel @Inject constructor(
         if (refreshState.value.isRefreshing) return
         refreshState.update { it.copy(isRefreshing = true) }
         viewModelScope.launch {
-            val result = activityRepository.refreshActivity()
-            refreshState.value = RefreshState(loaded = true, isRefreshing = false, error = (result as? Outcome.Failure)?.error)
+            // The feed is a list of its own; notifications arrive with the handovers.
+            val pull = async { handoverRepository.refresh() }
+            val feed = activityRepository.refreshActivity()
+            val failure = listOf(feed, pull.await()).firstNotNullOfOrNull { it as? Outcome.Failure }
+            refreshState.value = RefreshState(loaded = true, isRefreshing = false, error = failure?.error)
         }
     }
 

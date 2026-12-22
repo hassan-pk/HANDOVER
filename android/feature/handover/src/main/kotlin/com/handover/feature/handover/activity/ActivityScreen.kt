@@ -11,6 +11,7 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.windowInsetsPadding
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.rememberScrollState
@@ -32,13 +33,11 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.res.stringResource
-import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.semantics.stateDescription
 import androidx.compose.ui.unit.dp
 import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
-import com.handover.core.common.result.AppError
 import com.handover.core.designsystem.component.EmptyState
 import com.handover.core.designsystem.component.HoSegment
 import com.handover.core.designsystem.component.HoSegmentedControl
@@ -49,20 +48,21 @@ import com.handover.core.designsystem.motion.StateCrossfade
 import com.handover.core.designsystem.motion.animateListItem
 import com.handover.core.designsystem.theme.HandoverTheme
 import com.handover.core.designsystem.theme.Spacing
+import com.handover.core.designsystem.theme.isLargeText
 import com.handover.core.model.ActivityItem
 import com.handover.core.model.AppNotification
 import com.handover.core.model.HandoverEvent
 import com.handover.core.model.NotificationType
 import com.handover.core.model.PartyRole
 import com.handover.core.ui.HoTopAppBar
-import com.handover.core.ui.MessageBanner
-import com.handover.core.ui.message
 import com.handover.core.ui.system.dockClearance
 import com.handover.core.ui.time.momentLabel
 import com.handover.feature.handover.R
-import com.handover.feature.handover.common.formatDateTime
+import com.handover.feature.handover.common.RefreshNote
 import com.handover.feature.handover.common.icon
 import com.handover.feature.handover.common.labelRes
+import com.handover.feature.handover.common.sideInsets
+import java.time.Instant
 
 /** Activity, behind the bell on Home: in-app notifications and the user's own feed (`my_activity`). */
 @Composable
@@ -82,6 +82,7 @@ fun ActivityScreenRoute(onBack: () -> Unit, onOpenHandover: (handoverId: String)
     )
 }
 
+@OptIn(ExperimentalMaterial3Api::class)
 @Composable
 internal fun ActivityScreen(
     uiState: ActivityUiState,
@@ -92,12 +93,16 @@ internal fun ActivityScreen(
     onOpenNotification: (AppNotification) -> Unit,
     onMarkAllRead: () -> Unit,
 ) {
-    Column(Modifier.fillMaxSize().background(MaterialTheme.colorScheme.background)) {
-        HoTopAppBar(stringResource(R.string.activity_title), onBack) {
-            if (uiState.section == ActivitySection.Notifications && uiState.unreadCount > 0) {
-                TextButton(onClick = onMarkAllRead) { Text(stringResource(R.string.activity_mark_all_read)) }
-            }
+    val large = isLargeText()
+    val markAllRead: @Composable () -> Unit = {
+        if (uiState.section == ActivitySection.Notifications && uiState.unreadCount > 0) {
+            TextButton(onClick = onMarkAllRead) { Text(stringResource(R.string.activity_mark_all_read)) }
         }
+    }
+    Column(Modifier.fillMaxSize().background(MaterialTheme.colorScheme.background).windowInsetsPadding(sideInsets)) {
+        HoTopAppBar(stringResource(R.string.activity_title), onBack) { if (!large) markAllRead() }
+        // Beside very large text the title would break in the middle of the word.
+        if (large) Box(Modifier.padding(horizontal = Spacing.sm)) { markAllRead() }
         HoSegmentedControl(
             segments = ActivitySection.entries.map {
                 when (it) {
@@ -109,53 +114,52 @@ internal fun ActivityScreen(
             onSelect = { onSelectSection(ActivitySection.entries[it]) },
             modifier = Modifier.padding(horizontal = Spacing.screen, vertical = Spacing.xs),
         )
-        when (uiState.section) {
-            ActivitySection.Feed -> Feed(uiState, onRefresh, onOpenHandover)
-            ActivitySection.Notifications -> Notifications(uiState.notifications, onOpenNotification)
+        PullToRefreshBox(isRefreshing = uiState.isRefreshing, onRefresh = onRefresh, modifier = Modifier.fillMaxSize()) {
+            when (uiState.section) {
+                ActivitySection.Feed -> Feed(uiState, onOpenHandover)
+                ActivitySection.Notifications -> Notifications(uiState, onOpenNotification)
+            }
         }
     }
 }
 
-@OptIn(ExperimentalMaterial3Api::class)
 @Composable
-private fun Feed(uiState: ActivityUiState, onRefresh: () -> Unit, onOpenHandover: (String) -> Unit) {
-    PullToRefreshBox(isRefreshing = uiState.isRefreshing, onRefresh = onRefresh, modifier = Modifier.fillMaxSize()) {
-        val items = uiState.feed?.items.orEmpty()
-        val motion = HandoverTheme.motion
-        val contentKey = when {
-            uiState.isLoading -> 0
-            items.isEmpty() -> 1
-            else -> 2
-        }
-        StateCrossfade(contentKey, label = "activity") { key -> when (key) {
+private fun Feed(uiState: ActivityUiState, onOpenHandover: (String) -> Unit) {
+    val items = uiState.feed?.items.orEmpty()
+    val motion = HandoverTheme.motion
+    val contentKey = when {
+        uiState.isLoading -> 0
+        items.isEmpty() -> 1
+        else -> 2
+    }
+    StateCrossfade(contentKey, label = "activity") { key ->
+        when (key) {
             0 -> ListSkeleton()
             1 -> Column(Modifier.fillMaxSize().padding(horizontal = Spacing.screen)) {
-                FeedNote(uiState)
-                EmptyState(Icons.Outlined.History, stringResource(R.string.activity_empty_title), stringResource(R.string.activity_empty_message))
+                ActivityNote(uiState)
+                // After a failed first load nobody knows whether there is any activity.
+                if (uiState.feed != null) {
+                    EmptyState(Icons.Outlined.History, stringResource(R.string.activity_empty_title), stringResource(R.string.activity_empty_message))
+                } else {
+                    // Still something to pull down on.
+                    Box(Modifier.fillMaxSize().verticalScroll(rememberScrollState()))
+                }
             }
             else -> LazyColumn(
                 Modifier.fillMaxSize(),
                 contentPadding = PaddingValues(start = Spacing.screen, end = Spacing.screen, top = Spacing.sm, bottom = dockClearance()),
                 verticalArrangement = Arrangement.spacedBy(Spacing.xs),
             ) {
-                item { FeedNote(uiState) }
+                item { ActivityNote(uiState, uiState.feed?.fetchedAt) }
                 items(items, key = { it.eventId }) { item -> ActivityRow(item, onOpenHandover, Modifier.animateListItem(this, motion)) }
             }
-        } }
+        }
     }
 }
 
 @Composable
-private fun FeedNote(uiState: ActivityUiState) {
-    val error = uiState.refreshError ?: return
-    val fetchedAt = uiState.feed?.fetchedAt
-    val text = when {
-        error == AppError.Network && fetchedAt != null -> stringResource(R.string.home_offline_since, formatDateTime(fetchedAt))
-        error == AppError.Network -> stringResource(R.string.home_offline_empty)
-        else -> error.message()
-    }
-    MessageBanner(text, isError = error != AppError.Network)
-}
+private fun ActivityNote(uiState: ActivityUiState, fetchedAt: Instant? = null) =
+    RefreshNote(uiState.refreshError, offline = stringResource(R.string.activity_offline), fetchedAt = fetchedAt)
 
 @Composable
 private fun ActivityRow(item: ActivityItem, onOpenHandover: (String) -> Unit, modifier: Modifier = Modifier) {
@@ -194,6 +198,18 @@ internal fun EventMarker(event: HandoverEvent, modifier: Modifier = Modifier) {
     }
 }
 
+/** The word as well as the colour: a tint alone is too faint to notice. */
+@Composable
+private fun NewMark() {
+    val brand = HandoverTheme.brand
+    Text(
+        stringResource(R.string.activity_notification_new),
+        style = MaterialTheme.typography.labelMedium,
+        color = brand.onAction,
+        modifier = Modifier.background(brand.action, CircleShape).padding(horizontal = Spacing.sm, vertical = Spacing.xxs),
+    )
+}
+
 /** A row of the feed or of Home's recent list. */
 @Composable
 internal fun FeedRow(
@@ -202,7 +218,7 @@ internal fun FeedRow(
     lines: List<String>,
     time: String,
     modifier: Modifier = Modifier,
-    emphasized: Boolean = false,
+    isNew: Boolean = false,
     onClick: (() -> Unit)? = null,
 ) {
     Row(
@@ -210,29 +226,41 @@ internal fun FeedRow(
             .fillMaxWidth()
             .clip(MaterialTheme.shapes.medium)
             .then(if (onClick != null) Modifier.clickable(onClick = onClick) else Modifier)
-            .background(if (emphasized) MaterialTheme.colorScheme.primaryContainer else Color.Transparent)
+            .background(if (isNew) MaterialTheme.colorScheme.primaryContainer else Color.Transparent)
             .padding(horizontal = Spacing.sm, vertical = 10.dp),
         horizontalArrangement = Arrangement.spacedBy(14.dp),
     ) {
         marker()
         Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(Spacing.xxs)) {
+            val moment: @Composable () -> Unit = {
+                Row(horizontalArrangement = Arrangement.spacedBy(Spacing.sm), verticalAlignment = Alignment.CenterVertically) {
+                    Text(time, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                    if (isNew) NewMark()
+                }
+            }
+            val large = isLargeText()
             Row(horizontalArrangement = Arrangement.spacedBy(Spacing.md)) {
                 Text(title, style = MaterialTheme.typography.titleSmall, modifier = Modifier.weight(1f))
-                Text(time, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                if (!large) moment()
             }
+            if (large) moment()
             lines.forEach { Text(it, style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant) }
         }
     }
 }
 
 @Composable
-private fun Notifications(notifications: List<AppNotification>, onOpen: (AppNotification) -> Unit) {
+private fun Notifications(uiState: ActivityUiState, onOpen: (AppNotification) -> Unit) {
+    val notifications = uiState.notifications
     if (notifications.isEmpty()) {
-        EmptyState(
-            Icons.Outlined.NotificationsNone,
-            stringResource(R.string.activity_notifications_empty_title),
-            stringResource(R.string.activity_notifications_empty_message),
-        )
+        Column(Modifier.fillMaxSize().padding(horizontal = Spacing.screen)) {
+            ActivityNote(uiState)
+            EmptyState(
+                Icons.Outlined.NotificationsNone,
+                stringResource(R.string.activity_notifications_empty_title),
+                stringResource(R.string.activity_notifications_empty_message),
+            )
+        }
         return
     }
     val motion = HandoverTheme.motion
@@ -241,6 +269,7 @@ private fun Notifications(notifications: List<AppNotification>, onOpen: (AppNoti
         contentPadding = PaddingValues(start = Spacing.screen, end = Spacing.screen, top = Spacing.sm, bottom = dockClearance()),
         verticalArrangement = Arrangement.spacedBy(Spacing.xs),
     ) {
+        item { ActivityNote(uiState) }
         items(notifications, key = { it.id }) { notification ->
             NotificationRow(notification, onOpen, Modifier.animateListItem(this, motion))
         }
@@ -255,7 +284,7 @@ private fun NotificationRow(notification: AppNotification, onOpen: (AppNotificat
         title = notification.title,
         lines = listOf(notification.body),
         time = momentLabel(notification.createdAt),
-        emphasized = !notification.isRead,
+        isNew = !notification.isRead,
         onClick = { onOpen(notification) },
         modifier = modifier.semantics { stateDescription = readState },
     )

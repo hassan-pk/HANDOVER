@@ -1,8 +1,14 @@
 package com.handover.feature.handover.robolectric
 
+import androidx.compose.ui.test.onNodeWithText
+import androidx.compose.ui.test.performClick
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import com.handover.core.common.result.AppError
+import com.handover.core.data.sync.UnsentWork
+import com.handover.core.designsystem.theme.HandoverTheme
 import com.handover.core.model.AckDecision
+import com.handover.core.model.ActivityFeed
+import com.handover.core.model.ActivityItem
 import com.handover.core.model.AppNotification
 import com.handover.core.model.AssetCondition
 import com.handover.core.model.AssetStatus
@@ -45,6 +51,8 @@ import com.handover.feature.handover.details.HandoverDetailsUiState
 import com.handover.feature.handover.home.HomeActions
 import com.handover.feature.handover.home.HomeScreen
 import com.handover.feature.handover.home.HomeUiState
+import com.handover.feature.handover.home.UnsentItem
+import com.handover.feature.handover.home.UnsentList
 import com.handover.feature.handover.list.HandoversScreen
 import com.handover.feature.handover.list.HandoversUiState
 import com.handover.feature.handover.respond.InspectionForm
@@ -55,6 +63,7 @@ import com.handover.feature.handover.respond.RespondUiState
 import com.handover.feature.handover.success.HandoverSuccessScreen
 import com.handover.feature.handover.success.HandoverSuccessUiState
 import java.time.Instant
+import org.junit.Assert.assertEquals
 import org.junit.Test
 import org.junit.runner.RunWith
 import org.robolectric.annotation.Config
@@ -90,7 +99,7 @@ class HandoverScreensRobolectricTest : ScreenTest() {
     )
     private val waiting = HandoverDetails(macBook, accessories, listOf(sent), emptyList(), emptyList())
     private val complete = HandoverDetails(
-        finished,
+        finished.copy(problemCount = 1, openProblemCount = 1),
         accessories.map { it.copy(presentAtReceipt = it.id != "a3") },
         listOf(sent, sent.copy(party = PartyRole.Receiver, memberId = me, memberName = "Omar Said", acknowledgedAt = now)),
         emptyList(),
@@ -141,13 +150,13 @@ class HandoverScreensRobolectricTest : ScreenTest() {
     @Test
     fun handovers() = list(
         "handovers", HandoverSegment.NeedsMyAction,
-        listOf(macBook, of("h2", "Hilti TE 30", "TL-0007", "Omar Said", "Daniel Meyer", sync = SyncState.Failed)),
+        listOf(macBook, of("h2", "Hilti TE 30", "TL-0007", "Omar Said", "Daniel Meyer", sync = SyncState.Failed).copy(id = null)),
     )
 
     @Test
     fun handoversDone() = list(
         "handovers-done", HandoverSegment.Completed,
-        listOf(finished, macBook.copy(key = "h3", status = HandoverStatus.Rejected), macBook.copy(key = "h4", type = HandoverType.Return, status = HandoverStatus.Cancelled)),
+        listOf(finished.copy(problemCount = 1, openProblemCount = 1), macBook.copy(key = "h3", status = HandoverStatus.Rejected), macBook.copy(key = "h4", type = HandoverType.Return, status = HandoverStatus.Cancelled)),
         AppError.Network,
     )
 
@@ -241,4 +250,105 @@ class HandoverScreensRobolectricTest : ScreenTest() {
     fun receiptWhole() = details("receipt-whole", complete)
 
     @Test fun waitingDetails() = details("details-waiting", waiting)
+
+    // ── Home, Handovers, Activity and details in their other states ──────────
+
+    @Test
+    fun homeLoading() = draw("home-loading") {
+        HomeScreen(HomeUiState(firstName = "Omar", organizationName = "Nordbau GmbH"), homeActions, onRefresh = {}, hour = 9)
+    }
+
+    @Test
+    fun homeUnknown() = draw("home-unknown") {
+        HomeScreen(HomeUiState(isLoading = false, settings = settings, firstName = "Omar", refreshError = AppError.Network), homeActions, onRefresh = {}, hour = 9)
+    }
+
+    @Test
+    fun homeFirstAsset() = draw("home-first-asset") {
+        HomeScreen(
+            HomeUiState(isLoading = false, settings = settings, firstName = "Omar", organizationName = "Nordbau GmbH", knowsHandovers = true, hasNoAssets = true),
+            homeActions.copy(onAddAsset = {}), onRefresh = {}, hour = 9,
+        )
+    }
+
+    @Test
+    fun homeUnsent() = draw("home-unsent") {
+        val refused = of("h2", "Hilti TE 30", "TL-0007", "Sara Haddad", "Omar Said", sync = SyncState.Failed)
+        HomeScreen(
+            busyHome.copy(waiting = listOf(refused, macBook), localPendingActions = 2, unsent = UnsentWork(waiting = 3, refused = 1), refreshError = AppError.Network),
+            homeActions, onRefresh = {}, hour = 9,
+        )
+    }
+
+    @Test
+    fun unsentList() = draw("home-unsent-list") {
+        UnsentList(
+            listOf(
+                UnsentItem("h2", "Hilti TE 30", "TL-0007", "Power tool", isAsset = false, isRefused = true),
+                UnsentItem("a1", "Dell XPS 13", null, "Laptop", isAsset = true, isRefused = false),
+            ),
+        ) {}
+    }
+
+    @Test
+    fun handoversInProgress() = list(
+        "handovers-progress", HandoverSegment.InProgress,
+        listOf(
+            of("h5", "Dell XPS 13", "LAP-0031", "Omar Said", "Daniel Meyer").copy(assetCategory = "Laptop"),
+            of("h6", "Canon EOS R6", "CAM-0002", "Omar Said", "Lena Fischer", sync = SyncState.Pending).copy(id = null),
+            of("h7", "Office key", "KEY-0003", "Sara Haddad", "Omar Said", sync = SyncState.Pending),
+        ),
+        AppError.Unexpected(),
+    )
+
+    @Test
+    fun handoversSearch() = draw("handovers-search") {
+        HandoversScreen(
+            HandoversUiState(isLoading = false, segment = HandoverSegment.Completed, handovers = listOf(finished), myMemberId = me, query = "omar", counts = mapOf(HandoverSegment.Completed to 1)),
+            {}, {}, {}, {}, {},
+        )
+    }
+
+    @Test
+    fun activityFeed() = draw("activity-feed") {
+        val item = ActivityItem("e1", now.minusSeconds(7_200), HandoverEvent.Completed, "a", "Hilti TE 30", "TL-0007", "Omar Said", "h9", HandoverType.Issue, "HO-2026-000213", PartyRole.Sender, "Daniel Meyer")
+        ActivityScreen(
+            ActivityUiState(isLoading = false, feed = ActivityFeed(listOf(item), now.minusSeconds(3_600)), refreshError = AppError.Unexpected()),
+            {}, {}, {}, {}, {}, {},
+        )
+    }
+
+    @Test
+    fun refusedAnswer() = details(
+        "details-refused-answer",
+        complete.copy(
+            handover = macBook.copy(syncState = SyncState.Failed, syncErrorCode = "HANDOVER_EXPIRED"),
+            acknowledgements = complete.acknowledgements.map { if (it.party == PartyRole.Receiver) it.copy(acknowledgedAt = null) else it },
+        ),
+    )
+
+    @Test
+    fun aFailedRefreshIsAlwaysSaid() {
+        compose.setContent {
+            HandoverTheme { HandoversScreen(HandoversUiState(isLoading = false, refreshError = AppError.Unexpected()), {}, {}, {}, {}, {}) }
+        }
+        compose.onNodeWithText("Could not refresh", substring = true).assertExists()
+    }
+
+    @Test
+    fun unsentWorkOpensAListThatLeadsToIt() {
+        val opened = mutableListOf<String>()
+        val item = UnsentItem("h2", "Hilti TE 30", "TL-0007", "Power tool", isAsset = false, isRefused = true)
+        compose.setContent {
+            HandoverTheme(reduceMotion = true) {
+                HomeScreen(
+                    HomeUiState(isLoading = false, knowsHandovers = true, unsent = UnsentWork(refused = 1), unsentItems = listOf(item)),
+                    homeActions.copy(onOpenHandover = { opened += it }), onRefresh = {}, hour = 9,
+                )
+            }
+        }
+        compose.onNodeWithText("1 refused, needs you").performClick()
+        compose.onNodeWithText("Hilti TE 30").performClick()
+        assertEquals(listOf("h2"), opened)
+    }
 }
