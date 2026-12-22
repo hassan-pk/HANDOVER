@@ -74,6 +74,8 @@ After the asset tables, `HandoverPullSyncer` reads:
   offered again when the wizard opens (“Go on” or discard).
 - **Signature**: drawn, or the full name typed instead. Both are sent as the same kind of picture, and a typed one carries
   the words “Typed name”; the data does not tell them apart, so texts only say “Signature of X”.
+  It counts only for what was signed: when anything the person confirms changes, the signature is removed and the
+  page says so (`rememberSignaturePadState(content)`).
 - **Receiver**: Inspect (condition, accessory verification, discrepancies, photos, notes) → Decide
   (Accept, Accept with problems, Reject) following `ResponseRules`. The app says “problem” for what the
   data calls a discrepancy. Missing accessories are reported as `missing_accessory` automatically, and so is a condition
@@ -83,9 +85,12 @@ After the asset tables, `HandoverPullSyncer` reads:
 - **Details**: record banner, time strip (started, confirmed, ended), timeline, parties, both inspections side by side, accessories,
   discrepancies, photos and signatures (downloaded through signed URLs and kept), receipt card
   (open in a PDF viewer or share through the app's FileProvider; “being generated” until
-  `receipt_path` is set), Cancel for the initiator or Manager+.
+  `receipt_path` is set), Cancel for the initiator or Manager+,
+  also before it is sent: it is then deleted from the phone, or cancelled on the server later if it may have arrived.
 - **Handovers**: Needs my action / In progress / Completed, a search over asset, tag, person and receipt
-  number that narrows all three, and on each row the deadline, receipt number and open problems. An unsent or
+  number that narrows all three, and on each row the deadline, receipt number and open problems. A chip on
+  Completed shows only those with open problems. Until the first sync the tab shows that it is loading, or that nothing
+  could be loaded, never that there is nothing. An unsent or
   refused record says so and never “Waiting for response”.
 - **Home**: the first handover waiting for you, unsent and refused work with a way to it, the assets with you.
   It counts what the device knows once it has synced, and says when nothing could be loaded. A manager of an

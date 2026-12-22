@@ -35,6 +35,9 @@ merged; the app is in device testing with optimized preview builds.
   problems in the list; a strip of times on the receipt.
 - **Signature:** type your full name instead of drawing. The receipt PDF labels both "Signature" (not deployed yet).
 - A condition worse than the sender recorded is reported as a problem automatically.
+- A signature is removed, and the page says so, when something it stood for changes after signing.
+- **Cancel handover** also works before it is sent.
+- **Handovers:** a filter for completed handovers with open problems.
 - An unfinished handover is offered again when you start a new one.
 - **Home:** unsent and refused records with a way to each, and "Add your first asset" for managers of an empty
   organization.
@@ -71,6 +74,7 @@ merged; the app is in device testing with optimized preview builds.
 ### Fixed
 
 - After inviting someone, the app says so when the email could not be sent, instead of leaving "Invitation sent".
+- Handovers says that it is loading, or that nothing could be loaded, instead of "Nothing needs your action".
 - The scanner gives no reason against a handover before the server has answered.
 - Members saw "Not assigned" on an asset whose holder they may not see.
 - The asset form asks before it drops unsaved input, and the scanner and the list say when their data is old.

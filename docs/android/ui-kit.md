@@ -16,7 +16,7 @@ Add them to a feature module with `implementation(projects.core.ui)` / `implemen
 ### SignaturePad
 
 ```kotlin
-val signature = rememberSignaturePadState()          // survives rotation
+val signature = rememberSignaturePadState(content)   // survives rotation; removed when content, what is signed, changes
 SignaturePad(signature)                               // "Sign here" hint, Clear button, "Type your name instead"
 HoButton("Confirm", onClick = { upload(signature.exportPng()) }, enabled = !signature.isEmpty)
 ```
@@ -124,6 +124,11 @@ screens instead of calling the `NavController`: a double tap then opens one scre
 
 `SignOutDialog(waiting, refused, onSignOut, onDismiss)` says how many records would be lost. Use it for every
 sign-out, with the counts of `UnsentWorkRepository.observeAll()`.
+
+### RefreshNote and BottomActions
+
+`RefreshNote(offline, savedAt, onRetry)` is the one note for a failed refresh. `BottomActions` fades the page out above
+itself, so a scrolling page above it ends with `FadeAboveActions` as bottom padding.
 
 ### Accessibility and insets
 
