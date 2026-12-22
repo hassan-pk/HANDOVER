@@ -47,6 +47,9 @@ data class Handover(
 ) {
     /** The server refused it. A [SyncState.Failed] handover without this failed for another reason. */
     val isRefused: Boolean get() = syncState == SyncState.Failed && SyncErrors.isRefusal(syncErrorCode)
+
+    /** It failed without a refusal, and sending it again as it is can help. A file that is gone does not come back. */
+    val canBeSentAgain: Boolean get() = syncState == SyncState.Failed && !isRefused && syncErrorCode != "FILE_MISSING"
 }
 
 data class HandoverAccessory(

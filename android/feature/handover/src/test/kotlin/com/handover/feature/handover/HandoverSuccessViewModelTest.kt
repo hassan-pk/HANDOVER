@@ -25,6 +25,7 @@ import kotlinx.coroutines.test.runTest
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNull
+import org.junit.Assert.assertTrue
 import org.junit.Rule
 import org.junit.Test
 
@@ -37,7 +38,7 @@ class HandoverSuccessViewModelTest {
     private val fake = FakeHandoverRepository()
 
     private val refused = HandoverDetails(
-        handover("h1", id = null, syncState = SyncState.Failed), emptyList(),
+        handover("h1", id = null, syncState = SyncState.Failed, syncErrorCode = "ASSET_NOT_AVAILABLE"), emptyList(),
         listOf(HandoverAcknowledgement(PartyRole.Sender, "m", "Sam", AckDecision.Confirmed, AssetCondition.Good, null, "s/1.png", null)),
         emptyList(), emptyList(),
     )
@@ -55,6 +56,15 @@ class HandoverSuccessViewModelTest {
             override suspend fun downloadEvidence(details: HandoverDetails) = mapOf("s/1.png" to "/files/h1/sender.png")
         }
         assertEquals(mapOf("s/1.png" to "/files/h1/sender.png"), viewModel(local).uiState.value.evidenceFiles)
+    }
+
+    @Test
+    fun `only a refused handover is edited, any other failure is sent again`() = runTest {
+        fake.handovers.value = listOf(refused)
+        val vm = viewModel()
+        assertTrue(vm.uiState.value.canResubmit)
+        fake.handovers.value = listOf(refused.copy(handover = refused.handover.copy(syncErrorCode = "UNEXPECTED")))
+        assertFalse(vm.uiState.value.canResubmit)
     }
 
     @Test
@@ -111,7 +121,7 @@ class HandoverSuccessViewModelTest {
                 return Outcome.Success(Unit)
             }
         }
-        val failed = recorded.copy(handover = handover("h1", syncState = SyncState.Failed), acknowledgements = recorded.acknowledgements + answer)
+        val failed = recorded.copy(handover = handover("h1", syncState = SyncState.Failed, syncErrorCode = "ASSET_NOT_AVAILABLE"), acknowledgements = recorded.acknowledgements + answer)
         fake.handovers.value = listOf(failed)
         val dropped = viewModel(back, isResponse = true)
         dropped.discard()

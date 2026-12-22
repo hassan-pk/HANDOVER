@@ -78,7 +78,7 @@ class TabsViewModelTest {
             details(handover(key = "waiting-for-me", receiver = me)),
             details(handover(key = "sent-by-me", sender = me, initiatedBy = me, receiver = "x")),
             details(handover(key = "unsent", id = null, sender = me, initiatedBy = me, receiver = "x", syncState = SyncState.Pending)),
-            details(handover(key = "refused", id = null, sender = me, initiatedBy = me, receiver = "x", syncState = SyncState.Failed)),
+            details(handover(key = "refused", id = null, sender = me, initiatedBy = me, receiver = "x", syncState = SyncState.Failed, syncErrorCode = "ASSET_NOT_AVAILABLE")),
             details(handover(key = "done", status = HandoverStatus.Completed, receiver = me)),
         )
         val vm = HandoversViewModel(SavedStateHandle(), handovers, assets).also { collect(it.uiState) }
@@ -244,19 +244,20 @@ class TabsViewModelTest {
 
     @Test
     fun `home shows unsent and refused work, refused first`() = runTest {
-        unsent.work.value = UnsentWork(waiting = 1, refused = 2)
+        unsent.work.value = UnsentWork(waiting = 1, refused = 3, unexplained = 1)
         handovers.handovers.value = listOf(
             details(handover(key = "new", receiver = me)),
-            details(handover(key = "refused", id = null, sender = me, receiver = "x", syncState = SyncState.Failed)),
+            details(handover(key = "refused", id = null, sender = me, receiver = "x", syncState = SyncState.Failed, syncErrorCode = "ASSET_NOT_AVAILABLE")),
         )
         assets.assets.value = listOf(
             asset("a-waiting").copy(syncState = SyncState.Pending),
-            asset("a-refused").copy(syncState = SyncState.Failed),
+            asset("a-trouble").copy(syncState = SyncState.Failed, syncErrorCode = "UNEXPECTED"),
+            asset("a-refused").copy(syncState = SyncState.Failed, syncErrorCode = "ASSET_TAG_TAKEN"),
             asset("a-recorded"),
         )
         val state = home().also { collect(it.uiState) }.uiState.value
-        assertEquals(UnsentWork(1, 2), state.unsent)
-        assertEquals(listOf("refused", "a-refused", "a-waiting"), state.unsentItems.map { it.key })
+        assertEquals(UnsentWork(1, 3, 1), state.unsent)
+        assertEquals(listOf("refused", "a-refused", "a-trouble", "a-waiting"), state.unsentItems.map { it.key })
         assertEquals(listOf("refused", "new"), state.waiting.map { it.key })
     }
 
@@ -279,7 +280,7 @@ class TabsViewModelTest {
 
     @Test
     fun `handovers are found by asset, tag, person and receipt number in every list`() = runTest {
-        val laptop = handover(key = "laptop", receiver = me).copy(assetName = "Dell XPS 13", assetTag = "LAP-7", assetCategory = "Laptop")
+        val laptop = handover(key = "laptop", receiver = me).copy(assetName = "Dell XPS 13", assetTag = "LAP-7", assetSerialNumber = "5CD1234XYZ", assetCategory = "Laptop")
         val done = handover(key = "done", status = HandoverStatus.Completed, receiver = me)
             .copy(assetName = "Drill", assetTag = "TL-1", receiverName = "Omar Said", receiptNumber = "HO-2026-000214")
         handovers.handovers.value = listOf(details(laptop), details(done))
@@ -295,6 +296,7 @@ class TabsViewModelTest {
         assertEquals(waiting, found(" laptop  lap-7 "))
         assertEquals(completed, found("omar drill"))
         assertEquals(completed, found("000214"))
+        assertEquals(waiting, found("5cd1234"))
         assertEquals(emptyMap<HandoverSegment, Int>(), found("omar xps"))
         assertEquals(waiting + completed, found(""))
     }
@@ -313,14 +315,18 @@ class TabsViewModelTest {
 
     @Test
     fun `an unsent or refused handover never says it waits for a response`() {
-        fun label(id: String?, state: SyncState, receiver: String = "x") =
-            handover(id = id, sender = me, receiver = receiver, syncState = state).stateLabelRes(me, Instant.parse("2026-12-11T10:00:00Z"))
+        fun label(id: String?, state: SyncState, receiver: String = "x", code: String? = "ASSET_NOT_AVAILABLE".takeIf { state == SyncState.Failed }) =
+            handover(id = id, sender = me, receiver = receiver, syncState = state, syncErrorCode = code).stateLabelRes(me, Instant.parse("2026-12-11T10:00:00Z"))
         assertEquals(R.string.handover_status_pending, label("s1", SyncState.Recorded))
         assertEquals(R.string.state_not_sent, label(null, SyncState.Pending))
         assertEquals(R.string.state_refused, label(null, SyncState.Failed))
         assertEquals(R.string.state_answer_not_sent, label("s1", SyncState.Pending, receiver = me))
         assertEquals(R.string.state_answer_refused, label("s1", SyncState.Failed, receiver = me))
         assertEquals(R.string.state_change_not_sent, label("s1", SyncState.Pending))
+        // "Refused" is only for what the server refused.
+        assertEquals(R.string.state_trouble, label(null, SyncState.Failed, code = "UNEXPECTED"))
+        assertEquals(R.string.state_answer_trouble, label("s1", SyncState.Failed, receiver = me, code = "AUTH"))
+        assertEquals(R.string.state_change_trouble, label("s1", SyncState.Failed, code = null))
         // Three days later nobody can answer it anymore.
         val late = Instant.parse("2026-12-20T00:00:00Z")
         assertEquals(R.string.handover_status_expired, handover(receiver = me).stateLabelRes(me, late))

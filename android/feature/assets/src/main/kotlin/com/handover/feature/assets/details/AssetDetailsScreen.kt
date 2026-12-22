@@ -421,11 +421,15 @@ private fun SyncBanner(asset: Asset, canManage: Boolean, onRetry: () -> Unit, on
         SyncState.Pending -> ReceiptStatusBanner(ReceiptSyncState.SavedLocally, detail = stringResource(R.string.assets_sync_pending_detail))
         SyncState.Failed -> Column(verticalArrangement = Arrangement.spacedBy(Spacing.xs)) {
             ReceiptStatusBanner(
-                ReceiptSyncState.Failed,
-                detail = listOfNotNull(
-                    stringResource(R.string.assets_sync_failed_detail, stringResource(syncErrorMessageRes(asset.syncErrorCode))),
-                    if (canManage) stringResource(R.string.assets_sync_failed_hint) else null,
-                ).joinToString(" "),
+                if (asset.isRefused) ReceiptSyncState.Failed else ReceiptSyncState.NotSent,
+                detail = if (asset.isRefused) {
+                    listOfNotNull(
+                        stringResource(R.string.assets_sync_failed_detail, stringResource(syncErrorMessageRes(asset.syncErrorCode))),
+                        if (canManage) stringResource(R.string.assets_sync_failed_hint) else null,
+                    ).joinToString(" ")
+                } else {
+                    stringResource(syncErrorMessageRes(asset.syncErrorCode))
+                },
                 actionLabel = stringResource(R.string.assets_sync_retry),
                 onAction = onRetry,
             )

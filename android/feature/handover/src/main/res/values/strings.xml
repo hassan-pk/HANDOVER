@@ -294,6 +294,9 @@
     <string name="state_answer_refused">Answer refused</string>
     <string name="state_change_not_sent">Change not sent yet</string>
     <string name="state_change_refused">Change refused</string>
+    <string name="state_trouble">Could not be sent</string>
+    <string name="state_answer_trouble">Answer could not be sent</string>
+    <string name="state_change_trouble">Change could not be sent</string>
     <plurals name="problems_open">
         <item quantity="one">%d open problem</item>
         <item quantity="other">%d open problems</item>
@@ -327,6 +330,14 @@
         <item quantity="one">%d refused, needs you</item>
         <item quantity="other">%d refused, need you</item>
     </plurals>
+    <plurals name="home_unsent_trouble">
+        <item quantity="one">%d could not be sent</item>
+        <item quantity="other">%d could not be sent</item>
+    </plurals>
+    <string name="home_unsent_trouble_detail">Open it to try again.</string>
+    <string name="home_trouble">%1$s could not be sent</string>
+    <string name="home_answer_trouble">Your answer about %1$s could not be sent</string>
+    <string name="home_change_trouble">Your change to %1$s could not be sent</string>
     <plurals name="home_unsent_waiting">
         <item quantity="one">%d not sent yet</item>
         <item quantity="other">%d not sent yet</item>

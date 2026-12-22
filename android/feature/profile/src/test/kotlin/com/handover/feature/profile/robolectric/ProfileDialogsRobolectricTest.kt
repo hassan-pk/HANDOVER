@@ -54,6 +54,14 @@ class ProfileDialogsRobolectricTest {
     }
 
     @Test
+    fun aRecordThatFailedWithoutARefusalIsNotCalledRefused() {
+        show(UnsentWork(refused = 3, unexplained = 1))
+        compose.onNodeWithText("Sign out").performScrollTo().performClick()
+        compose.onNodeWithText("Sign out and lose 3 records?").assertIsDisplayed()
+        compose.onNodeWithText("2 records were not accepted by the server and need you. 1 record could not be sent.", substring = true).assertIsDisplayed()
+    }
+
+    @Test
     fun withoutUnsentRecordsTheQuestionIsShort() {
         show(UnsentWork())
         compose.onNodeWithText("Sign out").performScrollTo().performClick()

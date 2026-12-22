@@ -71,12 +71,12 @@ private fun Handover.isPastDeadline(now: Instant): Boolean =
  */
 @StringRes
 internal fun Handover.stateLabelRes(myMemberId: String?, now: Instant = Instant.now()): Int {
-    val failed = syncState == SyncState.Failed
+    fun unsent(waiting: Int, refused: Int, trouble: Int) = if (syncState == SyncState.Pending) waiting else if (isRefused) refused else trouble
     return when {
         syncState == SyncState.Recorded -> if (isPastDeadline(now)) R.string.handover_status_expired else status.labelRes()
-        id == null -> if (failed) R.string.state_refused else R.string.state_not_sent
-        receiverMemberId == myMemberId -> if (failed) R.string.state_answer_refused else R.string.state_answer_not_sent
-        else -> if (failed) R.string.state_change_refused else R.string.state_change_not_sent
+        id == null -> unsent(R.string.state_not_sent, R.string.state_refused, R.string.state_trouble)
+        receiverMemberId == myMemberId -> unsent(R.string.state_answer_not_sent, R.string.state_answer_refused, R.string.state_answer_trouble)
+        else -> unsent(R.string.state_change_not_sent, R.string.state_change_refused, R.string.state_change_trouble)
     }
 }
 
@@ -149,7 +149,7 @@ internal val Handover.receiptSyncState: ReceiptSyncState
     get() = when (syncState) {
         SyncState.Recorded -> ReceiptSyncState.Recorded
         SyncState.Pending -> ReceiptSyncState.SavedLocally
-        SyncState.Failed -> ReceiptSyncState.Failed
+        SyncState.Failed -> if (isRefused) ReceiptSyncState.Failed else ReceiptSyncState.NotSent
     }
 
 private val DateTimeFormat: DateTimeFormatter = DateTimeFormatter.ofLocalizedDateTime(FormatStyle.MEDIUM, FormatStyle.SHORT)

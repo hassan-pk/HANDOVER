@@ -57,6 +57,7 @@ import com.handover.feature.handover.home.HomeScreen
 import com.handover.feature.handover.home.HomeUiState
 import com.handover.feature.handover.home.UnsentItem
 import com.handover.feature.handover.home.UnsentList
+import com.handover.feature.handover.home.UnsentState
 import com.handover.feature.handover.list.HandoversScreen
 import com.handover.feature.handover.list.HandoversUiState
 import com.handover.feature.handover.respond.InspectionForm
@@ -161,7 +162,7 @@ class HandoverScreensRobolectricTest : ScreenTest() {
     @Test
     fun handovers() = list(
         "handovers", HandoverSegment.NeedsMyAction,
-        listOf(macBook, of("h2", "Hilti TE 30", "TL-0007", "Omar Said", "Daniel Meyer", sync = SyncState.Failed).copy(id = null)),
+        listOf(macBook, of("h2", "Hilti TE 30", "TL-0007", "Omar Said", "Daniel Meyer", sync = SyncState.Failed).copy(id = null, syncErrorCode = "ASSET_NOT_AVAILABLE")),
     )
 
     @Test
@@ -284,7 +285,7 @@ class HandoverScreensRobolectricTest : ScreenTest() {
 
     @Test
     fun homeUnsent() = draw("home-unsent") {
-        val refused = of("h2", "Hilti TE 30", "TL-0007", "Sara Haddad", "Omar Said", sync = SyncState.Failed)
+        val refused = of("h2", "Hilti TE 30", "TL-0007", "Sara Haddad", "Omar Said", sync = SyncState.Failed).copy(syncErrorCode = "ASSET_NOT_AVAILABLE")
         HomeScreen(
             busyHome.copy(waiting = listOf(refused, macBook), localPendingActions = 2, unsent = UnsentWork(waiting = 3, refused = 1), refreshError = AppError.Network),
             homeActions, onRefresh = {}, hour = 9,
@@ -295,8 +296,8 @@ class HandoverScreensRobolectricTest : ScreenTest() {
     fun unsentList() = draw("home-unsent-list") {
         UnsentList(
             listOf(
-                UnsentItem("h2", "Hilti TE 30", "TL-0007", "Power tool", isAsset = false, isRefused = true),
-                UnsentItem("a1", "Dell XPS 13", null, "Laptop", isAsset = true, isRefused = false),
+                UnsentItem("h2", "Hilti TE 30", "TL-0007", "Power tool", isAsset = false, state = UnsentState.Refused),
+                UnsentItem("a1", "Dell XPS 13", null, "Laptop", isAsset = true, state = UnsentState.Waiting),
             ),
         ) {}
     }
@@ -344,6 +345,35 @@ class HandoverScreensRobolectricTest : ScreenTest() {
         )
 
     @Test
+    fun troubleOnHome() {
+        val stuck = of("h2", "Hilti TE 30", "TL-0007", "Omar Said", "Daniel Meyer", sync = SyncState.Failed).copy(id = null, syncErrorCode = "UNEXPECTED")
+        draw("home-trouble") {
+            HomeScreen(
+                busyHome.copy(waiting = listOf(stuck), localPendingActions = 1, unsent = UnsentWork(waiting = 1, refused = 2, unexplained = 1)),
+                homeActions, onRefresh = {}, hour = 9,
+            )
+        }
+        compose.onNodeWithText("Hilti TE 30 could not be sent").assertExists()
+        compose.onNodeWithText("1 refused, needs you").assertExists()
+        compose.onNodeWithText("1 could not be sent").assertExists()
+    }
+
+    @Test
+    fun troubleAfterSending() {
+        success("success-trouble", waiting.copy(handover = macBook.copy(id = null, syncState = SyncState.Failed, syncErrorCode = "UNEXPECTED")), isResponse = false)
+        compose.onNodeWithText("Could not be sent").assertExists()
+        compose.onNodeWithText("Retry").assertExists()
+        compose.onNodeWithText("Edit and resubmit").assertDoesNotExist()
+    }
+
+    @Test
+    fun troubleInTheDetails() {
+        details("details-trouble", waiting.copy(handover = macBook.copy(id = null, senderMemberId = me, initiatedBy = me, syncState = SyncState.Failed, syncErrorCode = "UNEXPECTED")))
+        compose.onNodeWithText("Retry").assertExists()
+        compose.onNodeWithText("Refused").assertDoesNotExist()
+    }
+
+    @Test
     fun aFailedRefreshIsAlwaysSaid() {
         compose.setContent {
             HandoverTheme { HandoversScreen(HandoversUiState(isLoading = false, refreshError = AppError.Unexpected()), {}, {}, {}, {}, {}) }
@@ -354,7 +384,7 @@ class HandoverScreensRobolectricTest : ScreenTest() {
     @Test
     fun unsentWorkOpensAListThatLeadsToIt() {
         val opened = mutableListOf<String>()
-        val item = UnsentItem("h2", "Hilti TE 30", "TL-0007", "Power tool", isAsset = false, isRefused = true)
+        val item = UnsentItem("h2", "Hilti TE 30", "TL-0007", "Power tool", isAsset = false, state = UnsentState.Refused)
         compose.setContent {
             HandoverTheme(reduceMotion = true) {
                 HomeScreen(
@@ -396,7 +426,7 @@ class HandoverScreensRobolectricTest : ScreenTest() {
 
     @Test
     fun aTicketNamesItsStateOnce() {
-        val refused = of("h2", "Hilti TE 30", "TL-0007", "Omar Said", "Daniel Meyer", sync = SyncState.Failed).copy(id = null)
+        val refused = of("h2", "Hilti TE 30", "TL-0007", "Omar Said", "Daniel Meyer", sync = SyncState.Failed).copy(id = null, syncErrorCode = "ASSET_NOT_AVAILABLE")
         compose.setContent {
             HandoverTheme(reduceMotion = true) { HandoversScreen(HandoversUiState(isLoading = false, handovers = listOf(refused), myMemberId = me), {}, {}, {}, {}, {}) }
         }

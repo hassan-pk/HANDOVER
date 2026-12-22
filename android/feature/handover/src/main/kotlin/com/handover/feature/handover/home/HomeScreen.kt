@@ -339,14 +339,24 @@ private fun HomeSkeleton(modifier: Modifier = Modifier) {
 /** What the server does not have: refused first, because only the user can solve that. */
 @Composable
 private fun UnsentLines(unsent: UnsentWork, onOpen: () -> Unit, modifier: Modifier = Modifier) {
+    val refused = unsent.refused - unsent.unexplained
     HoListGroup(
         modifier,
         listOfNotNull(
-            if (unsent.refused == 0) null else ({
+            if (refused == 0) null else ({
                 HoListRow(
                     HoIcons.Error,
-                    pluralStringResource(R.plurals.home_unsent_refused, unsent.refused, unsent.refused),
+                    pluralStringResource(R.plurals.home_unsent_refused, refused, refused),
                     subtitle = stringResource(R.string.home_unsent_refused_detail),
+                    tint = MaterialTheme.colorScheme.error,
+                    onClick = onOpen,
+                )
+            }),
+            if (unsent.unexplained == 0) null else ({
+                HoListRow(
+                    HoIcons.Error,
+                    pluralStringResource(R.plurals.home_unsent_trouble, unsent.unexplained, unsent.unexplained),
+                    subtitle = stringResource(R.string.home_unsent_trouble_detail),
                     tint = MaterialTheme.colorScheme.error,
                     onClick = onOpen,
                 )
@@ -399,8 +409,14 @@ internal fun UnsentList(items: List<UnsentItem>, onOpen: (UnsentItem) -> Unit) {
                         color = MaterialTheme.colorScheme.onSurfaceVariant,
                     )
                     StatusChip(
-                        stringResource(if (item.isRefused) R.string.state_refused else R.string.state_not_sent),
-                        if (item.isRefused) StatusTone.Error else StatusTone.Warning,
+                        stringResource(
+                            when (item.state) {
+                                UnsentState.Refused -> R.string.state_refused
+                                UnsentState.Trouble -> R.string.state_trouble
+                                UnsentState.Waiting -> R.string.state_not_sent
+                            },
+                        ),
+                        if (item.state == UnsentState.Waiting) StatusTone.Warning else StatusTone.Error,
                     )
                 }
             }
@@ -426,9 +442,10 @@ private fun WaitingHandover(handover: Handover, uiState: HomeUiState, actions: H
     Column(verticalArrangement = Arrangement.spacedBy(Spacing.xs)) {
         Text(
             when {
-                failed && handover.id == null -> stringResource(R.string.home_not_recorded, item)
-                failed && handover.receiverMemberId == myId -> stringResource(R.string.home_answer_not_recorded, item)
-                failed -> stringResource(R.string.home_change_not_recorded, item)
+                failed && handover.id == null -> stringResource(if (handover.isRefused) R.string.home_not_recorded else R.string.home_trouble, item)
+                failed && handover.receiverMemberId == myId ->
+                    stringResource(if (handover.isRefused) R.string.home_answer_not_recorded else R.string.home_answer_trouble, item)
+                failed -> stringResource(if (handover.isRefused) R.string.home_change_not_recorded else R.string.home_change_trouble, item)
                 handover.type == HandoverType.Return -> stringResource(R.string.home_returning_you, sender, item)
                 else -> stringResource(R.string.home_handing_you, sender, item)
             },

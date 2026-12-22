@@ -47,7 +47,7 @@ data class HandoverSuccessUiState(
     val handover: Handover? get() = details?.handover
 
     /** A refused submission from this device becomes a draft again; anything else can be retried. */
-    val canResubmit: Boolean get() = !isResponse && handover?.id == null
+    val canResubmit: Boolean get() = !isResponse && handover?.let { it.id == null && !it.canBeSentAgain } == true
 }
 
 /**

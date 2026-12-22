@@ -93,6 +93,20 @@ class HandoverDetailsViewModelTest {
     }
 
     @Test
+    fun `a submission that failed without a refusal is sent again as it is`() = runTest {
+        fun failed(code: String) = details(handover(id = null, sender = "me", receiver = "x", syncState = SyncState.Failed, syncErrorCode = code))
+        repository.settings.value = handoverSettings(myMemberId = "me")
+        repository.handovers.value = listOf(failed("UNEXPECTED"))
+        val vm = viewModel()
+        assertFalse(vm.uiState.value.canResubmit)
+        assertTrue(vm.uiState.value.canRetry)
+
+        // A photo that is gone from the phone stays gone: only a corrected handover can be sent.
+        repository.handovers.value = listOf(failed("FILE_MISSING"))
+        assertTrue(vm.uiState.value.canResubmit)
+    }
+
+    @Test
     fun `a handover not on this device is fetched and opening it reads its notifications`() = runTest {
         repository.refreshHandoverResult = Outcome.Failure(AppError.Rule(RuleCode.NotHandoverParty))
         val vm = viewModel("server-9")
@@ -143,7 +157,7 @@ class HandoverDetailsViewModelTest {
 
     @Test
     fun `discarding says when it failed and stays on a handover the server had after all`() = runTest {
-        val unsent = handover(id = null, sender = "me", receiver = "x", syncState = SyncState.Failed)
+        val unsent = handover(id = null, sender = "me", receiver = "x", syncState = SyncState.Failed, syncErrorCode = "ASSET_NOT_AVAILABLE")
         repository.handovers.value = listOf(details(unsent))
         repository.discardResult = Outcome.Failure(AppError.Network)
         val vm = viewModel()

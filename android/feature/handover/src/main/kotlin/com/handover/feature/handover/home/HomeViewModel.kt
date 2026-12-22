@@ -40,7 +40,9 @@ import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 
 /** An asset or handover on this device that the server does not have, or that it refused. */
-data class UnsentItem(val key: String, val name: String?, val tag: String?, val category: String?, val isAsset: Boolean, val isRefused: Boolean)
+data class UnsentItem(val key: String, val name: String?, val tag: String?, val category: String?, val isAsset: Boolean, val state: UnsentState)
+
+enum class UnsentState { Refused, Trouble, Waiting }
 
 data class HomeUiState(
     val isLoading: Boolean = true,
@@ -219,9 +221,15 @@ class HomeViewModel @Inject constructor(
 
 private fun unsentItems(handovers: List<Handover>, assets: List<Asset>): List<UnsentItem> =
     (
-        handovers.map { UnsentItem(it.key, it.assetName, it.assetTag, it.assetCategory, isAsset = false, isRefused = it.syncState == SyncState.Failed) } +
-            assets.map { UnsentItem(it.key, it.name, it.assetTag, it.category, isAsset = true, isRefused = it.syncState == SyncState.Failed) }
-        ).sortedByDescending { it.isRefused }
+        handovers.map { UnsentItem(it.key, it.assetName, it.assetTag, it.assetCategory, isAsset = false, state = unsentState(it.syncState, it.isRefused)) } +
+            assets.map { UnsentItem(it.key, it.name, it.assetTag, it.category, isAsset = true, state = unsentState(it.syncState, it.isRefused)) }
+        ).sortedBy { it.state }
+
+private fun unsentState(sync: SyncState, isRefused: Boolean) = when {
+    isRefused -> UnsentState.Refused
+    sync == SyncState.Failed -> UnsentState.Trouble
+    else -> UnsentState.Waiting
+}
 
 /** When the user last received each asset they hold. */
 internal fun heldSince(completed: List<Handover>, assets: List<Asset>, myMemberId: String?): Map<String, Instant> = buildMap {

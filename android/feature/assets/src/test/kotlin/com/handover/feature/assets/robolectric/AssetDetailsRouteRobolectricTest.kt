@@ -166,6 +166,17 @@ class AssetDetailsRouteRobolectricTest {
     }
 
     @Test
+    fun aChangeThatFailedWithoutARefusalOffersRetryAndBlamesNobody() {
+        show(MemberRole.Manager, SyncState.Failed, "UNEXPECTED")
+
+        compose.onNodeWithText("Could not be sent").performScrollTo().assertExists()
+        compose.onNodeWithText("refused", substring = true, ignoreCase = true).assertDoesNotExist()
+        compose.onNodeWithText("Retry").performScrollTo().performClick()
+        compose.waitForIdle()
+        assertEquals(listOf("a1"), assets.retryCalls)
+    }
+
+    @Test
     fun aDiscardThatFailsOfflineSaysThatNothingWasLost() {
         assets.discardResult = Outcome.Failure(AppError.Network)
         show(MemberRole.Manager, SyncState.Failed, "ASSET_TAG_TAKEN")

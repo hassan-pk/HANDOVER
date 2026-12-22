@@ -52,8 +52,11 @@ enum class ReceiptSyncState {
     /** Confirmed by the server. */
     Recorded,
 
-    /** The server rejected it or it could not be sent; the user must act. */
+    /** The server refused it; the user must act. */
     Failed,
+
+    /** It could not be sent, for a reason that is not known; the user can try again. */
+    NotSent,
 }
 
 /**
@@ -76,6 +79,7 @@ fun ReceiptStatusBanner(
         ReceiptSyncState.SavedLocally -> Triple(StatusTone.Warning, HoIcons.CloudOff, R.string.ui_receipt_saved_locally)
         ReceiptSyncState.Recorded -> Triple(StatusTone.Success, HoIcons.CheckCircle, R.string.ui_receipt_recorded)
         ReceiptSyncState.Failed -> Triple(StatusTone.Error, HoIcons.Error, R.string.ui_receipt_failed)
+        ReceiptSyncState.NotSent -> Triple(StatusTone.Error, HoIcons.Error, R.string.ui_receipt_not_sent)
     }
     val colors = tone.colors()
     // "Not sent yet" → "Recorded": the colours blend, the icon swaps with a small pop and the

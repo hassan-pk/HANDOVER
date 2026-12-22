@@ -480,7 +480,7 @@ private fun HandoverAcknowledgement.isNotOnRecord(handover: Handover) = acknowle
 private fun Handover.noTimeRes(): Int = when (syncState) {
     SyncState.Recorded -> R.string.details_time_not_recorded
     SyncState.Pending -> R.string.state_not_sent
-    SyncState.Failed -> R.string.state_refused
+    SyncState.Failed -> if (isRefused) R.string.state_refused else R.string.state_trouble
 }
 
 @Composable
@@ -602,7 +602,7 @@ private fun HandoverDetailsUiState.removeLabelRes(): Int = when {
     else -> R.string.details_remove_change
 }
 
-/** Shown until the server has the handover: "not sent yet" or "Refused", with what the user can do. */
+/** Shown until the server has the handover: "Not sent yet", "Refused" or "Could not be sent", with what the user can do. */
 @Composable
 private fun RecordBanner(handover: Handover, uiState: HandoverDetailsUiState, actions: DetailsActions, onDiscard: () -> Unit) {
     when (handover.syncState) {

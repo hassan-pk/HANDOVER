@@ -106,8 +106,15 @@ class AssetsListRobolectricTest {
 
     @Test
     fun aRefusedAssetSaysSo() {
-        show { copy(assets = listOf(asset("a1", name = "Drill", syncState = SyncState.Failed))) }
+        show { copy(assets = listOf(asset("a1", name = "Drill", syncState = SyncState.Failed).copy(syncErrorCode = "ASSET_TAG_TAKEN"))) }
         compose.onNodeWithText("Refused").assertIsDisplayed()
+    }
+
+    @Test
+    fun anAssetThatFailedWithoutARefusalIsNotCalledRefused() {
+        show { copy(assets = listOf(asset("a1", name = "Drill", syncState = SyncState.Failed).copy(syncErrorCode = "UNEXPECTED"))) }
+        compose.onNodeWithText("Could not be sent").assertIsDisplayed()
+        compose.onNodeWithText("Refused").assertDoesNotExist()
     }
 
     @Test

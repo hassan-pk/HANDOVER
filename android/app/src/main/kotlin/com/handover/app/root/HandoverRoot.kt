@@ -167,7 +167,7 @@ internal fun LoadFailed(state: RootState.LoadFailed, unsent: UnsentWork, onRetry
     }
     if (confirmSignOut) {
         SignOutDialog(
-            unsent.waiting, unsent.refused,
+            unsent.waiting, unsent.refused, unsent.unexplained,
             onSignOut = {
                 confirmSignOut = false
                 onSignOut()

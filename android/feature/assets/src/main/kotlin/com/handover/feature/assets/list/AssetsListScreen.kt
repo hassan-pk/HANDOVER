@@ -247,7 +247,7 @@ private fun AssetRow(asset: Asset, isPending: Boolean, matchedSerial: String?, o
         if (asset.isArchived) add(stringResource(R.string.assets_archived) to StatusTone.Neutral)
         when (asset.syncState) {
             SyncState.Pending -> add(stringResource(R.string.assets_sync_pending) to StatusTone.Warning)
-            SyncState.Failed -> add(stringResource(R.string.assets_sync_failed) to StatusTone.Error)
+            SyncState.Failed -> add(stringResource(if (asset.isRefused) R.string.assets_sync_failed else R.string.assets_sync_trouble) to StatusTone.Error)
             SyncState.Recorded -> Unit
         }
     }

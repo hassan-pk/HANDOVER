@@ -109,6 +109,7 @@
     <string name="ui_receipt_saved_on_device">Saved on this device.</string>
     <string name="ui_receipt_recorded">Recorded</string>
     <string name="ui_receipt_failed">Refused</string>
+    <string name="ui_receipt_not_sent">Could not be sent</string>
 
     <string name="action_back">Back</string>
 
@@ -186,6 +187,10 @@
     <plurals name="sign_out_refused">
         <item quantity="one">%1$d record was not accepted by the server and needs you.</item>
         <item quantity="other">%1$d records were not accepted by the server and need you.</item>
+    </plurals>
+    <plurals name="sign_out_unexplained">
+        <item quantity="one">%1$d record could not be sent.</item>
+        <item quantity="other">%1$d records could not be sent.</item>
     </plurals>
     <plurals name="sign_out_loss">
         <item quantity="one">It is only on this phone. Signing out deletes it for good.</item>

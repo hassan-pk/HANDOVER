@@ -49,7 +49,7 @@ fun SetNewPasswordRoute(onDone: () -> Unit, viewModel: SetNewPasswordViewModel =
     )
     if (confirmSignOut) {
         SignOutDialog(
-            unsent.waiting, unsent.refused,
+            unsent.waiting, unsent.refused, unsent.unexplained,
             onSignOut = {
                 confirmSignOut = false
                 viewModel.signOut()
