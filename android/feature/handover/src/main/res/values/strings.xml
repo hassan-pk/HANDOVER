@@ -13,7 +13,7 @@
     <string name="handover_status_cancelled">Cancelled</string>
     <string name="handover_status_expired">Expired</string>
     <string name="handover_decision_confirmed">Accepted, nothing to report</string>
-    <string name="handover_decision_with_discrepancies">Accepted with discrepancies</string>
+    <string name="handover_decision_with_problems">Accepted with problems</string>
     <string name="handover_decision_rejected">Rejected</string>
     <string name="handover_party_sender">Sender</string>
     <string name="handover_party_receiver">Receiver</string>
@@ -107,7 +107,6 @@
     <string name="respond_inspect_heading">What did you receive?</string>
     <string name="respond_sender_condition">Sender recorded: %1$s</string>
     <string name="respond_missing_reported">What is missing will be reported.</string>
-    <string name="respond_discrepancies">Discrepancies</string>
     <string name="respond_notes_hint">Optional: anything you want to add.</string>
     <string name="respond_decide_heading">Your answer</string>
     <plurals name="respond_summary_problems">
@@ -174,6 +173,7 @@
     <string name="details_accessory_received">Received</string>
     <string name="details_accessory_missing">Missing</string>
     <string name="details_accessory_not_checked">Not checked yet</string>
+    <string name="details_problems">Problems</string>
     <string name="details_discrepancy_accessory">Accessory: %1$s</string>
     <string name="details_discrepancy_reported_by">Reported by %1$s</string>
     <string name="details_discrepancy_resolved">Resolved %1$s. %2$s</string>

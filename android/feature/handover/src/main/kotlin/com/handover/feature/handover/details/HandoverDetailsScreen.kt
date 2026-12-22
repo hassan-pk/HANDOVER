@@ -349,6 +349,8 @@ private fun RecordTicket(details: HandoverDetails, uiState: HandoverDetailsUiSta
     val sender = details.acknowledgement(PartyRole.Sender)
     val receiver = details.acknowledgement(PartyRole.Receiver)
     val signatures = listOfNotNull(sender, receiver).filter { it.signaturePath != null }
+    // The stamp comes down only when the handover ends while the page is open, not on one that ended before.
+    val endedHere = rememberSaveable { !handover.isOnRecord }
     Ticket(
         modifier = modifier.fillMaxWidth(),
         contentPadding = 20.dp,
@@ -360,7 +362,7 @@ private fun RecordTicket(details: HandoverDetails, uiState: HandoverDetailsUiSta
                     TicketConditions(handover, sender, receiver)
                 }
             },
-            if (signatures.isEmpty() && !handover.status.isFinal) null else ({ TicketFoot(handover, signatures, uiState.evidenceFiles) }),
+            if (signatures.isEmpty() && !handover.status.isFinal) null else ({ TicketFoot(handover, endedHere, signatures, uiState.evidenceFiles) }),
         ),
     )
 }
@@ -491,19 +493,22 @@ private fun ConditionTile(label: String, ack: HandoverAcknowledgement?, modifier
     }
 }
 
+/** Ended, and the server has confirmed it. */
+private val Handover.isOnRecord: Boolean get() = status.isFinal && syncState == SyncState.Recorded
+
 /** The signatures, with the stamp at the right beside the last one. */
 @Composable
-private fun TicketFoot(handover: Handover, signatures: List<HandoverAcknowledgement>, files: Map<String, String>) {
-    val isStamped = handover.status.isFinal && handover.syncState == SyncState.Recorded
+private fun TicketFoot(handover: Handover, endedHere: Boolean, signatures: List<HandoverAcknowledgement>, files: Map<String, String>) {
+    val isStamped = handover.isOnRecord
     val large = isLargeText()
     Column(verticalArrangement = Arrangement.spacedBy(Spacing.lg)) {
         signatures.dropLast(1).forEach { Signature(it, files) }
         val last = signatures.lastOrNull()
         Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(Spacing.sm)) {
             Box(Modifier.weight(1f)) { if (last != null) Signature(last, files) }
-            if (isStamped && !large) RecordStamp(handover)
+            if (isStamped && !large) RecordStamp(handover, endedHere)
         }
-        if (isStamped && large) RecordStamp(handover, Modifier.align(Alignment.End))
+        if (isStamped && large) RecordStamp(handover, endedHere, Modifier.align(Alignment.End))
     }
 }
 
@@ -523,11 +528,12 @@ private fun Signature(ack: HandoverAcknowledgement, files: Map<String, String>) 
 }
 
 @Composable
-private fun RecordStamp(handover: Handover, modifier: Modifier = Modifier) = Stamp(
+private fun RecordStamp(handover: Handover, fresh: Boolean, modifier: Modifier = Modifier) = Stamp(
     stringResource(handover.status.labelRes()),
     date = formatDate(handover.endedAt),
     color = handover.status.tone.colors().onContainer,
     modifier = modifier.padding(vertical = Spacing.md),
+    fresh = fresh,
 )
 
 @Composable
@@ -699,7 +705,7 @@ private fun Accessories(details: HandoverDetails) {
 @Composable
 private fun Discrepancies(details: HandoverDetails) {
     if (details.discrepancies.isEmpty()) return
-    Section(stringResource(R.string.respond_discrepancies)) {
+    Section(stringResource(R.string.details_problems)) {
         details.discrepancies.forEach { discrepancy ->
             HoCard {
                 Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(Spacing.sm)) {

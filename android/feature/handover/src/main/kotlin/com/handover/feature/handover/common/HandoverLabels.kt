@@ -89,7 +89,7 @@ internal fun Handover.stateTone(now: Instant = Instant.now()): StatusTone = when
 @StringRes
 internal fun AckDecision.labelRes(): Int = when (this) {
     AckDecision.Confirmed -> R.string.handover_decision_confirmed
-    AckDecision.AcceptedWithDiscrepancies -> R.string.handover_decision_with_discrepancies
+    AckDecision.AcceptedWithDiscrepancies -> R.string.handover_decision_with_problems
     AckDecision.Rejected -> R.string.handover_decision_rejected
 }
 
