@@ -6,6 +6,8 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.focus.FocusRequester
+import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.input.InputMode
 import androidx.compose.ui.input.InputModeManager
 import androidx.compose.ui.input.key.Key
@@ -25,7 +27,6 @@ import androidx.compose.ui.test.performKeyInput
 import androidx.compose.ui.test.performSemanticsAction
 import androidx.compose.ui.test.performTouchInput
 import androidx.compose.ui.test.pressKey
-import androidx.compose.ui.test.requestFocus
 import androidx.compose.ui.test.swipe
 import androidx.compose.ui.unit.Density
 import androidx.compose.ui.unit.dp
@@ -36,8 +37,10 @@ import org.junit.Assert.assertTrue
 import org.junit.Rule
 import org.junit.Test
 import org.junit.runner.RunWith
+import org.robolectric.annotation.GraphicsMode
 
 @RunWith(AndroidJUnit4::class)
+@GraphicsMode(GraphicsMode.Mode.NATIVE)
 class SlideToConfirmRobolectricTest {
 
     @get:Rule
@@ -117,14 +120,15 @@ class SlideToConfirmRobolectricTest {
     @Test
     fun aKeyboardConfirmsWithEnterTwice() {
         lateinit var input: InputModeManager
+        val focus = FocusRequester()
         compose.setContent {
             input = LocalInputModeManager.current
             HandoverTheme(reduceMotion = false) {
-                SlideToConfirm("Slide to accept", "Accept", { confirmed++ }, tapAgainText = "Tap again to accept")
+                SlideToConfirm("Slide to accept", "Accept", { confirmed++ }, Modifier.focusRequester(focus), tapAgainText = "Tap again to accept")
             }
         }
         compose.runOnIdle { input.requestInputMode(InputMode.Keyboard) }
-        compose.onNodeWithContentDescription("Slide to accept").requestFocus()
+        compose.runOnIdle { focus.requestFocus() }
         compose.waitForIdle()
         compose.mainClock.autoAdvance = false
         compose.onNodeWithContentDescription("Slide to accept").performKeyInput { pressKey(Key.Enter) }

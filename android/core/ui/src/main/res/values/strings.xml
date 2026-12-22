@@ -41,6 +41,7 @@
     <string name="ui_discrepancy_description_error">Write a few words about it.</string>
     <string name="ui_discrepancy_question">Anything wrong?</string>
     <string name="ui_discrepancy_open">Report a problem</string>
+    <string name="ui_discrepancy_open_explain">Say what happened</string>
     <string name="ui_discrepancy_open_another">Report another problem</string>
     <string name="ui_discrepancy_choose_type">Choose what is wrong.</string>
     <string name="ui_discrepancy_cancel">Cancel</string>

@@ -54,6 +54,7 @@ import com.handover.core.testing.FakeClock
 import com.handover.core.testing.SequentialIdGenerator
 import com.handover.core.testing.data.FakeOrganizationRepository
 import com.handover.core.testing.data.membership
+import java.time.Duration
 import java.time.Instant
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.test.runTest
@@ -585,6 +586,22 @@ class DefaultHandoverRepositoryTest {
 
         assertEquals(mapOf("org-1/draft-1/sender.png" to "/files/draft-1/sender.png"), found)
         assertTrue(remote.calls.isEmpty())
+    }
+
+    @Test
+    fun `the latest draft is the newest one with an asset, other than the open one`() = runTest {
+        assertNull(repository.latestDraft("open"))
+        repository.saveDraft(draft("older"))
+        clock.advance(Duration.ofMinutes(1))
+        repository.saveDraft(draft("newer"))
+        clock.advance(Duration.ofMinutes(1))
+        repository.saveDraft(draft("without-asset").copy(assetKey = null))
+        clock.advance(Duration.ofMinutes(1))
+        repository.saveDraft(draft("open"))
+
+        assertEquals("newer", repository.latestDraft("open")?.draftId)
+        repository.deleteDraft("newer")
+        assertEquals("older", repository.latestDraft("open")?.draftId)
     }
 
     private fun draft(id: String) = HandoverDraft(

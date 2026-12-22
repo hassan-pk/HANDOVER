@@ -59,10 +59,13 @@ import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.unit.dp
 import com.handover.core.designsystem.component.HoActionChip
+import com.handover.core.designsystem.component.HoButton
+import com.handover.core.designsystem.component.HoButtonStyle
 import com.handover.core.designsystem.component.HoCard
 import com.handover.core.designsystem.theme.ConditionScaleColors
 import com.handover.core.designsystem.theme.HandoverTheme
 import com.handover.core.designsystem.theme.Spacing
+import com.handover.core.designsystem.theme.isLargeText
 import com.handover.core.model.AssetCondition
 import com.handover.core.ui.R
 import com.handover.core.ui.accessory.focusOutline
@@ -106,13 +109,14 @@ fun ConditionSelector(
                 Text(stringResource(R.string.ui_condition_new), style = style, color = color)
             }
             if (previous != null && previous != selected) {
-                HoActionChip(
-                    stringResource(R.string.ui_condition_same_as_before, previous.label()),
-                    onClick = { onSelect(previous) },
-                    enabled = enabled,
-                    leadingIcon = Icons.Outlined.History,
-                    modifier = Modifier.padding(top = Spacing.xs),
-                )
+                val same = stringResource(R.string.ui_condition_same_as_before, previous.label())
+                val modifier = Modifier.padding(top = Spacing.xs)
+                if (isLargeText()) {
+                    // A chip has one line and would cut off the condition.
+                    HoButton(same, onClick = { onSelect(previous) }, modifier, style = HoButtonStyle.Text, enabled = enabled)
+                } else {
+                    HoActionChip(same, onClick = { onSelect(previous) }, modifier, enabled = enabled, leadingIcon = Icons.Outlined.History)
+                }
             }
         }
     }

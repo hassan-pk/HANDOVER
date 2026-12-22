@@ -284,11 +284,16 @@ class CreateHandoverViewModelTest {
     }
 
     @Test
-    fun `an unfinished handover can be discarded and is not offered for another asset`() = runTest {
+    fun `an unfinished handover is not offered for another asset`() = runTest {
         handovers.drafts["old"] = oldDraft(assetKey = "a2")
         assertNull(viewModel(withOldDraft, CreateHandoverViewModel.ASSET_KEY_ARG to "a1").uiState.value.unfinished)
+    }
 
+    @Test
+    fun `an unfinished handover can be discarded`() = runTest {
+        handovers.drafts["old"] = oldDraft()
         val vm = viewModel(withOldDraft)
+        assertEquals("old", vm.uiState.value.unfinished?.draftId)
         vm.discardUnfinished()
         assertNull(vm.uiState.value.unfinished)
         assertEquals(listOf("old"), handovers.deletedDrafts)

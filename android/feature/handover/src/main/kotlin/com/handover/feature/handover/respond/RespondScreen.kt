@@ -189,8 +189,8 @@ internal fun RespondScreen(uiState: RespondUiState, actions: RespondActions) {
                         modifier = Modifier.weight(1f),
                     ) { step ->
                         when (step) {
-                            RespondStep.Inspect -> InspectStep(uiState, problem, actions, Modifier.stepFocus(moved))
-                            RespondStep.Decide -> DecideStep(uiState, signature, Modifier.stepFocus(moved))
+                            RespondStep.Inspect -> InspectStep(uiState, problem, actions, moved)
+                            RespondStep.Decide -> DecideStep(uiState, signature, moved)
                         }
                     }
                 }
@@ -298,7 +298,7 @@ private fun RejectSheet(uiState: RespondUiState, onNotesChange: (String) -> Unit
 }
 
 @Composable
-private fun InspectStep(uiState: RespondUiState, problem: DiscrepancyEditorState, actions: RespondActions, titleModifier: Modifier) {
+private fun InspectStep(uiState: RespondUiState, problem: DiscrepancyEditorState, actions: RespondActions, moved: Boolean) {
     val details = uiState.details ?: return
     val handover = details.handover
     val sender = details.acknowledgement(PartyRole.Sender)
@@ -313,7 +313,7 @@ private fun InspectStep(uiState: RespondUiState, problem: DiscrepancyEditorState
         val name = handover.assetName ?: stringResource(R.string.handover_unknown_asset)
         StepTitle(
             stringResource(R.string.respond_inspect_heading),
-            titleModifier,
+            Modifier.stepFocus(moved),
             subtitle = stringResource(R.string.respond_item_from, name, handover.senderName ?: stringResource(R.string.handover_unknown_person)),
         )
         handover.notes?.let { SenderNotes(it) }
@@ -328,6 +328,7 @@ private fun InspectStep(uiState: RespondUiState, problem: DiscrepancyEditorState
                         stringResource(R.string.respond_sender_condition, it.condition.label()),
                         style = MaterialTheme.typography.bodyMedium,
                         color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        textAlign = TextAlign.Center,
                         modifier = Modifier.padding(bottom = Spacing.sm),
                     )
                 }
@@ -379,7 +380,7 @@ private fun SenderNotes(notes: String) {
 }
 
 @Composable
-private fun DecideStep(uiState: RespondUiState, signature: SignaturePadState, titleModifier: Modifier) {
+private fun DecideStep(uiState: RespondUiState, signature: SignaturePadState, moved: Boolean) {
     val handover = uiState.details?.handover ?: return
     val myId = uiState.settings?.myMemberId
     val name = handover.assetName ?: stringResource(R.string.handover_unknown_asset)
@@ -400,7 +401,7 @@ private fun DecideStep(uiState: RespondUiState, signature: SignaturePadState, ti
             val condition = uiState.form.condition?.label()?.lowercase().orEmpty()
             StepTitle(
                 stringResource(if (isReturn) R.string.respond_take_back else R.string.respond_take_over, name),
-                titleModifier,
+                Modifier.stepFocus(moved),
                 subtitle = if (count == 0) {
                     stringResource(R.string.respond_summary_clean, condition)
                 } else {

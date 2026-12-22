@@ -255,12 +255,11 @@ internal fun CreateHandoverScreen(uiState: CreateHandoverUiState, actions: Wizar
                         label = "step",
                         modifier = Modifier.weight(1f),
                     ) { step ->
-                        val title = Modifier.stepFocus(moved)
                         when (step) {
-                            WizardStep.Asset -> AssetStep(uiState, actions, title)
-                            WizardStep.Receiver -> ReceiverStep(uiState, actions, title)
-                            WizardStep.Inspection -> InspectionStep(uiState, newAccessory, actions, title)
-                            WizardStep.Review -> ReviewStep(uiState, signature, actions, title)
+                            WizardStep.Asset -> AssetStep(uiState, actions, moved)
+                            WizardStep.Receiver -> ReceiverStep(uiState, actions, moved)
+                            WizardStep.Inspection -> InspectionStep(uiState, newAccessory, actions, moved)
+                            WizardStep.Review -> ReviewStep(uiState, signature, actions, moved)
                         }
                     }
                 }
@@ -333,7 +332,7 @@ private fun Hint(text: String) {
 // ── Step 1 ────────────────────────────────────────────────────────────────────────────────
 
 @Composable
-private fun AssetStep(uiState: CreateHandoverUiState, actions: WizardActions, title: Modifier) {
+private fun AssetStep(uiState: CreateHandoverUiState, actions: WizardActions, moved: Boolean) {
     val query = rememberSyncedTextFieldState(uiState.assetQuery, actions.onAssetQueryChange)
     val candidates = uiState.assetCandidates.filter { !it.isArchived && it.key != uiState.asset?.key }
     val list = rememberLazyListState()
@@ -347,7 +346,7 @@ private fun AssetStep(uiState: CreateHandoverUiState, actions: WizardActions, ti
         contentPadding = PaddingValues(horizontal = Spacing.screen, vertical = Spacing.md),
         verticalArrangement = Arrangement.spacedBy(Spacing.sm),
     ) {
-        item { StepTitle(stringResource(R.string.wizard_asset_heading), title) }
+        item { StepTitle(stringResource(R.string.wizard_asset_heading), Modifier.stepFocus(moved)) }
         if (uiState.unfinished != null && chosen == null) item { UnfinishedCard(uiState.unfinished, actions) }
         if (uiState.hasNoAssets) {
             item {
@@ -468,7 +467,7 @@ private fun TypeCard(type: HandoverType) {
 
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
-private fun ReceiverStep(uiState: CreateHandoverUiState, actions: WizardActions, title: Modifier) {
+private fun ReceiverStep(uiState: CreateHandoverUiState, actions: WizardActions, moved: Boolean) {
     val query = rememberSyncedTextFieldState(uiState.receiverQuery, actions.onReceiverQueryChange)
     val receivers = uiState.filteredReceivers
     val recent = receivers.filter { it.lastHandoverAt != null }
@@ -481,7 +480,7 @@ private fun ReceiverStep(uiState: CreateHandoverUiState, actions: WizardActions,
         item {
             StepTitle(
                 stringResource(if (uiState.type == HandoverType.Return) R.string.wizard_receiver_heading_return else R.string.wizard_receiver_heading),
-                title,
+                Modifier.stepFocus(moved),
             )
         }
         if (uiState.assetPreselected && uiState.unfinished != null) item { UnfinishedCard(uiState.unfinished, actions) }
@@ -547,7 +546,7 @@ private fun ReceiverRow(member: TeamMember, uiState: CreateHandoverUiState, acti
 // ── Step 3 ────────────────────────────────────────────────────────────────────────────────
 
 @Composable
-private fun InspectionStep(uiState: CreateHandoverUiState, newAccessory: TextFieldState, actions: WizardActions, title: Modifier) {
+private fun InspectionStep(uiState: CreateHandoverUiState, newAccessory: TextFieldState, actions: WizardActions, moved: Boolean) {
     val form = uiState.form ?: return
     var showCamera by rememberSaveable { mutableStateOf(false) }
     val notes = rememberSyncedTextFieldState(form.notes, actions.onNotesChange)
@@ -559,7 +558,7 @@ private fun InspectionStep(uiState: CreateHandoverUiState, newAccessory: TextFie
         val receiver = uiState.receiver
         StepTitle(
             stringResource(R.string.wizard_inspection_heading),
-            title,
+            Modifier.stepFocus(moved),
             subtitle = if (asset != null && receiver != null) stringResource(R.string.wizard_going_to, asset.name, receiver.fullName) else null,
         )
         ConditionSelector(
@@ -608,13 +607,13 @@ private fun InspectionStep(uiState: CreateHandoverUiState, newAccessory: TextFie
 // ── Step 4 ────────────────────────────────────────────────────────────────────────────────
 
 @Composable
-private fun ReviewStep(uiState: CreateHandoverUiState, signature: SignaturePadState, actions: WizardActions, title: Modifier) {
+private fun ReviewStep(uiState: CreateHandoverUiState, signature: SignaturePadState, actions: WizardActions, moved: Boolean) {
     val form = uiState.form ?: return
     Column(
         Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(horizontal = Spacing.screen, vertical = Spacing.md),
         verticalArrangement = Arrangement.spacedBy(Spacing.md),
     ) {
-        StepTitle(stringResource(R.string.wizard_review_heading), title)
+        StepTitle(stringResource(R.string.wizard_review_heading), Modifier.stepFocus(moved))
         val asset = uiState.asset
         val receiver = uiState.receiver
         if (asset != null && receiver != null) {

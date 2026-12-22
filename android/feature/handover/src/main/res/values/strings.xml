@@ -77,7 +77,7 @@
     <string name="wizard_inspection_heading">How does it look?</string>
     <string name="wizard_going_to">%1$s, going to %2$s</string>
     <string name="wizard_accessories_count">%1$d of %2$d</string>
-    <string name="wizard_sign_first">Your organization asks for a signature. Sign or type your name to continue.</string>
+    <string name="wizard_sign_first">Sign or type your name to continue.</string>
     <string name="wizard_condition">Condition</string>
     <string name="wizard_accessories">Comes with</string>
     <string name="wizard_photos">Photos</string>
@@ -307,7 +307,7 @@
     <string name="wizard_review_change_what">Change %1$s</string>
     <string name="respond_accept_with_problems">Accept with problems</string>
     <string name="respond_tap_again">Tap again to accept</string>
-    <string name="respond_condition_worse">Sent as %1$s, received as %2$s. You can report what happened below.</string>
+    <string name="respond_condition_worse">Sent as %1$s, received as %2$s.</string>
     <string name="respond_reject_needs_reason">Write a reason to reject.</string>
     <string name="respond_reject_has_problems">Optional: the problems you reported are the reason.</string>
     <string name="success_title_saved">Saved on this phone</string>
@@ -330,4 +330,6 @@
     <string name="success_note_closed">Nothing changed hands.</string>
     <string name="success_sign_again">You will be asked to sign again when you resubmit.</string>
     <string name="success_discard_new">This handover was never recorded. It will be deleted from this phone, with its photos and signature.</string>
+    <string name="success_already_recorded">This had already reached the server. It is on record and stays there.</string>
+    <string name="success_check_offline">Nothing was changed. We first have to ask the server whether it already has this. Go online and try again.</string>
 </resources>

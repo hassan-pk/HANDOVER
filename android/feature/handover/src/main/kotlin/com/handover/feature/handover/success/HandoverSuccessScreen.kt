@@ -11,10 +11,10 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
-import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.safeDrawingPadding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.rememberScrollState
@@ -54,6 +54,7 @@ import androidx.compose.ui.unit.dp
 import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import coil3.compose.AsyncImage
+import com.handover.core.common.result.AppError
 import com.handover.core.designsystem.component.ConfettiBurst
 import com.handover.core.designsystem.component.HoButton
 import com.handover.core.designsystem.component.HoButtonStyle
@@ -66,6 +67,7 @@ import com.handover.core.model.HandoverDetails
 import com.handover.core.model.PartyRole
 import com.handover.core.model.SyncState
 import com.handover.core.ui.BottomActions
+import com.handover.core.ui.MessageBanner
 import com.handover.core.ui.StepTitle
 import com.handover.core.ui.label
 import com.handover.core.ui.message
@@ -97,13 +99,13 @@ internal fun HandoverSuccessRoute(
     val uiState by viewModel.uiState.collectAsStateWithLifecycle()
     val snackbarHostState = remember { SnackbarHostState() }
     val event = uiState.event
-    val failure = (event as? SuccessEvent.Failed)?.error?.message()
+    val alreadyRecorded = stringResource(R.string.success_already_recorded)
     LaunchedEffect(event) {
         when (event) {
             null -> return@LaunchedEffect
             is SuccessEvent.Resubmit -> onResubmit(event.draftId)
             SuccessEvent.Discarded -> onDone()
-            is SuccessEvent.Failed -> failure?.let { snackbarHostState.showSnackbar(it) }
+            SuccessEvent.AlreadyRecorded -> snackbarHostState.showSnackbar(alreadyRecorded)
         }
         viewModel.onEventHandled()
     }
@@ -142,7 +144,8 @@ internal fun HandoverSuccessScreen(
                 NotRecorded(uiState, onDone, onViewHandover, onRetry, onResubmit, onDiscard)
             else -> OnRecord(uiState, details, onDone, onViewHandover)
         }
-        SnackbarHost(snackbarHostState, Modifier.align(Alignment.BottomCenter).navigationBarsPadding())
+        // At the top: the buttons are at the bottom.
+        SnackbarHost(snackbarHostState, Modifier.align(Alignment.TopCenter).statusBarsPadding())
     }
 }
 
@@ -360,6 +363,10 @@ private fun NotRecorded(
                     centered = true,
                 )
                 ReceiptStatusBanner(handover.receiptSyncState, detail = stringResource(syncErrorMessageRes(handover.syncErrorCode)))
+                uiState.failure?.let { failure ->
+                    // It may have reached the server, and only the server knows. Nothing was changed; the buttons try again.
+                    MessageBanner(if (failure == AppError.Network) stringResource(R.string.success_check_offline) else failure.message())
+                }
                 if (uiState.canResubmit && uiState.details?.acknowledgement(PartyRole.Sender)?.signaturePath != null) {
                     Text(
                         stringResource(R.string.success_sign_again),

@@ -180,7 +180,6 @@ fun DiscrepancyEditor(
     automatic: List<String> = emptyList(),
 ) {
     val motion = HandoverTheme.motion
-    val any = discrepancies.isNotEmpty() || automatic.isNotEmpty()
     Column(modifier.animateContentSize(motion.size), verticalArrangement = Arrangement.spacedBy(Spacing.sm)) {
         SectionHeader(if (state.isOpen) stringResource(R.string.ui_discrepancy_type_header) else title)
         automatic.forEach { AutomaticCard(it) }
@@ -191,7 +190,13 @@ fun DiscrepancyEditor(
             DiscrepancyForm(state, accessories, enabled, onAdd)
         } else {
             HoButton(
-                stringResource(if (any) R.string.ui_discrepancy_open_another else R.string.ui_discrepancy_open),
+                stringResource(
+                    when {
+                        discrepancies.isNotEmpty() -> R.string.ui_discrepancy_open_another
+                        automatic.isNotEmpty() -> R.string.ui_discrepancy_open_explain
+                        else -> R.string.ui_discrepancy_open
+                    },
+                ),
                 onClick = state::open,
                 style = HoButtonStyle.Secondary,
                 enabled = enabled,
