@@ -18,7 +18,9 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.safeDrawingPadding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.outlined.Close
+import androidx.compose.material.icons.outlined.CloudOff
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.Icon
 import androidx.compose.material3.LocalContentColor
@@ -35,15 +37,17 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.luminance
 import androidx.compose.ui.hapticfeedback.HapticFeedbackType
 import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.res.stringResource
-import androidx.compose.ui.semantics.LiveRegionMode
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.error
-import androidx.compose.ui.semantics.liveRegion
+import androidx.compose.ui.semantics.heading
+import androidx.compose.ui.semantics.isTraversalGroup
 import androidx.compose.ui.semantics.paneTitle
 import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.semantics.traversalIndex
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
 import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
@@ -51,6 +55,7 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.navigation.NavGraphBuilder
 import androidx.navigation.compose.composable
 import com.handover.core.camera.permission.CameraPermissionGate
+import com.handover.core.camera.permission.rememberCameraPermissionState
 import com.handover.core.camera.qr.QrScannerView
 import com.handover.core.designsystem.component.HoButton
 import com.handover.core.designsystem.component.HoButtonStyle
@@ -60,8 +65,10 @@ import com.handover.core.designsystem.icon.HoIcons
 import com.handover.core.designsystem.illustration.ItemArt
 import com.handover.core.designsystem.theme.HandoverTheme
 import com.handover.core.designsystem.theme.Spacing
+import com.handover.core.designsystem.theme.isLargeText
 import com.handover.core.ui.asset.AssetPicture
 import com.handover.core.ui.asset.PictureSize
+import com.handover.core.ui.asset.explanation
 import com.handover.core.ui.label
 import com.handover.core.ui.message
 import com.handover.core.ui.system.ProvideScreenScope
@@ -78,12 +85,17 @@ import kotlinx.serialization.Serializable
 data class ScannerRoute(val token: String? = null)
 
 /**
- * [onAssetResolved] opens the asset and [onHandOver] starts handing it over; the caller should
- * replace the scanner with either.
+ * [onAssetResolved] opens the asset, [onHandOver] starts handing it over and [onRespond] answers a
+ * handover of it; the caller should replace the scanner with any of them.
  */
-fun NavGraphBuilder.scannerScreen(onClose: () -> Unit, onAssetResolved: (assetKey: String) -> Unit, onHandOver: (assetKey: String) -> Unit) {
+fun NavGraphBuilder.scannerScreen(
+    onClose: () -> Unit,
+    onAssetResolved: (assetKey: String) -> Unit,
+    onHandOver: (assetKey: String) -> Unit,
+    onRespond: (handoverKey: String) -> Unit = {},
+) {
     composable<ScannerRoute> {
-        ProvideScreenScope(this) { ScannerRoute(onClose = onClose, onAssetResolved = onAssetResolved, onHandOver = onHandOver) }
+        ProvideScreenScope(this) { ScannerRoute(onClose = onClose, onAssetResolved = onAssetResolved, onHandOver = onHandOver, onRespond = onRespond) }
     }
 }
 
@@ -92,6 +104,7 @@ internal fun ScannerRoute(
     onClose: () -> Unit,
     onAssetResolved: (String) -> Unit,
     onHandOver: (String) -> Unit,
+    onRespond: (String) -> Unit = {},
     viewModel: ScannerViewModel = hiltViewModel(),
 ) {
     val uiState by viewModel.uiState.collectAsStateWithLifecycle()
@@ -102,10 +115,9 @@ internal fun ScannerRoute(
             // The person already chose this asset by opening its link.
             viewModel.onResolvedHandled()
             onAssetResolved(resolved.assetKey)
-        } else {
-            haptics.performHapticFeedback(HapticFeedbackType.Confirm)
         }
     }
+    LaunchedEffect(uiState.found != null) { if (uiState.found != null) haptics.performHapticFeedback(HapticFeedbackType.Confirm) }
     ScannerScreen(
         uiState = uiState,
         onScanned = viewModel::onScanned,
@@ -114,8 +126,12 @@ internal fun ScannerRoute(
         onClose = onClose,
         onOpenAsset = onAssetResolved,
         onHandOver = onHandOver,
+        onRespond = onRespond,
     )
 }
+
+/** What the panel over the camera shows; [spoken] is what a screen reader says when it appears. */
+private class Panel(val spoken: String, val content: @Composable () -> Unit)
 
 @Composable
 internal fun ScannerScreen(
@@ -126,13 +142,20 @@ internal fun ScannerScreen(
     onClose: () -> Unit,
     onOpenAsset: (String) -> Unit,
     onHandOver: (String) -> Unit,
+    onRespond: (String) -> Unit = {},
 ) {
     var cameraFailed by rememberSaveable { mutableStateOf(false) }
     val title = stringResource(R.string.scanner_title)
-    StatusBarIcons(light = true)
-    Box(Modifier.fillMaxSize().background(Color.Black).semantics { paneTitle = title }) {
+    val permission = rememberCameraPermissionState()
+    // On the page that asks for the camera; everything else is on the picture or on black.
+    val onPage = !uiState.fromLink && !permission.isGranted
+    StatusBarIcons(light = !onPage || MaterialTheme.colorScheme.background.luminance() < 0.5f)
+    Box(Modifier.fillMaxSize().background(Color.Black).semantics { paneTitle = title; isTraversalGroup = true }) {
         if (!uiState.fromLink) {
-            CameraPermissionGate(modifier = Modifier.fillMaxSize().background(MaterialTheme.colorScheme.background).safeDrawingPadding()) {
+            CameraPermissionGate(
+                modifier = Modifier.fillMaxSize().background(MaterialTheme.colorScheme.background).safeDrawingPadding(),
+                state = permission,
+            ) {
                 QrScannerView(
                     onScanned = onScanned,
                     enabled = uiState.state == ScanState.Scanning,
@@ -141,55 +164,15 @@ internal fun ScannerScreen(
                 )
             }
         }
-        // Dark enough to be seen on the camera picture and on the permission page.
         HoIconButton(
             HoIcons.Close,
             stringResource(R.string.scanner_close),
             onClose,
-            style = HoIconButtonStyle.Raised,
-            modifier = Modifier.safeDrawingPadding().padding(horizontal = Spacing.lg, vertical = Spacing.sm),
+            style = if (onPage) HoIconButtonStyle.Soft else HoIconButtonStyle.Glass,
+            // Drawn last to be on top, but the first thing on the screen for a screen reader.
+            modifier = Modifier.semantics { isTraversalGroup = true; traversalIndex = -1f }.safeDrawingPadding().padding(horizontal = Spacing.lg, vertical = Spacing.sm),
         )
-        val panel: (@Composable () -> Unit)? = when (val state = uiState.state) {
-            ScanState.Scanning -> if (cameraFailed) {
-                { Message(stringResource(R.string.scanner_failed_title), stringResource(R.string.scanner_camera_failed)) }
-            } else {
-                null
-            }
-            is ScanState.Resolved, ScanState.Resolving -> {
-                {
-                    val found = uiState.found
-                    if (found == null) Resolving() else Found(found, onScanAgain, onOpenAsset, onHandOver)
-                }
-            }
-            ScanState.NotAnAssetCode -> {
-                { Message(stringResource(R.string.scanner_not_asset_title), stringResource(R.string.scanner_not_asset_message), onScanAgain) }
-            }
-            ScanState.NotFound -> {
-                { Message(stringResource(R.string.scanner_not_found_title), stringResource(R.string.scanner_not_found_message), onScanAgain) }
-            }
-            ScanState.OfflineUnknown -> {
-                {
-                    Message(
-                        stringResource(R.string.scanner_offline_title),
-                        stringResource(R.string.scanner_offline_message),
-                        onScanAgain,
-                        retryLabel = stringResource(R.string.scanner_try_again),
-                        onRetry = onRetry,
-                    )
-                }
-            }
-            is ScanState.Failed -> {
-                {
-                    Message(
-                        stringResource(R.string.scanner_failed_title),
-                        state.error.message(),
-                        onScanAgain,
-                        retryLabel = stringResource(R.string.scanner_try_again),
-                        onRetry = onRetry,
-                    )
-                }
-            }
-        }
+        val panel = panelFor(uiState, cameraFailed, onScanAgain, onRetry, onOpenAsset, onHandOver, onRespond)
         val motion = HandoverTheme.motion
         AnimatedVisibility(
             visible = panel != null,
@@ -205,17 +188,73 @@ internal fun ScannerScreen(
                     .background(HandoverTheme.brand.raised, MaterialTheme.shapes.extraLarge)
                     .animateContentSize(motion.size)
                     .padding(18.dp)
-                    .semantics { liveRegion = LiveRegionMode.Polite },
+                    // A pane is announced by its title when it appears and whenever the title changes.
+                    .semantics { shown?.let { paneTitle = it.spoken } },
             ) {
-                CompositionLocalProvider(LocalContentColor provides MaterialTheme.colorScheme.onSurface) { shown?.invoke() }
+                val scheme = MaterialTheme.colorScheme
+                // Quiet buttons have the colour of a raised surface in the dark theme; here they need to stand out from one.
+                MaterialTheme(colorScheme = scheme.copy(surfaceVariant = scheme.surfaceContainerHighest)) {
+                    CompositionLocalProvider(LocalContentColor provides scheme.onSurface) { shown?.content?.invoke() }
+                }
             }
         }
     }
 }
 
-/** What the label belongs to, and the two things people do next. */
 @Composable
-private fun Found(found: FoundAsset, onScanAgain: () -> Unit, onOpenAsset: (String) -> Unit, onHandOver: (String) -> Unit) {
+private fun panelFor(
+    uiState: ScannerUiState,
+    cameraFailed: Boolean,
+    onScanAgain: () -> Unit,
+    onRetry: () -> Unit,
+    onOpenAsset: (String) -> Unit,
+    onHandOver: (String) -> Unit,
+    onRespond: (String) -> Unit,
+): Panel? = when (val state = uiState.state) {
+    ScanState.Scanning -> if (cameraFailed) {
+        messagePanel(stringResource(R.string.scanner_failed_title), stringResource(R.string.scanner_camera_failed))
+    } else {
+        null
+    }
+    is ScanState.Resolved, ScanState.Resolving -> {
+        val found = uiState.found
+        when {
+            found != null -> Panel(listOf(found.asset.name, found.summary()).joinToString(". ")) {
+                Found(found, uiState.isUpToDate, onScanAgain, onOpenAsset, onHandOver, onRespond)
+            }
+            uiState.isMissing -> messagePanel(
+                stringResource(R.string.scanner_missing_title), stringResource(R.string.scanner_missing_message), onScanAgain, onRetry,
+            )
+            else -> Panel(stringResource(R.string.scanner_resolving)) { Resolving() }
+        }
+    }
+    ScanState.NotAnAssetCode -> messagePanel(stringResource(R.string.scanner_not_asset_title), stringResource(R.string.scanner_not_asset_message), onScanAgain)
+    ScanState.NotFound -> messagePanel(stringResource(R.string.scanner_not_found_title), stringResource(R.string.scanner_not_found_message), onScanAgain)
+    ScanState.OfflineUnknown ->
+        messagePanel(stringResource(R.string.scanner_offline_title), stringResource(R.string.scanner_offline_message), onScanAgain, onRetry)
+    is ScanState.Failed -> messagePanel(stringResource(R.string.scanner_failed_title), state.error.message(), onScanAgain, onRetry)
+}
+
+private fun messagePanel(title: String, message: String, onScanAgain: (() -> Unit)? = null, onRetry: (() -> Unit)? = null) =
+    Panel("$title. $message") { Message(title, message, onScanAgain, onRetry) }
+
+/** Who has it and how it is. */
+@Composable
+private fun FoundAsset.summary(): String {
+    val status = asset.holderName?.let { stringResource(R.string.scanner_with, it) } ?: asset.status.label()
+    return stringResource(R.string.scanner_status_condition, status, asset.condition.label().lowercase())
+}
+
+/** What the label belongs to, and what people do next. */
+@Composable
+private fun Found(
+    found: FoundAsset,
+    isUpToDate: Boolean?,
+    onScanAgain: () -> Unit,
+    onOpenAsset: (String) -> Unit,
+    onHandOver: (String) -> Unit,
+    onRespond: (String) -> Unit,
+) {
     val asset = found.asset
     Column(verticalArrangement = Arrangement.spacedBy(Spacing.lg)) {
         Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(14.dp)) {
@@ -226,36 +265,61 @@ private fun Found(found: FoundAsset, onScanAgain: () -> Unit, onOpenAsset: (Stri
                     size = PictureSize.card,
                     modifier = Modifier.sharedAssetPicture(asset.key),
                 )
-                Box(
-                    Modifier.align(Alignment.BottomEnd).offset(6.dp, 6.dp).size(28.dp)
-                        .background(HandoverTheme.brand.raised, CircleShape).padding(3.dp)
-                        .background(HandoverTheme.brand.seal, CircleShape),
-                    contentAlignment = Alignment.Center,
-                ) {
-                    Icon(HoIcons.Check, contentDescription = null, tint = Color.White, modifier = Modifier.size(14.dp))
+                // The tick says "the server confirmed this just now".
+                if (isUpToDate == true) {
+                    Box(
+                        Modifier.align(Alignment.BottomEnd).offset(6.dp, 6.dp).size(28.dp)
+                            .background(HandoverTheme.brand.raised, CircleShape).padding(3.dp)
+                            .background(HandoverTheme.brand.seal, CircleShape),
+                        contentAlignment = Alignment.Center,
+                    ) {
+                        Icon(HoIcons.Check, contentDescription = null, tint = Color.White, modifier = Modifier.size(14.dp))
+                    }
                 }
             }
             Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(Spacing.xxs)) {
-                Text(asset.name, style = MaterialTheme.typography.titleLarge)
-                val status = asset.holderName?.let { stringResource(R.string.scanner_with, it) } ?: asset.status.label()
-                Text(
-                    stringResource(R.string.scanner_status_condition, status, asset.condition.label().lowercase()),
-                    style = MaterialTheme.typography.bodyMedium,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                )
+                Text(asset.name, style = MaterialTheme.typography.titleLarge, modifier = Modifier.semantics { heading() })
+                Text(found.summary(), style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
             }
             HoIconButton(HoIcons.Close, stringResource(R.string.scanner_scan_again), onScanAgain)
         }
-        Row(horizontalArrangement = Arrangement.spacedBy(Spacing.md)) {
-            HoButton(
-                stringResource(R.string.scanner_details),
-                { onOpenAsset(asset.key) },
-                style = if (found.canHandOver) HoButtonStyle.Secondary else HoButtonStyle.Primary,
-                modifier = Modifier.weight(1f),
-            )
-            if (found.canHandOver) {
-                HoButton(stringResource(R.string.scanner_hand_over), { onHandOver(asset.key) }, modifier = Modifier.weight(1.3f))
+        val note = if (found.respondTo != null) stringResource(R.string.scanner_for_you) else found.block?.explanation(found.managers)
+        note?.let { Text(it, style = MaterialTheme.typography.bodyMedium) }
+        if (isUpToDate == false) {
+            Row(horizontalArrangement = Arrangement.spacedBy(Spacing.sm), verticalAlignment = Alignment.CenterVertically) {
+                Icon(Icons.Outlined.CloudOff, contentDescription = null, tint = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.size(20.dp))
+                Text(stringResource(R.string.scanner_may_be_old), style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
             }
+        }
+        FoundActions(found, onOpenAsset, onHandOver, onRespond)
+    }
+}
+
+@Composable
+private fun FoundActions(found: FoundAsset, onOpenAsset: (String) -> Unit, onHandOver: (String) -> Unit, onRespond: (String) -> Unit) {
+    val main: Pair<String, () -> Unit>? = when {
+        found.respondTo != null -> stringResource(R.string.scanner_respond) to { onRespond(found.respondTo) }
+        found.canHandOver -> stringResource(R.string.scanner_hand_over) to { onHandOver(found.asset.key) }
+        else -> null
+    }
+    val details: @Composable (Modifier) -> Unit = {
+        HoButton(
+            stringResource(R.string.scanner_details),
+            { onOpenAsset(found.asset.key) },
+            style = if (main != null) HoButtonStyle.Secondary else HoButtonStyle.Primary,
+            modifier = it,
+        )
+    }
+    when {
+        main == null -> details(Modifier)
+        // The longer label needs the whole width of a small phone.
+        found.respondTo != null || isLargeText() -> Column(verticalArrangement = Arrangement.spacedBy(Spacing.sm)) {
+            HoButton(main.first, main.second)
+            details(Modifier)
+        }
+        else -> Row(horizontalArrangement = Arrangement.spacedBy(Spacing.md)) {
+            details(Modifier.weight(1f))
+            HoButton(main.first, main.second, modifier = Modifier.weight(1.3f))
         }
     }
 }
@@ -272,19 +336,19 @@ private fun Resolving() {
 private fun Message(
     title: String,
     message: String,
-    onScanAgain: (() -> Unit)? = null,
-    retryLabel: String? = null,
-    onRetry: (() -> Unit)? = null,
+    onScanAgain: (() -> Unit)?,
+    onRetry: (() -> Unit)?,
 ) {
     Column(verticalArrangement = Arrangement.spacedBy(Spacing.sm)) {
-        Text(title, style = MaterialTheme.typography.titleLarge)
+        Text(title, style = MaterialTheme.typography.titleLarge, modifier = Modifier.semantics { heading() })
         Text(message, style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
-        if (retryLabel != null && onRetry != null) HoButton(retryLabel, onRetry)
+        if (onRetry != null) HoButton(stringResource(R.string.scanner_try_again), onRetry, modifier = Modifier.padding(top = Spacing.sm))
         if (onScanAgain != null) {
             HoButton(
                 stringResource(R.string.scanner_scan_again),
                 onScanAgain,
                 style = if (onRetry != null) HoButtonStyle.Text else HoButtonStyle.Primary,
+                modifier = if (onRetry != null) Modifier else Modifier.padding(top = Spacing.sm),
             )
         }
     }

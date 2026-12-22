@@ -1,12 +1,15 @@
 package com.handover.feature.assets.list
 
 import androidx.compose.animation.AnimatedContent
+import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
+import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.lazy.LazyColumn
@@ -14,12 +17,14 @@ import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.text.KeyboardOptions
+import androidx.compose.foundation.text.input.TextFieldState
 import androidx.compose.foundation.text.input.clearText
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.outlined.Close
 import androidx.compose.material.icons.outlined.Inventory2
 import androidx.compose.material.icons.outlined.Search
 import androidx.compose.material.icons.outlined.SearchOff
+import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.ExperimentalMaterial3Api
@@ -27,6 +32,7 @@ import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
 import androidx.compose.material3.pulltorefresh.PullToRefreshBox
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
@@ -34,43 +40,56 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.LiveRegionMode
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.liveRegion
+import androidx.compose.ui.semantics.selected
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
 import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.handover.core.designsystem.component.EmptyState
+import com.handover.core.designsystem.component.HoButton
+import com.handover.core.designsystem.component.HoButtonStyle
 import com.handover.core.designsystem.component.HoChip
 import com.handover.core.designsystem.component.HoIconButton
 import com.handover.core.designsystem.component.HoIconButtonStyle
 import com.handover.core.designsystem.component.HoTextField
 import com.handover.core.designsystem.component.ListSkeleton
 import com.handover.core.designsystem.component.StatusTone
+import com.handover.core.designsystem.component.colors
 import com.handover.core.designsystem.icon.HoIcons
 import com.handover.core.designsystem.illustration.ItemArt
 import com.handover.core.designsystem.motion.animateListItem
 import com.handover.core.designsystem.motion.contentStateTransform
 import com.handover.core.designsystem.motion.rememberEntrance
+import com.handover.core.designsystem.motion.revealEnter
+import com.handover.core.designsystem.motion.revealExit
 import com.handover.core.designsystem.motion.riseIn
 import com.handover.core.designsystem.theme.HandoverTheme
 import com.handover.core.designsystem.theme.Spacing
+import com.handover.core.designsystem.theme.isLargeText
 import com.handover.core.model.Asset
 import com.handover.core.model.AssetCondition
 import com.handover.core.model.AssetSort
 import com.handover.core.model.AssetStatus
 import com.handover.core.model.SyncState
-import com.handover.core.ui.MessageBanner
 import com.handover.core.ui.TabHeader
 import com.handover.core.ui.asset.AssetSummaryCard
 import com.handover.core.ui.label
 import com.handover.core.ui.message
 import com.handover.core.ui.rememberSyncedTextFieldState
 import com.handover.core.ui.system.dockClearance
+import com.handover.core.ui.time.momentLabel
 import com.handover.feature.assets.R
+import com.handover.feature.assets.sideInsetsPadding
 import java.io.File
 import java.time.Instant
 import kotlinx.serialization.json.add
@@ -116,23 +135,31 @@ internal data class AssetsListActions(
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 internal fun AssetsListScreen(uiState: AssetsListUiState, actions: AssetsListActions) {
-    Column(Modifier.fillMaxSize().background(MaterialTheme.colorScheme.background)) {
+    // The field owns its text: clearing it here, not when the filter says "empty", never eats a new letter.
+    val search = rememberSyncedTextFieldState(uiState.filter.query, actions.onQueryChange)
+    LaunchedEffect(Unit) {
+        // Android ended the app and brought it back: the field kept its text, the list did not.
+        val text = search.text.toString()
+        if (text.isNotEmpty()) actions.onQueryChange(text)
+    }
+    val onClear = {
+        search.clearText()
+        actions.onClearFilters()
+    }
+    Column(Modifier.fillMaxSize().background(MaterialTheme.colorScheme.background).sideInsetsPadding()) {
         TabHeader(stringResource(R.string.assets_title)) {
             if (uiState.canManage) {
                 HoIconButton(HoIcons.Plus, stringResource(R.string.assets_add), actions.onAddAsset, style = HoIconButtonStyle.Filled)
             }
         }
-        SearchField(uiState.filter.query, actions.onQueryChange)
-        FilterRow(uiState, actions)
-        if (uiState.isOffline) {
-            MessageBanner(
-                stringResource(R.string.assets_offline),
-                isError = false,
-                modifier = Modifier.padding(horizontal = Spacing.screen, vertical = Spacing.xs),
-            )
-        }
+        SearchField(search)
+        // Without any asset on the phone there is nothing to filter, and "All 0" would be a guess.
+        if (uiState.hasAnyAsset) FilterRow(uiState, actions)
+        FilterSummary(uiState, onClear)
+        val error = uiState.refreshError
+        if (error != null && uiState.hasAnyAsset) RefreshNotice(uiState, actions.onRefresh)
         PullToRefreshBox(isRefreshing = uiState.isRefreshing, onRefresh = actions.onRefresh, modifier = Modifier.fillMaxSize()) {
-            AssetsContent(uiState, actions)
+            AssetsContent(uiState, actions, onClear)
         }
     }
 }
@@ -142,14 +169,16 @@ private enum class AssetsContentState { Loading, LoadFailed, Empty, NoMatches, L
 
 private fun AssetsListUiState.contentState(): AssetsContentState = when {
     isLoading -> AssetsContentState.Loading
-    assets.isEmpty() && !hasAnyAsset && refreshError != null && !isOffline -> AssetsContentState.LoadFailed
-    assets.isEmpty() && !hasAnyAsset -> AssetsContentState.Empty
+    !hasAnyAsset && refreshError != null -> AssetsContentState.LoadFailed
+    // "No assets yet" is only true once the server has said so.
+    !hasAnyAsset && refreshedAt == null -> AssetsContentState.Loading
+    !hasAnyAsset -> AssetsContentState.Empty
     assets.isEmpty() -> AssetsContentState.NoMatches
     else -> AssetsContentState.List
 }
 
 @Composable
-private fun AssetsContent(uiState: AssetsListUiState, actions: AssetsListActions) {
+private fun AssetsContent(uiState: AssetsListUiState, actions: AssetsListActions, onClear: () -> Unit) {
     val motion = HandoverTheme.motion
     AnimatedContent(
         targetState = uiState.contentState(),
@@ -157,12 +186,12 @@ private fun AssetsContent(uiState: AssetsListUiState, actions: AssetsListActions
         label = "assets-content",
     ) { state ->
         when (state) {
-            AssetsContentState.Loading -> ListSkeleton(Modifier.padding(horizontal = Spacing.screen))
+            AssetsContentState.Loading -> ListSkeleton()
             AssetsContentState.LoadFailed -> ScrollableState {
                 EmptyState(
                     icon = Icons.Outlined.Inventory2,
                     title = stringResource(R.string.assets_load_failed_title),
-                    message = uiState.refreshError?.message().orEmpty(),
+                    message = if (uiState.isOffline) stringResource(R.string.assets_load_offline) else uiState.refreshError?.message().orEmpty(),
                     actionLabel = stringResource(R.string.assets_try_again),
                     onAction = actions.onRefresh,
                 )
@@ -183,10 +212,7 @@ private fun AssetsContent(uiState: AssetsListUiState, actions: AssetsListActions
                     title = stringResource(R.string.assets_no_matches_title),
                     message = stringResource(R.string.assets_no_matches_message),
                     actionLabel = stringResource(R.string.assets_filter_clear),
-                    onAction = {
-                        actions.onQueryChange("")
-                        actions.onClearFilters()
-                    },
+                    onAction = onClear,
                 )
             }
             AssetsContentState.List -> {
@@ -201,6 +227,8 @@ private fun AssetsContent(uiState: AssetsListUiState, actions: AssetsListActions
                     itemsIndexed(uiState.assets, key = { _, asset -> asset.key }) { index, asset ->
                         AssetRow(
                             asset,
+                            isPending = asset.id in uiState.pendingAssetIds,
+                            matchedSerial = asset.serialMatching(uiState.filter.query),
                             onClick = { actions.onOpenAsset(asset.key) },
                             modifier = Modifier.animateListItem(this, motion).riseIn(entrance, index),
                         )
@@ -218,7 +246,7 @@ private fun ScrollableState(content: @Composable () -> Unit) {
 }
 
 @Composable
-private fun AssetRow(asset: Asset, onClick: () -> Unit, modifier: Modifier = Modifier) {
+private fun AssetRow(asset: Asset, isPending: Boolean, matchedSerial: String?, onClick: () -> Unit, modifier: Modifier = Modifier) {
     val badges = buildList {
         if (asset.isArchived) add(stringResource(R.string.assets_archived) to StatusTone.Neutral)
         when (asset.syncState) {
@@ -237,22 +265,31 @@ private fun AssetRow(asset: Asset, onClick: () -> Unit, modifier: Modifier = Mod
         thumbnail = asset.thumbnailPath?.let(::File),
         assetKey = asset.key,
         badges = badges,
+        detail = matchedSerial?.let { stringResource(R.string.assets_serial, it) },
+        isPending = isPending,
         onClick = onClick,
         modifier = modifier,
     )
 }
 
+/** The serial number when it is why the search found this asset; the row does not show it otherwise. */
+internal fun Asset.serialMatching(query: String): String? {
+    val visible = listOfNotNull(name, assetTag, holderName ?: locationName)
+    return serialNumber?.takeIf { serial ->
+        query.split(Regex("\\s+")).any { term ->
+            term.isNotEmpty() && serial.contains(term, ignoreCase = true) && visible.none { it.contains(term, ignoreCase = true) }
+        }
+    }
+}
+
 @Composable
-private fun SearchField(query: String, onQueryChange: (String) -> Unit) {
-    val state = rememberSyncedTextFieldState(query, onQueryChange)
-    // "Clear filters" empties the query from outside.
-    LaunchedEffect(query.isEmpty()) { if (query.isEmpty()) state.clearText() }
+private fun SearchField(state: TextFieldState) {
     HoTextField(
         state = state,
         label = stringResource(R.string.assets_search),
         modifier = Modifier.padding(horizontal = Spacing.screen, vertical = Spacing.xs),
         leadingIcon = { Icon(HoIcons.Search, contentDescription = null) },
-        trailingIcon = if (query.isEmpty()) {
+        trailingIcon = if (state.text.isEmpty()) {
             null
         } else {
             {
@@ -263,6 +300,80 @@ private fun SearchField(query: String, onQueryChange: (String) -> Unit) {
         },
         keyboardOptions = KeyboardOptions(imeAction = ImeAction.Search),
     )
+}
+
+/** How many assets are shown and because of which filters, wherever the chips are scrolled to. */
+@Composable
+private fun FilterSummary(uiState: AssetsListUiState, onClear: () -> Unit) {
+    val filter = uiState.filter
+    val motion = HandoverTheme.motion
+    AnimatedVisibility(visible = filter.isFiltered && uiState.hasAnyAsset, enter = motion.revealEnter(), exit = motion.revealExit()) {
+        val active = listOfNotNull(
+            filter.query.trim().takeIf { it.isNotEmpty() }?.let { stringResource(R.string.assets_filter_query, it) },
+            filter.status?.label(),
+            filter.category,
+            uiState.locations.firstOrNull { it.id == filter.locationId }?.name,
+            if (filter.includeArchived) stringResource(R.string.assets_filter_with_archived) else null,
+        )
+        Row(
+            Modifier.fillMaxWidth().padding(start = Spacing.screen, end = Spacing.screen - Spacing.lg),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(Spacing.sm),
+        ) {
+            Column(
+                Modifier.weight(1f).semantics(mergeDescendants = true) { liveRegion = LiveRegionMode.Polite },
+            ) {
+                Text(
+                    pluralStringResource(R.plurals.assets_result_count, uiState.registered, uiState.assets.size, uiState.registered),
+                    style = MaterialTheme.typography.titleSmall,
+                )
+                if (active.isNotEmpty()) {
+                    Text(
+                        active.joinToString(", "),
+                        style = MaterialTheme.typography.bodyMedium,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    )
+                }
+            }
+            HoButton(stringResource(R.string.assets_clear), onClear, style = HoButtonStyle.Text, fullWidth = false)
+        }
+    }
+}
+
+/** The list is what this phone knew last: say so after any failed refresh, and offer another try. */
+@Composable
+private fun RefreshNotice(uiState: AssetsListUiState, onRefresh: () -> Unit) {
+    val colors = StatusTone.Info.colors()
+    val text = listOfNotNull(
+        stringResource(if (uiState.isOffline) R.string.assets_offline else R.string.assets_refresh_failed),
+        uiState.refreshedAt?.let { stringResource(R.string.assets_refreshed_at, momentLabel(it)) },
+    ).joinToString(" ")
+    val message: @Composable (Modifier) -> Unit = { modifier ->
+        Text(
+            text,
+            style = MaterialTheme.typography.bodyMedium,
+            color = colors.onContainer,
+            modifier = modifier.semantics { liveRegion = LiveRegionMode.Polite },
+        )
+    }
+    val again: @Composable () -> Unit = {
+        TextButton(onRefresh, enabled = !uiState.isRefreshing, colors = ButtonDefaults.textButtonColors(contentColor = colors.onContainer)) {
+            Text(stringResource(R.string.assets_try_again), style = MaterialTheme.typography.labelLarge)
+        }
+    }
+    val box = Modifier.padding(horizontal = Spacing.screen, vertical = Spacing.xs).fillMaxWidth()
+        .background(colors.container, MaterialTheme.shapes.small).padding(start = 14.dp, end = Spacing.xs, top = Spacing.xs, bottom = Spacing.xs)
+    if (isLargeText()) {
+        Column(box) {
+            message(Modifier.padding(top = Spacing.sm))
+            again()
+        }
+    } else {
+        Row(box, verticalAlignment = Alignment.CenterVertically) {
+            message(Modifier.weight(1f))
+            again()
+        }
+    }
 }
 
 /** Where the assets are, with counts; then category, location, order and the archive. */
@@ -299,7 +410,7 @@ private fun FilterRow(uiState: AssetsListUiState, actions: AssetsListActions) {
             item {
                 MenuChip(
                     label = stringResource(R.string.assets_filter_category),
-                    selectedLabel = filter.category,
+                    selected = filter.category,
                     options = listOf<Pair<String?, String>>(null to any) + uiState.categories.map { it to it },
                     onSelect = actions.onCategoryFilter,
                 )
@@ -309,7 +420,7 @@ private fun FilterRow(uiState: AssetsListUiState, actions: AssetsListActions) {
             item {
                 MenuChip(
                     label = stringResource(R.string.assets_filter_location),
-                    selectedLabel = uiState.locations.firstOrNull { it.id == filter.locationId }?.name,
+                    selected = filter.locationId,
                     options = listOf<Pair<String?, String>>(null to any) + uiState.locations.map { it.id to it.name },
                     onSelect = actions.onLocationFilter,
                 )
@@ -323,7 +434,7 @@ private fun FilterRow(uiState: AssetsListUiState, actions: AssetsListActions) {
             )
             MenuChip(
                 label = stringResource(R.string.assets_sort),
-                selectedLabel = sortLabels.getValue(filter.sort),
+                selected = filter.sort,
                 options = AssetSort.entries.map { it to sortLabels.getValue(it) },
                 onSelect = actions.onSort,
                 highlightSelection = false,
@@ -339,23 +450,23 @@ private fun FilterRow(uiState: AssetsListUiState, actions: AssetsListActions) {
     }
 }
 
-/** A chip that opens a menu of [options]; shows "Label: value" once something is selected. */
+/** A chip that opens a menu of [options]; shows "Label: value" once something is [selected]. */
 @Composable
 private fun <T> MenuChip(
     label: String,
-    selectedLabel: String?,
+    selected: T,
     options: List<Pair<T, String>>,
     onSelect: (T) -> Unit,
     highlightSelection: Boolean = true,
 ) {
     var expanded by rememberSaveable { mutableStateOf(false) }
+    val selectedLabel = if (selected == null) null else options.firstOrNull { it.first == selected }?.second
     Box {
         HoChip(
             if (selectedLabel != null) stringResource(R.string.assets_filter_selected, label, selectedLabel) else label,
             selected = highlightSelection && selectedLabel != null,
             onClick = { expanded = true },
-            role = Role.DropdownList,
-            showTick = false,
+            opensMenu = true,
         )
         DropdownMenu(
             expanded = expanded,
@@ -364,8 +475,11 @@ private fun <T> MenuChip(
             containerColor = HandoverTheme.brand.raised,
         ) {
             options.forEach { (value, text) ->
+                val isSelected = value == selected
                 DropdownMenuItem(
                     text = { Text(text) },
+                    modifier = Modifier.semantics { this.selected = isSelected },
+                    trailingIcon = if (isSelected) ({ Icon(HoIcons.Check, contentDescription = null, modifier = Modifier.size(20.dp)) }) else null,
                     onClick = {
                         expanded = false
                         onSelect(value)

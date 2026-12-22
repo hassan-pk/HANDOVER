@@ -1,12 +1,10 @@
 package com.handover.feature.assets.robolectric
 
-import com.handover.core.testing.data.FakeHandoverRepository
+import androidx.compose.ui.test.assertHasNoClickAction
 import androidx.compose.ui.test.hasAnyAncestor
 import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.isDialog
 import androidx.compose.ui.test.junit4.v2.createComposeRule
-import androidx.compose.ui.test.assertCountEquals
-import androidx.compose.ui.test.onAllNodesWithText
 import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
@@ -17,17 +15,27 @@ import com.handover.core.common.result.AppError
 import com.handover.core.common.result.Outcome
 import com.handover.core.common.result.RuleCode
 import com.handover.core.designsystem.theme.HandoverTheme
+import com.handover.core.model.AssetDetails
+import com.handover.core.model.AssetEvent
+import com.handover.core.model.AssetHistoryEntry
+import com.handover.core.model.HandoverDetails
 import com.handover.core.model.MemberRole
 import com.handover.core.model.SyncState
 import com.handover.core.testing.data.FakeAssetRepository
+import com.handover.core.testing.data.FakeHandoverRepository
 import com.handover.core.testing.data.FakeOrganizationRepository
 import com.handover.core.testing.data.asset
+import com.handover.core.testing.data.handover
 import com.handover.core.testing.data.membership
+import com.handover.feature.assets.details.AssetDetailsActions
 import com.handover.feature.assets.details.AssetDetailsRoute
+import com.handover.feature.assets.details.AssetDetailsScreen
+import com.handover.feature.assets.details.AssetDetailsUiState
 import com.handover.feature.assets.details.AssetDetailsViewModel
 import com.handover.feature.assets.label.AssetLabelExporter
 import com.handover.feature.assets.label.LabelFormat
 import com.handover.feature.assets.label.SharedFile
+import java.time.Instant
 import org.junit.Assert.assertEquals
 import org.junit.Rule
 import org.junit.Test
@@ -47,6 +55,10 @@ class AssetDetailsRouteRobolectricTest {
     private val organizations = FakeOrganizationRepository()
     private var leftScreen = false
 
+    private val handovers = FakeHandoverRepository()
+    private var responded: String? = null
+    private var opened: String? = null
+
     private fun show(role: MemberRole, syncState: SyncState = SyncState.Recorded, syncErrorCode: String? = null, id: String? = "srv-a1") {
         organizations.memberships.value = listOf(membership(role = role))
         assets.assets.value = listOf(asset("a1", name = "MacBook Pro", id = id).copy(syncState = syncState, syncErrorCode = syncErrorCode))
@@ -54,12 +66,55 @@ class AssetDetailsRouteRobolectricTest {
             override suspend fun export(token: String, assetName: String, assetTag: String, format: LabelFormat) =
                 SharedFile("content://labels/x", format.mimeType)
         }
-        val viewModel = AssetDetailsViewModel(SavedStateHandle(mapOf(AssetDetailsViewModel.ASSET_KEY_ARG to "a1")), assets, organizations, exporter, FakeHandoverRepository())
-        compose.setContent { HandoverTheme { AssetDetailsRoute(onBack = { leftScreen = true }, onEdit = {}, onHandOver = {}, onReturn = {}, viewModel = viewModel) } }
+        val viewModel = AssetDetailsViewModel(SavedStateHandle(mapOf(AssetDetailsViewModel.ASSET_KEY_ARG to "a1")), assets, organizations, exporter, handovers)
+        compose.setContent { HandoverTheme { AssetDetailsRoute(onBack = { leftScreen = true }, onEdit = {}, onHandOver = {}, onReturn = {}, onRespond = { responded = it }, onOpenHandover = { opened = it }, viewModel = viewModel) } }
         compose.onNodeWithText("MacBook Pro").assertExists()
     }
 
     private fun inDialog(text: String) = compose.onNode(hasText(text) and hasAnyAncestor(isDialog()))
+
+    private fun offer(receiver: String) {
+        val handover = handover("h1", receiver = receiver).copy(assetId = "srv-a1")
+        handovers.handovers.value = listOf(HandoverDetails(handover, emptyList(), emptyList(), emptyList(), emptyList()))
+    }
+
+    @Test
+    fun anItemHandedToMeCanBeAnsweredHere() {
+        offer(receiver = "member-org-1")
+        show(MemberRole.Member)
+
+        compose.onNodeWithText("Sam Sender is handing you this item.").assertExists()
+        compose.onNodeWithText("Inspect and respond").performClick()
+        assertEquals("h1", responded)
+    }
+
+    @Test
+    fun anItemOnItsWayToSomeoneElseLeadsToItsHandover() {
+        offer(receiver = "member-other")
+        show(MemberRole.Manager)
+
+        compose.onNodeWithText("A handover of this asset is waiting for a response.").assertExists()
+        compose.onNodeWithText("Waiting for Rita Receiver.").assertExists()
+        compose.onNodeWithText("Inspect and respond").assertDoesNotExist()
+        compose.onNodeWithText("Open the handover").performClick()
+        assertEquals("h1", opened)
+    }
+
+    @Test
+    fun aCustodyEntryOpensItsReceipt() {
+        val history = listOf(
+            AssetHistoryEntry("e1", AssetEvent.Other, "handover_completed", "Omar Said", Instant.parse("2026-07-01T09:00:00Z"), handoverId = "srv-h1"),
+            AssetHistoryEntry("e2", AssetEvent.Created, "created", "Lena Fischer", Instant.parse("2026-06-01T09:00:00Z")),
+        )
+        val details = AssetDetails(asset("a1"), emptyList(), history)
+        compose.setContent {
+            HandoverTheme { AssetDetailsScreen(AssetDetailsUiState(isLoading = false, details = details, canManage = true), AssetDetailsActions(onOpenHandover = { opened = it })) }
+        }
+
+        compose.onNodeWithText("Omar Said").performScrollTo().performClick()
+        assertEquals("srv-h1", opened)
+        compose.onNodeWithText("Registered").assertHasNoClickAction()
+    }
 
     @Test
     fun aMemberSeesNoManagerActions() {

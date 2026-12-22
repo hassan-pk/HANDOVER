@@ -2,6 +2,7 @@ package com.handover.feature.assets.edit
 
 import androidx.compose.foundation.text.input.TextFieldState
 import androidx.compose.foundation.text.input.setTextAndPlaceCursorAtEnd
+import androidx.compose.runtime.snapshotFlow
 import androidx.lifecycle.SavedStateHandle
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
@@ -25,6 +26,7 @@ import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.combine
+import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
@@ -66,6 +68,8 @@ data class AssetEditUiState(
     /** [EditablePhoto.id] of the cover photo; null means the first one. */
     val coverPhotoId: String? = null,
     val errors: AssetFormErrors = AssetFormErrors(),
+    /** Something was entered or changed since the form opened. */
+    val hasChanges: Boolean = false,
     val isSaving: Boolean = false,
     val error: AppError? = null,
     /** Set once saved; the screen leaves with this asset key. */
@@ -77,7 +81,7 @@ data class AssetEditUiState(
 /** Add an asset (no [ASSET_KEY_ARG]) or edit one. Works offline: saving queues the change. */
 @HiltViewModel
 class AssetEditViewModel @Inject constructor(
-    savedStateHandle: SavedStateHandle,
+    private val savedStateHandle: SavedStateHandle,
     private val assetRepository: AssetRepository,
     private val organizationRepository: OrganizationRepository,
 ) : ViewModel() {
@@ -109,6 +113,64 @@ class AssetEditViewModel @Inject constructor(
 
     private var original: AssetDetails? = null
 
+    /** The form as it opened, to tell whether anything was changed. */
+    private var untouched = AssetFormDraft()
+
+    private fun draftOf(state: AssetEditUiState) = AssetFormDraft(
+        name = name.text.toString(),
+        category = category.text.toString(),
+        assetTag = assetTag.text.toString(),
+        brand = brand.text.toString(),
+        model = model.text.toString(),
+        serialNumber = serialNumber.text.toString(),
+        description = description.text.toString(),
+        condition = state.condition,
+        status = state.status,
+        locationId = state.locationId,
+        departmentId = state.departmentId,
+        photos = state.photos.map { AssetFormDraft.Photo(it.id, it.existingKey, it.path) },
+        coverPhotoId = state.coverPhotoId,
+    )
+
+    /** Puts back what was entered before Android ended the app. */
+    private fun restoreDraft() {
+        val draft = savedStateHandle.get<String>(DRAFT_KEY)?.let(AssetFormDraft::decode) ?: return
+        name.setTextAndPlaceCursorAtEnd(draft.name)
+        category.setTextAndPlaceCursorAtEnd(draft.category)
+        assetTag.setTextAndPlaceCursorAtEnd(draft.assetTag)
+        brand.setTextAndPlaceCursorAtEnd(draft.brand)
+        model.setTextAndPlaceCursorAtEnd(draft.model)
+        serialNumber.setTextAndPlaceCursorAtEnd(draft.serialNumber)
+        description.setTextAndPlaceCursorAtEnd(draft.description)
+        _uiState.update {
+            it.copy(
+                condition = draft.condition,
+                // It may have been handed over in the meantime.
+                status = if (it.isStatusLocked) it.status else draft.status ?: it.status,
+                locationId = draft.locationId,
+                departmentId = draft.departmentId,
+                photos = draft.photos.map { photo -> EditablePhoto(photo.id, photo.existingKey, photo.path) },
+                coverPhotoId = draft.coverPhotoId,
+            )
+        }
+    }
+
+    /** From here on every change is kept, and compared with the form as it opened. */
+    private fun keepDraft() {
+        untouched = draftOf(_uiState.value)
+        restoreDraft()
+        viewModelScope.launch {
+            // Reading the fields here makes the flow notice typing as well.
+            combine(snapshotFlow { draftOf(AssetEditUiState()) }, _uiState) { _, state -> draftOf(state) }
+                .distinctUntilChanged()
+                .collect { draft ->
+                    val hasChanges = draft != untouched
+                    savedStateHandle[DRAFT_KEY] = if (hasChanges) draft.encode() else null
+                    _uiState.update { it.copy(hasChanges = hasChanges) }
+                }
+        }
+    }
+
     init {
         viewModelScope.launch {
             combine(
@@ -125,6 +187,7 @@ class AssetEditViewModel @Inject constructor(
             _uiState.update { it.copy(categories = categories) }
         }
         if (assetKey == null) {
+            keepDraft()
             _uiState.update { it.copy(isLoading = false) }
         } else {
             viewModelScope.launch { load(assetKey) }
@@ -149,7 +212,6 @@ class AssetEditViewModel @Inject constructor(
         val photos = details.photos.map { EditablePhoto(id = it.key, existingKey = it.key, path = it.localPath) }
         _uiState.update {
             it.copy(
-                isLoading = false,
                 condition = asset.condition,
                 status = asset.status,
                 isStatusLocked = asset.status == AssetStatus.Assigned,
@@ -160,6 +222,8 @@ class AssetEditViewModel @Inject constructor(
                 coverPhotoId = details.photos.firstOrNull { photo -> photo.isPrimary }?.key,
             )
         }
+        keepDraft()
+        _uiState.update { it.copy(isLoading = false) }
     }
 
     fun onConditionChange(condition: AssetCondition) = _uiState.update { it.copy(condition = condition) }
@@ -281,5 +345,6 @@ class AssetEditViewModel @Inject constructor(
         /** Navigation argument: the asset to edit; absent when adding. */
         const val ASSET_KEY_ARG = "assetKey"
         private const val MAX_SUGGESTIONS = 6
+        private const val DRAFT_KEY = "draft"
     }
 }

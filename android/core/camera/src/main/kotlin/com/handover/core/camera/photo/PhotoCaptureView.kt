@@ -3,9 +3,9 @@ package com.handover.core.camera.photo
 import android.content.Context
 import android.net.Uri
 import androidx.activity.compose.rememberLauncherForActivityResult
-import androidx.annotation.StringRes
 import androidx.activity.result.PickVisualMediaRequest
 import androidx.activity.result.contract.ActivityResultContracts
+import androidx.annotation.StringRes
 import androidx.camera.core.ImageCapture
 import androidx.camera.core.ImageCaptureException
 import androidx.compose.foundation.BorderStroke
@@ -47,11 +47,12 @@ import androidx.core.content.ContextCompat
 import androidx.core.net.toUri
 import com.handover.core.camera.R
 import com.handover.core.camera.preview.CameraPreview
+import com.handover.core.camera.preview.topShade
 import com.handover.core.designsystem.theme.Spacing
+import java.io.IOException
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
-import java.io.IOException
 
 /** Creates an [ImageProcessor] outside Hilt, for composables. ViewModels should inject one instead. */
 @Composable
@@ -88,7 +89,7 @@ fun PhotoCaptureView(
     val useCases = remember(imageCapture) { listOf(imageCapture) }
 
     Box(modifier) {
-        CameraPreview(useCases = useCases, modifier = Modifier.fillMaxSize(), onError = onError)
+        CameraPreview(useCases = useCases, modifier = Modifier.fillMaxSize().topShade(), onError = onError)
 
         FilledTonalIconButton(
             onClick = { flashModeIndex = (flashModeIndex + 1) % FlashModes.size },

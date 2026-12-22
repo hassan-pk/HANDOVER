@@ -18,15 +18,25 @@ data class AssetDetailsRoute(val assetKey: String)
 @Serializable
 data class AssetEditRoute(val assetKey: String? = null)
 
-/** [onHandOver] and [onReturn] start the handover wizard for the asset (M4). */
+/**
+ * [onHandOver] and [onReturn] start the handover wizard for the asset (M4). [onRespond] inspects and
+ * answers a handover of it, [onOpenHandover] opens one (a receipt); both get the handover's key.
+ */
 fun NavGraphBuilder.assetDetailsScreen(
     onBack: () -> Unit,
     onEdit: (assetKey: String) -> Unit,
     onHandOver: (assetKey: String) -> Unit,
     onReturn: (assetKey: String) -> Unit,
+    onRespond: (handoverKey: String) -> Unit = {},
+    onOpenHandover: (handoverKey: String) -> Unit = {},
 ) {
     composable<AssetDetailsRoute> {
-        ProvideScreenScope(this) { AssetDetailsRoute(onBack = onBack, onEdit = onEdit, onHandOver = onHandOver, onReturn = onReturn) }
+        ProvideScreenScope(this) {
+            AssetDetailsRoute(
+                onBack = onBack, onEdit = onEdit, onHandOver = onHandOver, onReturn = onReturn,
+                onRespond = onRespond, onOpenHandover = onOpenHandover,
+            )
+        }
     }
 }
 

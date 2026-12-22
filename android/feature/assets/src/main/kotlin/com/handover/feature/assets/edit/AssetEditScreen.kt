@@ -1,6 +1,7 @@
 package com.handover.feature.assets.edit
 
 import android.net.Uri
+import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -19,9 +20,11 @@ import androidx.compose.material.icons.outlined.Close
 import androidx.compose.material.icons.outlined.Lock
 import androidx.compose.material.icons.outlined.PhotoLibrary
 import androidx.compose.material.icons.outlined.SearchOff
+import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.SnackbarHostState
 import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
@@ -75,6 +78,7 @@ import com.handover.core.ui.label
 import com.handover.core.ui.message
 import com.handover.core.ui.photo.PhotoStrip
 import com.handover.feature.assets.R
+import com.handover.feature.assets.sideInsetsPadding
 import java.io.File
 import kotlin.math.max
 import kotlinx.coroutines.flow.first
@@ -88,6 +92,10 @@ internal fun AssetEditRoute(
 ) {
     val uiState by viewModel.uiState.collectAsStateWithLifecycle()
     LaunchedEffect(uiState.savedKey) { uiState.savedKey?.let { onSaved(it, uiState.isNew) } }
+    var confirmLeave by rememberSaveable { mutableStateOf(false) }
+    // Nothing to lose once it is saved.
+    val asksFirst = uiState.hasChanges && uiState.savedKey == null
+    BackHandler(enabled = asksFirst) { confirmLeave = true }
     AssetEditScreen(
         uiState = uiState,
         fields = AssetFields(
@@ -95,7 +103,7 @@ internal fun AssetEditRoute(
             viewModel.serialNumber, viewModel.description,
         ),
         actions = AssetEditActions(
-            onBack = onBack,
+            onBack = { if (asksFirst) confirmLeave = true else onBack() },
             onSave = viewModel::save,
             onConditionChange = viewModel::onConditionChange,
             onStatusChange = viewModel::onStatusChange,
@@ -108,6 +116,20 @@ internal fun AssetEditRoute(
             onCoverSelected = viewModel::onCoverSelected,
         ),
     )
+    if (confirmLeave) {
+        AlertDialog(
+            onDismissRequest = { confirmLeave = false },
+            title = { Text(stringResource(R.string.asset_leave_title)) },
+            text = { Text(stringResource(if (uiState.isNew) R.string.asset_leave_message else R.string.asset_leave_message_edit)) },
+            confirmButton = {
+                TextButton(onClick = {
+                    confirmLeave = false
+                    onBack()
+                }) { Text(stringResource(R.string.asset_leave_discard)) }
+            },
+            dismissButton = { TextButton(onClick = { confirmLeave = false }) { Text(stringResource(R.string.asset_leave_keep_editing)) } },
+        )
+    }
 }
 
 internal data class AssetFields(
@@ -151,7 +173,7 @@ internal fun AssetEditScreen(uiState: AssetEditUiState, fields: AssetFields, act
 
 @Composable
 private fun Placeholder(title: String, onBack: () -> Unit, content: @Composable () -> Unit) {
-    Column(Modifier.fillMaxSize().background(MaterialTheme.colorScheme.background)) {
+    Column(Modifier.fillMaxSize().background(MaterialTheme.colorScheme.background).sideInsetsPadding()) {
         HoTopAppBar(title, onBack)
         content()
     }
@@ -166,7 +188,7 @@ private fun AssetForm(title: String, uiState: AssetEditUiState, fields: AssetFie
     var showCamera by rememberSaveable { mutableStateOf(false) }
     val pickFromGallery = rememberGalleryPhotoPicker(onPhotoPicked = { uri -> uri.path?.let(actions.onPhotoAdded) }, onError = onPhotoError)
 
-    FormScreen(heading = "", topBarTitle = title, onBack = actions.onBack, snackbarHostState = snackbarHostState) {
+    FormScreen(heading = "", topBarTitle = title, onBack = actions.onBack, snackbarHostState = snackbarHostState, modifier = Modifier.sideInsetsPadding()) {
         PhotosSection(uiState, actions, onTakePhoto = { showCamera = true }, onPickFromGallery = pickFromGallery)
 
         SectionHeader(stringResource(R.string.asset_details_section))

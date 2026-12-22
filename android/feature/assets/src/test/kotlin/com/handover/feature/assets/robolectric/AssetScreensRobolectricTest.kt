@@ -2,6 +2,7 @@ package com.handover.feature.assets.robolectric
 
 import androidx.compose.foundation.text.input.TextFieldState
 import androidx.test.ext.junit.runners.AndroidJUnit4
+import com.handover.core.common.result.AppError
 import com.handover.core.model.Asset
 import com.handover.core.model.AssetDetails
 import com.handover.core.model.AssetEvent
@@ -11,8 +12,10 @@ import com.handover.core.model.AssetStatus
 import com.handover.core.model.HandoverBlock
 import com.handover.core.model.HandoverEligibility
 import com.handover.core.model.HandoverType
+import com.handover.core.model.Location
 import com.handover.core.model.SyncState
 import com.handover.core.testing.data.asset
+import com.handover.core.testing.data.handover
 import com.handover.core.testing.ui.ScreenTest
 import com.handover.feature.assets.details.AssetDetailsActions
 import com.handover.feature.assets.details.AssetDetailsScreen
@@ -34,6 +37,8 @@ import org.robolectric.annotation.Config
 @Config(qualifiers = "w412dp-h915dp-xhdpi")
 class AssetScreensRobolectricTest : ScreenTest() {
 
+    private val now = Instant.parse("2026-12-20T10:00:00Z")
+
     private fun item(key: String, name: String, category: String, tag: String?, status: AssetStatus = AssetStatus.Available, holder: String? = null, place: String? = null) =
         asset(key, name = name, category = category, assetTag = tag, status = status).copy(holderName = holder, locationName = place)
 
@@ -48,7 +53,7 @@ class AssetScreensRobolectricTest : ScreenTest() {
         item("a6", "iPad Air", "Tablet", "TAB-0009", AssetStatus.Assigned, "Daniel Meyer"),
     )
     private val listState = AssetsListUiState(
-        isLoading = false, assets = assets, hasAnyAsset = true, total = 48, canManage = true, categories = listOf("Camera", "Laptop"),
+        isLoading = false, assets = assets, hasAnyAsset = true, total = 48, registered = 48, canManage = true, pendingAssetIds = setOf("srv-a3"), categories = listOf("Camera", "Laptop"),
         statusCounts = mapOf(AssetStatus.Available to 30, AssetStatus.Assigned to 14, AssetStatus.Maintenance to 4),
     )
 
@@ -56,17 +61,44 @@ class AssetScreensRobolectricTest : ScreenTest() {
 
     @Test
     fun listNoMatches() = draw("assets-no-matches") {
-        AssetsListScreen(listState.copy(assets = emptyList(), filter = AssetFilter(query = "ladder", status = AssetStatus.Assigned)), AssetsListActions())
+        AssetsListScreen(listState.copy(assets = emptyList(), filter = AssetFilter(query = "ladder", status = AssetStatus.Assigned), total = 0, statusCounts = emptyMap()), AssetsListActions())
     }
 
-    @Test fun listEmpty() = draw("assets-empty") { AssetsListScreen(AssetsListUiState(isLoading = false, canManage = true), AssetsListActions()) }
+    @Test fun listEmpty() = draw("assets-empty") { AssetsListScreen(AssetsListUiState(isLoading = false, canManage = true, refreshedAt = now), AssetsListActions()) }
 
-    private val now = Instant.parse("2026-12-20T10:00:00Z")
+    @Test
+    fun listFiltered() = draw("assets-filtered") {
+        AssetsListScreen(
+            listState.copy(
+                assets = listOf(macBook, assets[4]),
+                filter = AssetFilter(query = "c02", locationId = "l1", includeArchived = true),
+                locations = listOf(Location("l1", "org-1", "Berlin office")),
+                total = 2,
+                statusCounts = mapOf(AssetStatus.Assigned to 1, AssetStatus.Maintenance to 1),
+                refreshError = AppError.Unexpected(),
+                refreshedAt = now,
+            ),
+            AssetsListActions(),
+        )
+    }
+
+    @Test
+    fun listOfAMemberWithoutHolders() = draw("assets-member") {
+        AssetsListScreen(
+            listState.copy(assets = listOf(macBook.copy(holderName = null, locationName = null), assets[1].copy(locationName = null)), canManage = false),
+            AssetsListActions(),
+        )
+    }
+
+    @Test fun listNotLoadedYet() = draw("assets-offline-first") {
+        AssetsListScreen(AssetsListUiState(isLoading = false, refreshError = AppError.Network), AssetsListActions())
+    }
+
     private val history = listOf(
         AssetHistoryEntry("h1", AssetEvent.Created, "created", "Lena Fischer", now.minusSeconds(86_400L * 200)),
-        AssetHistoryEntry("h2", AssetEvent.Other, "handover_completed", "Sara Haddad", now.minusSeconds(86_400L * 150)),
+        AssetHistoryEntry("h2", AssetEvent.Other, "handover_completed", "Sara Haddad", now.minusSeconds(86_400L * 150), handoverId = "r1"),
         AssetHistoryEntry("h3", AssetEvent.Updated, "updated", "Lena Fischer", now.minusSeconds(86_400L * 90), changedFields = listOf("location_id")),
-        AssetHistoryEntry("h4", AssetEvent.Other, "handover_completed", "Omar Said", now.minusSeconds(86_400L * 40)),
+        AssetHistoryEntry("h4", AssetEvent.Other, "handover_completed", "Omar Said", now.minusSeconds(86_400L * 40), handoverId = "r2"),
     )
     private val allowed = HandoverEligibility.Allowed(HandoverType.Transfer)
 
@@ -82,6 +114,27 @@ class AssetScreensRobolectricTest : ScreenTest() {
     @Test
     @Config(qualifiers = "w412dp-h2300dp-xhdpi")
     fun detailsWhole() = details("asset-whole", macBook)
+
+    private val offered = handover("h1").copy(senderName = "Sara Haddad", receiverName = "Daniel Meyer")
+
+    @Test
+    fun detailsOfAnAssetHandedToMe() = details("asset-for-you", macBook) {
+        copy(openHandover = offered, myMemberId = "member-org-1", handOver = HandoverEligibility.Blocked(HandoverBlock.PendingHandover), returnEligibility = null)
+    }
+
+    @Test
+    fun detailsOfAnAssetWaitingForSomeone() = details("asset-pending", macBook) {
+        copy(openHandover = offered, myMemberId = "member-sara", handOver = HandoverEligibility.Blocked(HandoverBlock.PendingHandover), returnEligibility = null)
+    }
+
+    @Test
+    @Config(qualifiers = "w412dp-h1300dp-xhdpi")
+    fun detailsForAMember() = details("asset-member", macBook.copy(status = AssetStatus.Available, holderName = null)) {
+        copy(
+            canManage = false, handOver = HandoverEligibility.Blocked(HandoverBlock.IssueNeedsManager), returnEligibility = null,
+            managers = listOf("Sara Haddad", "Lena Fischer"),
+        )
+    }
 
     @Test
     fun detailsOfAnUnsentAsset() = details("asset-unsent", macBook.copy(id = null, assetTag = null, qrToken = null, status = AssetStatus.Available, holderName = null, syncState = SyncState.Failed, syncErrorCode = "ASSET_TAG_TAKEN")) {

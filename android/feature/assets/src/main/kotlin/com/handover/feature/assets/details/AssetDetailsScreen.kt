@@ -1,6 +1,7 @@
 package com.handover.feature.assets.details
 
 import androidx.annotation.StringRes
+import androidx.compose.animation.animateColorAsState
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
@@ -57,15 +58,19 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.FilterQuality
 import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.graphics.lerp
 import androidx.compose.ui.graphics.luminance
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.error
 import androidx.compose.ui.semantics.heading
+import androidx.compose.ui.semantics.isTraversalGroup
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.semantics.text
+import androidx.compose.ui.semantics.traversalIndex
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
@@ -98,12 +103,13 @@ import com.handover.core.model.AssetDetails
 import com.handover.core.model.AssetEvent
 import com.handover.core.model.AssetHistoryEntry
 import com.handover.core.model.AssetStatus
-import com.handover.core.model.HandoverBlock
+import com.handover.core.model.Handover
 import com.handover.core.model.SyncState
 import com.handover.core.ui.BottomActions
 import com.handover.core.ui.HoTopAppBar
 import com.handover.core.ui.MessageBanner
 import com.handover.core.ui.asset.AssetPicture
+import com.handover.core.ui.asset.explanation
 import com.handover.core.ui.label
 import com.handover.core.ui.message
 import com.handover.core.ui.photo.PhotoStrip
@@ -114,11 +120,12 @@ import com.handover.core.ui.system.StatusBarIcons
 import com.handover.core.ui.system.sharedAssetPicture
 import com.handover.core.ui.thread.ChainLink
 import com.handover.core.ui.thread.CustodyChain
+import com.handover.core.ui.time.Moments
 import com.handover.core.ui.tone
 import com.handover.feature.assets.R
-import com.handover.feature.assets.formatDate
 import com.handover.feature.assets.formatDateTime
 import com.handover.feature.assets.label.LabelFormat
+import com.handover.feature.assets.sideInsetsPadding
 import java.io.File
 import java.time.Instant
 import kotlinx.coroutines.flow.mapNotNull
@@ -129,6 +136,8 @@ internal fun AssetDetailsRoute(
     onEdit: (assetKey: String) -> Unit,
     onHandOver: (assetKey: String) -> Unit,
     onReturn: (assetKey: String) -> Unit,
+    onRespond: (handoverKey: String) -> Unit = {},
+    onOpenHandover: (handoverKey: String) -> Unit = {},
     viewModel: AssetDetailsViewModel = hiltViewModel(),
 ) {
     val uiState by viewModel.uiState.collectAsStateWithLifecycle()
@@ -160,6 +169,8 @@ internal fun AssetDetailsRoute(
             onEdit = { uiState.details?.asset?.key?.let(onEdit) },
             onHandOver = { uiState.details?.asset?.key?.let(onHandOver) },
             onReturn = { uiState.details?.asset?.key?.let(onReturn) },
+            onRespond = onRespond,
+            onOpenHandover = onOpenHandover,
             onArchive = viewModel::archive,
             onRestore = viewModel::restore,
             onReplaceQr = viewModel::replaceQrCode,
@@ -175,6 +186,10 @@ internal data class AssetDetailsActions(
     val onEdit: () -> Unit = {},
     val onHandOver: () -> Unit = {},
     val onReturn: () -> Unit = {},
+    /** Inspect and answer the handover with this key. */
+    val onRespond: (String) -> Unit = {},
+    /** Open a handover, by its key or server id. */
+    val onOpenHandover: (String) -> Unit = {},
     val onArchive: () -> Unit = {},
     val onRestore: () -> Unit = {},
     val onReplaceQr: () -> Unit = {},
@@ -193,7 +208,7 @@ internal fun AssetDetailsScreen(
 ) {
     var confirm by rememberSaveable { mutableStateOf<Confirm?>(null) }
     val details = uiState.details
-    Column(Modifier.fillMaxSize().background(MaterialTheme.colorScheme.background)) {
+    Column(Modifier.fillMaxSize().background(MaterialTheme.colorScheme.background).sideInsetsPadding()) {
         Box(Modifier.weight(1f).fillMaxWidth()) {
             when {
                 uiState.isLoading -> Column {
@@ -210,9 +225,9 @@ internal fun AssetDetailsScreen(
                 }
                 else -> DetailsContent(details, uiState, actions, onConfirm = { confirm = it })
             }
-            SnackbarHost(snackbarHostState, Modifier.align(Alignment.BottomCenter))
+            SnackbarHost(snackbarHostState, Modifier.align(Alignment.BottomCenter).then(if (uiState.hasActions) Modifier else Modifier.navigationBarsPadding()))
         }
-        if (details != null) HandoverActions(uiState, actions)
+        if (details != null && uiState.hasActions) HandoverActions(uiState, actions)
     }
 
     confirm?.let { which ->
@@ -300,21 +315,25 @@ private fun DetailsContent(details: AssetDetails, uiState: AssetDetailsUiState, 
     val scroll = rememberScrollState()
     val entrance = rememberEntrance()
     val reduced = HandoverTheme.motion.reduced
-    val overStage by remember { derivedStateOf { scroll.value < STAGE_SCROLL_PX } }
-    Box(Modifier.fillMaxSize()) {
+    // Until the sheet's edge slides under the bar.
+    val stageScroll = with(LocalDensity.current) { (STAGE_HEIGHT - SHEET_OVERLAP - BAR_HEIGHT).toPx() }
+    val overStage by remember(stageScroll) { derivedStateOf { scroll.value < stageScroll } }
+    val ground = stageGround(art)
+    Box(Modifier.fillMaxSize().semantics { isTraversalGroup = true }) {
         Column(Modifier.fillMaxSize().verticalScroll(scroll)) {
             val photo = details.photos.firstOrNull { it.localPath != null }?.localPath ?: asset.thumbnailPath
             Box(
-                Modifier.fillMaxWidth().background(art.ground).statusBarsPadding().height(STAGE_HEIGHT)
+                Modifier.fillMaxWidth().background(ground).statusBarsPadding().height(STAGE_HEIGHT)
                     .graphicsLayer { if (!reduced) translationY = scroll.value * 0.35f },
                 contentAlignment = Alignment.Center,
             ) {
                 AssetPicture(
                     art,
                     photo = photo?.let(::File),
-                    size = 188.dp,
+                    size = 228.dp,
+                    ground = ground,
                     contentDescription = if (photo != null) stringResource(R.string.asset_photo_of, asset.name) else null,
-                    modifier = Modifier.padding(top = Spacing.xxl, bottom = SHEET_OVERLAP).sharedAssetPicture(asset.key),
+                    modifier = Modifier.padding(top = Spacing.lg, bottom = SHEET_OVERLAP).sharedAssetPicture(asset.key),
                 )
             }
             Column(
@@ -325,11 +344,11 @@ private fun DetailsContent(details: AssetDetails, uiState: AssetDetailsUiState, 
                     .padding(horizontal = Spacing.screen).padding(top = 26.dp),
                 verticalArrangement = Arrangement.spacedBy(Spacing.lg),
             ) {
-                Header(asset, Modifier.riseIn(entrance, 0))
+                Header(asset, uiState.openHandover != null, Modifier.riseIn(entrance, 0))
                 SyncBanner(asset, uiState.canManage, actions.onRetrySync, onDiscard = { onConfirm(Confirm.Discard) })
                 if (asset.isArchived) MessageBanner(stringResource(R.string.asset_archived_banner), isError = false)
                 Column(Modifier.riseIn(entrance, 1), verticalArrangement = Arrangement.spacedBy(Spacing.lg)) {
-                    CustodySection(asset, details.history)
+                    CustodySection(details, uiState, actions.onOpenHandover)
                     PhotosSection(details)
                     DetailsCard(asset)
                     QrSection(asset, uiState.isWorking, actions.onExport)
@@ -343,9 +362,26 @@ private fun DetailsContent(details: AssetDetails, uiState: AssetDetailsUiState, 
                     }
                 }
             }
+            // Without buttons below, the page runs behind the system's navigation bar and ends above it.
+            if (!uiState.hasActions) Spacer(Modifier.navigationBarsPadding())
         }
         StageBar(overStage, uiState, actions, onConfirm)
     }
+}
+
+/**
+ * The stage behind the picture: the drawing's own tint, turned down in the dark theme so that it
+ * does not glare. It starts as the tint of the small tile the picture grew out of.
+ */
+@Composable
+private fun stageGround(art: ItemArt): Color {
+    val page = MaterialTheme.colorScheme.background
+    val stage = if (page.luminance() < 0.5f) lerp(art.ground, page, 0.45f) else art.ground
+    var arrived by rememberSaveable { mutableStateOf(false) }
+    LaunchedEffect(Unit) { arrived = true }
+    val motion = HandoverTheme.motion
+    val ground by animateColorAsState(if (arrived || motion.reduced) stage else art.ground, motion.gentle(), label = "stage")
+    return ground
 }
 
 /** Back, edit and more: floating over the stage, on the page colour once the sheet is under them. */
@@ -357,6 +393,11 @@ private fun StageBar(overStage: Boolean, uiState: AssetDetailsUiState, actions: 
     StatusBarIcons(light = !overStage && page.luminance() < 0.5f)
     Row(
         Modifier
+            // Drawn last to be on top, but the first thing on the screen for a screen reader.
+            .semantics {
+                isTraversalGroup = true
+                traversalIndex = -1f
+            }
             .fillMaxWidth()
             .drawBehind { drawRect(page, alpha = ground) }
             .statusBarsPadding()
@@ -371,7 +412,7 @@ private fun StageBar(overStage: Boolean, uiState: AssetDetailsUiState, actions: 
 
 private val STAGE_HEIGHT = 300.dp
 private val SHEET_OVERLAP = 34.dp
-private const val STAGE_SCROLL_PX = 480
+private val BAR_HEIGHT = 64.dp
 
 @Composable
 private fun SyncBanner(asset: Asset, canManage: Boolean, onRetry: () -> Unit, onDiscard: () -> Unit) {
@@ -394,21 +435,23 @@ private fun SyncBanner(asset: Asset, canManage: Boolean, onRetry: () -> Unit, on
 
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
-private fun Header(asset: Asset, modifier: Modifier = Modifier) {
+private fun Header(asset: Asset, isPending: Boolean, modifier: Modifier = Modifier) {
     Column(modifier, verticalArrangement = Arrangement.spacedBy(Spacing.md)) {
         Row(horizontalArrangement = Arrangement.spacedBy(Spacing.md)) {
             Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(Spacing.xs)) {
                 Text(asset.name, style = MaterialTheme.typography.headlineMedium, modifier = Modifier.semantics { heading() })
-                Text(
-                    asset.assetTag ?: stringResource(R.string.asset_tag_pending),
-                    style = MaterialTheme.typography.bodyMedium,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                )
+                FlowRow(horizontalArrangement = Arrangement.spacedBy(Spacing.md)) {
+                    listOfNotNull(
+                        asset.assetTag ?: stringResource(R.string.asset_tag_pending),
+                        asset.serialNumber?.let { stringResource(R.string.assets_serial, it) },
+                    ).forEach { Text(it, style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant) }
+                }
             }
             asset.qrToken?.takeIf(QrPayload::isValidToken)?.let { SmallCode(it) }
         }
         FlowRow(horizontalArrangement = Arrangement.spacedBy(Spacing.sm), verticalArrangement = Arrangement.spacedBy(Spacing.xs)) {
             StatusChip(asset.status.label(), asset.status.tone)
+            if (isPending) StatusChip(stringResource(com.handover.core.ui.R.string.ui_asset_pending), StatusTone.Warning)
             StatusChip(asset.condition.label(), asset.condition.tone)
             StatusChip(asset.category, StatusTone.Neutral)
         }
@@ -428,30 +471,20 @@ private fun SmallCode(token: String) {
     }
 }
 
-/** "Hand over" and "Return" (M4), offered only when the user may start them (proposal §1.5). */
+/**
+ * What the user can do with the asset now: answer its handover, or "Hand over" and "Return" when
+ * they may start them (proposal §1.5); otherwise why not.
+ */
 @Composable
 private fun HandoverActions(uiState: AssetDetailsUiState, actions: AssetDetailsActions) {
-    val block = uiState.handOverBlock
-    if (!uiState.canHandOver && !uiState.canReturn && block == null) {
-        Spacer(Modifier.navigationBarsPadding())
+    val open = uiState.openHandover
+    if (open != null) {
+        OpenHandoverActions(open, canRespond = uiState.respondTo != null, actions)
         return
     }
+    val block = uiState.handOverBlock
     BottomActions {
-        block?.let {
-            Text(
-                stringResource(
-                    when (it) {
-                        HandoverBlock.PendingHandover -> R.string.asset_hand_over_pending
-                        HandoverBlock.HeldBySomeoneElse -> R.string.asset_hand_over_held_by_other
-                        else -> R.string.asset_hand_over_not_recorded
-                    },
-                ),
-                style = MaterialTheme.typography.bodyMedium,
-                color = MaterialTheme.colorScheme.onSurfaceVariant,
-                textAlign = TextAlign.Center,
-                modifier = Modifier.fillMaxWidth(),
-            )
-        }
+        block?.explanation(uiState.managers)?.let { ActionNote(it) }
         Row(horizontalArrangement = Arrangement.spacedBy(Spacing.md)) {
             if (uiState.canReturn) {
                 HoButton(
@@ -468,61 +501,110 @@ private fun HandoverActions(uiState: AssetDetailsUiState, actions: AssetDetailsA
     }
 }
 
-/** Everyone the item went to, newest first. */
+/** A handover of the asset is under way: answer it, or see where it stands. */
 @Composable
-private fun CustodySection(asset: Asset, history: List<AssetHistoryEntry>) {
-    val moves = history.filter { it.isCustody }.sortedByDescending { it.occurredAt }
-    val links = moves.mapIndexed { index, entry ->
-        val someone = entry.actorName ?: stringResource(R.string.asset_history_system)
-        when (entry.rawEvent) {
-            EVENT_HANDED_OVER -> {
-                val from = formatDate(entry.occurredAt)
-                // They had it until the next move; the newest one still has it.
-                val until = moves.getOrNull(index - 1)?.let { formatDate(it.occurredAt) }
-                val time = when (until) {
-                    null -> stringResource(R.string.asset_custody_since, from)
-                    from -> from
-                    else -> stringResource(R.string.asset_custody_between, from, until)
-                }
-                ChainLink(entry.id, someone, time, person = someone)
-            }
-            EVENT_RETURNED -> ChainLink(
-                entry.id,
-                stringResource(R.string.asset_custody_returned),
-                stringResource(R.string.asset_custody_checked_in, formatDate(entry.occurredAt), someone),
-                icon = HoIcons.Box,
-            )
-            else -> ChainLink(
-                entry.id,
-                stringResource(R.string.asset_event_created),
-                stringResource(R.string.asset_custody_by, formatDate(entry.occurredAt), someone),
-                icon = HoIcons.Check,
-            )
-        }
-    }
-    val holder = asset.holderName
-    // The holder is known before the history that says so has arrived.
-    val shown = if (holder != null && links.firstOrNull()?.person == null) {
-        listOf(ChainLink("holder", holder, stringResource(R.string.asset_custody_now), person = holder)) + links
-    } else {
-        links
-    }
-    Column {
-        SectionHeader(stringResource(R.string.asset_custody), Modifier.padding(bottom = Spacing.sm))
-        if (shown.isEmpty()) {
-            Text(stringResource(R.string.asset_not_assigned), style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
+private fun OpenHandoverActions(open: Handover, canRespond: Boolean, actions: AssetDetailsActions) {
+    BottomActions {
+        if (canRespond) {
+            ActionNote(open.senderName?.let { stringResource(R.string.asset_offered_by, it) } ?: stringResource(R.string.asset_offered))
+            HoButton(stringResource(R.string.asset_respond), { actions.onRespond(open.key) })
         } else {
-            CustodyChain(shown)
+            val isRecorded = open.syncState == SyncState.Recorded
+            ActionNote(stringResource(if (isRecorded) com.handover.core.ui.R.string.ui_asset_handover_pending else com.handover.core.ui.R.string.ui_asset_handover_unsent))
+            open.receiverName?.takeIf { isRecorded }?.let { ActionNote(stringResource(R.string.asset_waiting_for, it)) }
+            HoButton(stringResource(R.string.asset_open_handover), { actions.onOpenHandover(open.key) }, style = HoButtonStyle.Secondary)
         }
     }
 }
 
-// Written by the server for completed handovers (supabase/migrations/20261214000001_handovers.sql).
-private const val EVENT_HANDED_OVER = "handover_completed"
-private const val EVENT_RETURNED = "returned"
+@Composable
+private fun ActionNote(text: String) = Text(
+    text,
+    style = MaterialTheme.typography.bodyMedium,
+    color = MaterialTheme.colorScheme.onSurfaceVariant,
+    textAlign = TextAlign.Center,
+    modifier = Modifier.fillMaxWidth(),
+)
 
-private val AssetHistoryEntry.isCustody: Boolean
-    get() = event == AssetEvent.Created || rawEvent == EVENT_HANDED_OVER || rawEvent == EVENT_RETURNED
+/** Everyone the item went to, newest first. */
+@Composable
+private fun CustodySection(details: AssetDetails, uiState: AssetDetailsUiState, onOpenHandover: (String) -> Unit) {
+    val links = custodyOf(
+        details.asset,
+        details.history,
+        records = uiState.records,
+        myMemberId = uiState.myMemberId,
+        isMine = uiState.isMine,
+        seesEverything = uiState.canManage,
+    )
+    Column {
+        SectionHeader(stringResource(R.string.asset_custody), Modifier.padding(bottom = Spacing.sm))
+        if (links.isEmpty()) {
+            // The history has not arrived yet; who has it is not ours to guess.
+            val text = if (details.asset.status == AssetStatus.Available) stringResource(R.string.asset_not_assigned) else details.asset.status.label()
+            Text(text, style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
+        } else {
+            CustodyChain(links.map { it.toChainLink(details.asset) }, onOpen = onOpenHandover)
+            if (!uiState.canManage) {
+                Text(
+                    stringResource(R.string.asset_custody_partial),
+                    style = MaterialTheme.typography.bodyMedium,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                )
+            }
+        }
+    }
+}
+
+@Composable
+private fun CustodyLink.toChainLink(asset: Asset): ChainLink = when (this) {
+    is CustodyLink.HasItNow -> ChainLink(key, name, stringResource(R.string.asset_custody_now), person = name, isMe = isMe)
+    CustodyLink.HolderHidden -> ChainLink(
+        key, asset.status.label(), stringResource(R.string.asset_custody_hidden), icon = HoIcons.Person,
+    )
+    CustodyLink.WithNobody -> ChainLink(
+        key,
+        asset.status.label(),
+        asset.locationName?.let { stringResource(R.string.asset_custody_nobody_at, it) } ?: stringResource(R.string.asset_custody_nobody),
+        icon = HoIcons.Box,
+    )
+    is CustodyLink.Received -> {
+        val who = name ?: stringResource(R.string.asset_history_system)
+        val end = until
+        val time = when {
+            isCurrent -> stringResource(R.string.asset_custody_since, momentText(from))
+            end == null -> stringResource(R.string.asset_custody_received, momentText(from))
+            Moments.day(from) == Moments.day(end) -> stringResource(R.string.asset_custody_between, momentText(from), Moments.time(end))
+            else -> stringResource(R.string.asset_custody_between, momentText(from), momentText(end))
+        }
+        val days = end?.let { Moments.days(from, it) }?.takeIf { it > 0 }?.let { pluralStringResource(R.plurals.asset_custody_days, it, it) }
+        // "Received" is already said when nothing else is known.
+        val stateText = if (end == null && !isCurrent) R.string.asset_custody_condition else R.string.asset_custody_received_condition
+        val state = condition?.let { stringResource(stateText, it.label().lowercase()) }
+        val more = listOfNotNull(days, state).joinToString(", ").replaceFirstChar { it.uppercase() }
+        ChainLink(key, who, listOf(time, more).filter { it.isNotEmpty() }.joinToString("\n"), person = who, isMe = isMe, opens = handoverId)
+    }
+    is CustodyLink.Returned -> ChainLink(
+        key,
+        stringResource(R.string.asset_custody_returned),
+        listOfNotNull(
+            stringResource(R.string.asset_custody_checked_in, momentText(at), checkedInBy ?: stringResource(R.string.asset_history_system)),
+            condition?.let { stringResource(R.string.asset_custody_returned_condition, it.label().lowercase()) },
+        ).joinToString("\n"),
+        icon = HoIcons.Box,
+        opens = handoverId,
+    )
+    is CustodyLink.Registered -> ChainLink(
+        key,
+        stringResource(R.string.asset_event_created),
+        stringResource(R.string.asset_custody_by, momentText(at), by ?: stringResource(R.string.asset_history_system)),
+        icon = HoIcons.Check,
+    )
+}
+
+/** "10 Nov, 14:05": two moves on one day stay apart. */
+@Composable
+private fun momentText(instant: Instant): String = stringResource(R.string.asset_moment, Moments.day(instant), Moments.time(instant))
 
 @Composable
 private fun PhotosSection(details: AssetDetails) {
