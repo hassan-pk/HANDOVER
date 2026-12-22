@@ -196,6 +196,7 @@ internal class FakeSyncCursorDao : SyncCursorDao {
 /** An in-memory [OutboxDao] with the same ordering and dependency rules as the SQL. */
 internal class FakeOutboxDao : OutboxDao {
     val entries = linkedMapOf<String, OutboxEntity>()
+    var unsentRecords: Flow<UnsentRecords>? = null
 
     override suspend fun enqueue(entry: OutboxEntity): Long {
         if (entry.clientId in entries) return -1
@@ -229,7 +230,7 @@ internal class FakeOutboxDao : OutboxDao {
     }
     override fun observeUnsentCount(): Flow<Int> = MutableStateFlow(entries.values.count { it.state != OutboxState.Failed })
     override fun observeFailed(): Flow<List<OutboxEntity>> = MutableStateFlow(entries.values.filter { it.state == OutboxState.Failed })
-    override fun observeUnsentRecords(organizationId: String?): Flow<UnsentRecords> = error("needs the asset and handover tables: use Room")
+    override fun observeUnsentRecords(organizationId: String?): Flow<UnsentRecords> = unsentRecords ?: error("needs the asset and handover tables: use Room")
     override suspend fun update(entry: OutboxEntity) {
         if (entry.clientId in entries) entries[entry.clientId] = entry
     }

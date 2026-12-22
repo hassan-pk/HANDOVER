@@ -10,6 +10,7 @@ import com.handover.core.database.outbox.OutboxState
 import com.handover.core.network.session.SessionGate
 import javax.inject.Inject
 import javax.inject.Singleton
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
 
@@ -98,7 +99,13 @@ class OutboxProcessor @Inject internal constructor(
     /** [onAnswered] is called for each entry the server confirmed or refused. */
     suspend fun drain(onAnswered: () -> Unit = {}): DrainResult = mutex.withLock { drainLocked(onAnswered) }
 
+    /** Runs [block] when nothing is being sent; nothing is sent until it is done. */
+    suspend fun <T> whileIdle(block: suspend () -> T): T = mutex.withLock { block() }
+
     private suspend fun drainLocked(onAnswered: () -> Unit): DrainResult {
+        if (outboxDao.observeUnsentCount().first() == 0 && outboxDao.refusedWithoutSession().isEmpty()) return DrainResult.Drained
+        // Before anything is touched: the queue may be another account's.
+        if (sessions.ensureSession() is Outcome.Failure) return DrainResult.NoSession
         // Only one drain runs at a time, so anything in flight now was interrupted by process death.
         outboxDao.resetInFlight()
         requeueRefusedWithoutSession()

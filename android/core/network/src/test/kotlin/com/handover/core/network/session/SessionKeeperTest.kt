@@ -125,7 +125,7 @@ class SessionKeeperTest {
             }
         }
         val auth = public.auth
-        val keeper = SessionKeeper({ public }, Clock { Instant.now() })
+        val keeper = SessionKeeper({ public }, Clock { Instant.now() }, { it == owner })
         val signedIn = signedInClient(config, keeper) {
             httpEngine = engine
             install(Storage) { resumable { cache = MemoryResumableCache() } }
@@ -149,6 +149,9 @@ class SessionKeeperTest {
     }
 
     private var app: App? = null
+
+    /** Whose data the phone holds. */
+    private var owner = "user-1"
 
     private fun start(session: UserSession?, retryDelay: Duration = 50.milliseconds) = App(session, retryDelay).also { app = it }
 
@@ -221,6 +224,7 @@ class SessionKeeperTest {
     fun troubleOnTheWayToTheServerIsNotARefusal(): Unit = runBlocking {
         val troubles: List<suspend MockRequestHandleScope.() -> HttpResponseData> = listOf(
             { json(HttpStatusCode.TooManyRequests, """{"code":429,"error_code":"over_request_rate_limit","msg":"slow down"}""") },
+            { json(HttpStatusCode.Conflict, """{"code":409,"error_code":"conflict","msg":"Too many concurrent token refresh requests on the same session or refresh token"}""") },
             { respond("<html>Welcome to our hotel</html>", HttpStatusCode.Forbidden, headersOf(HttpHeaders.ContentType, "text/html")) },
             { respond("<html>Welcome to our hotel</html>", HttpStatusCode.OK, headersOf(HttpHeaders.ContentType, "text/html")) },
             { json(HttpStatusCode.Unauthorized, """{"message":"Invalid API key"}""") },
@@ -327,6 +331,21 @@ class SessionKeeperTest {
     }
 
     @Test
+    fun nothingIsSentForSomeoneWhoseDataThisIsNot(): Unit = runBlocking {
+        owner = "someone else"
+        val app = start(storedSession(expiresIn = 1.hours))
+        app.awaitStatus { it is SessionStatus.Authenticated }
+
+        assertEquals(Outcome.Failure(AppError.Unauthenticated), app.keeper.ensureSession())
+        assertEquals(Outcome.Failure(AppError.Unauthenticated), app.assets.createAsset(buildJsonObject { put("client_id", "c1") }))
+        assertTrue(requests.isEmpty())
+        assertEquals("that is not the end of their session", signedIn, app.session())
+
+        owner = "user-1"
+        assertTrue(app.assets.fetchAssets("org-1", null, 10) is Outcome.Success)
+    }
+
+    @Test
     fun signingOutDuringARefreshStaysSignedOut(): Unit = runBlocking {
         val app = start(storedSession(expiresIn = 1.hours))
         app.awaitStatus { it is SessionStatus.Authenticated }
@@ -399,6 +418,7 @@ class SessionKeeperTest {
         assertTrue(isRefusal(HttpStatusCode.BadRequest, """{"error":"invalid_grant","error_description":"x"}"""))
         assertTrue(!isRefusal(HttpStatusCode.BadRequest, """{"code":400,"msg":"x"}"""))
         assertTrue(!isRefusal(HttpStatusCode.TooManyRequests, """{"error_code":"over_request_rate_limit"}"""))
+        assertTrue(!isRefusal(HttpStatusCode.Conflict, """{"code":"conflict","message":"x"}"""))
         assertTrue(!isRefusal(HttpStatusCode.InternalServerError, """{"error_code":"unexpected_failure"}"""))
         assertTrue(!isRefusal(HttpStatusCode.NotFound, "<html></html>"))
     }

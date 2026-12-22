@@ -2,6 +2,7 @@ package com.handover.core.data
 
 import android.content.Intent
 import com.handover.core.common.result.Outcome
+import com.handover.core.data.preferences.LocalOwnerStore
 import com.handover.core.database.organization.DepartmentEntity
 import com.handover.core.database.organization.InvitationEntity
 import com.handover.core.database.organization.MembershipEntity
@@ -57,6 +58,13 @@ internal class FakeAuthRemote : AuthRemoteDataSource {
     }
 
     override fun handleDeepLink(intent: Intent) = Unit
+}
+
+internal class FakeLocalOwnerStore(initial: String? = null) : LocalOwnerStore {
+    override val localDataOwner = MutableStateFlow(initial)
+    override suspend fun setLocalDataOwner(userId: String?) {
+        localDataOwner.value = userId
+    }
 }
 
 internal class FakeLocalSessionData : LocalSessionData {

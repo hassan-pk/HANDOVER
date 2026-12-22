@@ -11,19 +11,29 @@ import androidx.work.ListenableWorker
 import androidx.work.testing.TestListenableWorkerBuilder
 import com.handover.core.common.result.Outcome
 import com.handover.core.common.time.Clock
+import com.handover.core.data.DefaultLocalSessionData
+import com.handover.core.data.FakeHandoverFileStore
+import com.handover.core.data.FakeLocalOwnerStore
 import com.handover.core.data.LocalSessionData
 import com.handover.core.data.auth.DefaultAuthRepository
+import com.handover.core.data.auth.DefaultOtherAccountData
+import com.handover.core.data.auth.LocalDataOwner
 import com.handover.core.data.auth.SessionState
 import com.handover.core.data.room.RoomSyncHarness
 import com.handover.core.data.sync.HandoverWorkerFactory
 import com.handover.core.data.sync.OutboxWorker
 import com.handover.core.data.sync.PullSyncWorker
+import com.handover.core.database.LocalDataCleaner
+import com.handover.core.database.RoomStoredAccounts
+import com.handover.core.database.organization.MembershipEntity
+import com.handover.core.database.organization.OrganizationEntity
 import com.handover.core.database.outbox.OutboxState
 import com.handover.core.model.AssetDraft
 import com.handover.core.model.SyncState
 import com.handover.core.network.NetworkConfig
 import com.handover.core.network.remote.AssetRemoteDataSource
 import com.handover.core.network.session.SessionGate
+import com.handover.core.testing.data.FakeActiveOrganizationStore
 import io.github.jan.supabase.auth.auth
 import io.github.jan.supabase.auth.status.SessionStatus
 import io.github.jan.supabase.auth.user.UserInfo
@@ -102,6 +112,7 @@ class SessionAndOutboxRoomTest {
         if (!isOnline) throw IOException("no network")
         val path = request.url.encodedPath
         when {
+            path.endsWith("/auth/v1/token") && request.url.parameters["grant_type"] != "refresh_token" -> json(HttpStatusCode.OK, sessionOfBen())
             path.endsWith("/auth/v1/token") -> refresh()
             path.endsWith("/auth/v1/logout") -> json(HttpStatusCode.OK, "{}")
             request.token == "anon-key" ->
@@ -131,6 +142,12 @@ class SessionAndOutboxRoomTest {
         )
     }
 
+    private fun sessionOfBen(): String {
+        validTokens += "ben"
+        return """{"access_token":"ben","refresh_token":"refresh-ben","expires_in":3600,"token_type":"bearer",
+            "user":{"id":"user-2","aud":"authenticated","email":"ben@example.com"}}"""
+    }
+
     private fun createdAsset(request: HttpRequestData): String {
         val body = String((request.body as OutgoingContent.ByteArrayContent).bytes())
         val clientId = h.json.parseToJsonElement(body).jsonObject.getValue("p").jsonObject.getValue("client_id").jsonPrimitive.content
@@ -142,6 +159,7 @@ class SessionAndOutboxRoomTest {
     // ── The phone ────────────────────────────────────────────────────────────
 
     private lateinit var app: SupabaseApp
+    private val ownerStore = FakeLocalOwnerStore("user-1")
 
     /** The harness outlives a restart of the process, as the database does. */
     private val assetsOfTheRunningApp = Proxy.newProxyInstance(javaClass.classLoader, arrayOf(AssetRemoteDataSource::class.java)) { _, method, arguments ->
@@ -149,6 +167,13 @@ class SessionAndOutboxRoomTest {
     } as AssetRemoteDataSource
     private val h = RoomSyncHarness(connection = assetsOfTheRunningApp to SessionGate { app.sessions.ensureSession() })
     private val factory = HandoverWorkerFactory(Provider { h.organizations }, Provider { h.pullSyncer }, Provider { h.processor })
+    private var whatClears: LocalSessionData = realLocalData()
+    private val owner = LocalDataOwner(ownerStore, RoomStoredAccounts(h.db, Dispatchers.IO), h.outboxDao, { whatClears })
+
+    private fun realLocalData(): LocalSessionData = DefaultLocalSessionData(
+        LocalDataCleaner(h.db, Dispatchers.IO), FakeActiveOrganizationStore(), h.scheduler, h.processor, h.pullSyncer, h.files, FakeHandoverFileStore(),
+    )
+
     private var activity: ActivityController<Activity>? = null
     private val background = CoroutineScope(Dispatchers.Default)
 
@@ -166,7 +191,7 @@ class SessionAndOutboxRoomTest {
 
     private fun newApp(readsStoredSession: Boolean = true) {
         app = SupabaseApp(
-            config, h.json, Clock { Instant.now() },
+            config, h.json, Clock { Instant.now() }, owner,
             { it.httpEngine = engine },
             {
                 it.httpEngine = engine
@@ -247,13 +272,9 @@ class SessionAndOutboxRoomTest {
 
     private fun syncState(key: String) = run { h.repository.observeAssetDetails(key).first()?.asset?.syncState }
 
-    private fun authRepository(local: LocalSessionData = NoLocalData) = DefaultAuthRepository(app.auth, local, config)
+    private fun authRepository() = DefaultAuthRepository(app.auth, owner, config)
 
     private fun sessionState() = run { authRepository().sessionState.first { it != SessionState.Loading } }
-
-    private object NoLocalData : LocalSessionData {
-        override suspend fun clear() = Unit
-    }
 
     @After
     fun tearDown() {
@@ -261,7 +282,7 @@ class SessionAndOutboxRoomTest {
         activity?.close()
         shadowOf(Looper.getMainLooper()).idleFor(java.time.Duration.ofSeconds(2))
         h.close()
-        assertTrue("sent with the public key", requests.none { it.token == "anon-key" })
+        assertTrue("sent with the public key", requests.none { it.token == "anon-key" && "/auth/" !in it.url.encodedPath })
     }
 
     /**
@@ -407,14 +428,14 @@ class SessionAndOutboxRoomTest {
         }
         val sending = background.launch { h.processor.drain() }
         waitUntil { isSending.isCompleted }
-        val local = object : LocalSessionData {
+        whatClears = object : LocalSessionData {
             override suspend fun clear() {
                 sending.cancel() // what SyncScheduler.cancelAll() does to a running worker
                 h.db.clearAllTables()
             }
         }
 
-        run { authRepository(local).signOut() }
+        run { authRepository().signOut() }
         answer.complete(Unit)
         run { sending.join() }
 
@@ -426,5 +447,227 @@ class SessionAndOutboxRoomTest {
         createAsset()
         assertEquals(ListenableWorker.Result.retry(), runWorker<OutboxWorker>())
         assertEquals(1, creates.size)
+    }
+
+    // ── Someone else signs in ────────────────────────────────────────────────
+
+    private val ben = SessionState.SignedIn("user-2", "ben@example.com")
+    private fun otherAccountData() = DefaultOtherAccountData(app.auth, owner)
+
+    private fun benSignsIn() {
+        assertEquals(Outcome.Success(Unit), run { app.auth.signIn("ben@example.com", "password1") })
+    }
+
+    /** The server ended Mia's session. She did not sign out, so what she saved is still here. */
+    private fun sessionOfMiaEnds() {
+        isRefreshRefused = true
+        startApp(expiresIn = (-2).hours)
+        waitUntil { status is SessionStatus.NotAuthenticated }
+        isRefreshRefused = false
+    }
+
+    private fun miaSignsIn() {
+        validTokens += "stored"
+        run { app.publicClient.auth.importSession(session(expiresIn = 1.hours)) }
+    }
+
+    @Test
+    fun whoeverSignsInByWhateverWayNeverSendsTheWorkOfAnother() {
+        val ways = mapOf<String, suspend () -> Unit>(
+            // Also the way in after a sign-up through an invitation.
+            "email" to { app.auth.signIn("ben@example.com", "password1") },
+            "google" to { app.auth.signInWithGoogle("id-token", "nonce") },
+            // A password reset or confirmation link brings a session, also while Mia is still signed in.
+            "link" to {
+                validTokens += "ben"
+                app.publicClient.auth.importSession(session(1.hours).copy(accessToken = "ben", refreshToken = "refresh-ben", user = UserInfo(aud = "authenticated", id = "user-2", email = "ben@example.com")))
+            },
+        )
+        startApp(expiresIn = 1.hours)
+        waitUntil { status is SessionStatus.Authenticated }
+        val key = createAsset()
+        for ((way, signIn) in ways) {
+            run { signIn() }
+            // The workers are first: nobody has looked at the session yet.
+            assertEquals(way, ListenableWorker.Result.retry(), runWorker<OutboxWorker>())
+            assertEquals(way, ListenableWorker.Result.retry(), runWorker<PullSyncWorker>())
+            assertEquals(way, SessionState.OtherAccount(unsentRecords = 1), sessionState())
+            assertUntouched(key)
+            assertTrue(way, requests.none { it.token == "ben" && "/rest/" in it.url.encodedPath })
+            assertEquals(way, "user-1", ownerStore.localDataOwner.value)
+        }
+    }
+
+    @Test
+    fun theOtherPersonComesBackAndEverythingGoesOutOnce() {
+        sessionOfMiaEnds()
+        val key = createAsset()
+        benSignsIn()
+        assertEquals(SessionState.OtherAccount(1), sessionState())
+
+        run { otherAccountData().keepAndSignOut() }
+        assertEquals(SessionState.SignedOut, sessionState())
+        assertUntouched(key)
+
+        miaSignsIn()
+        assertEquals(mia, sessionState())
+        assertEquals(ListenableWorker.Result.success(), runWorker<OutboxWorker>())
+        assertEquals(listOf("stored"), creates.map { it.token })
+        assertEquals(SyncState.Recorded, syncState(key))
+    }
+
+    @Test
+    fun afterTheConfirmedDeletionThePhoneIsTheNewPersons() {
+        sessionOfMiaEnds()
+        val old = createAsset()
+        benSignsIn()
+        assertEquals(SessionState.OtherAccount(1), sessionState())
+
+        run { otherAccountData().delete() }
+
+        assertEquals(ben, sessionState())
+        assertNull(syncState(old))
+        val new = createAsset()
+        assertEquals(ListenableWorker.Result.success(), runWorker<OutboxWorker>())
+        assertEquals(listOf("ben"), creates.map { it.token })
+        assertEquals(SyncState.Recorded, syncState(new))
+    }
+
+    @Test
+    fun withNothingUnsentTheOldDataGoesWithoutAQuestion() {
+        startApp(expiresIn = 1.hours)
+        val key = createAsset()
+        assertEquals(ListenableWorker.Result.success(), runWorker<OutboxWorker>())
+        run { app.publicClient.auth.clearSession() }
+        assertEquals(SyncState.Recorded, syncState(key))
+
+        benSignsIn()
+
+        assertEquals(ben, sessionState())
+        assertNull(syncState(key))
+        assertEquals("user-2", ownerStore.localDataOwner.value)
+    }
+
+    @Test
+    fun signingOutHereNeverDeletesWhatIsSomeoneElses() {
+        sessionOfMiaEnds()
+        val key = createAsset()
+        benSignsIn()
+
+        run { authRepository().signOut() }
+
+        assertUntouched(key)
+        assertEquals("user-1", ownerStore.localDataOwner.value)
+    }
+
+    @Test
+    fun aSwitchOfPersonNeverShowsTheFirstOnesSessionAgain() {
+        startApp(expiresIn = 1.hours)
+        createAsset()
+        val seen = Collections.synchronizedList(mutableListOf<SessionState>())
+        val watching = background.launch { authRepository().sessionState.collect { seen += it } }
+        waitUntil { seen.lastOrNull() == mia }
+
+        benSignsIn()
+        waitUntil { seen.last() is SessionState.OtherAccount }
+        run { otherAccountData().delete() }
+        waitUntil { seen.last() == ben }
+        run { watching.cancelAndJoin() }
+
+        assertEquals(1, seen.count { it == mia })
+        val afterMia = seen.drop(seen.indexOf(mia) + 1)
+        assertEquals(listOf(SessionState.Loading, SessionState.OtherAccount(1)), afterMia.take(2))
+        assertTrue("$afterMia", afterMia.none { it == SessionState.SignedOut })
+    }
+
+    @Test
+    fun deletingWaitsForWhatIsBeingSentSoNothingComesBack() {
+        startApp(expiresIn = 1.hours)
+        createAsset()
+        createAsset()
+        val isSending = CompletableDeferred<Unit>()
+        val answer = CompletableDeferred<Unit>()
+        beforeCreate = {
+            isSending.complete(Unit)
+            answer.await()
+        }
+        val sending = background.launch { h.processor.drain() }
+        waitUntil { isSending.isCompleted }
+        benSignsIn()
+        val deleting = background.launch { otherAccountData().delete() }
+        Thread.sleep(100)
+        assertTrue(deleting.isActive)
+
+        answer.complete(Unit)
+        run {
+            deleting.join()
+            sending.join()
+        }
+
+        assertEquals("only the one that was on its way, in its owner's name", listOf("stored"), creates.map { it.token })
+        assertTrue(run { h.assetDao.observeAssets("org-1").first() }.isEmpty())
+        assertEquals(ben, sessionState())
+    }
+
+    // ── Data from a version that did not know its owner ──────────────────────
+
+    private fun storeMembershipOf(userId: String) = run {
+        h.db.organizationDao().replaceMemberships(
+            userId,
+            listOf(OrganizationEntity("org-1", "Acme", "UTC", "HO", allowPeerTransfers = true, requireSignature = false, pendingExpiryHours = 72, archivedAt = null)),
+            listOf(MembershipEntity("member-$userId", "org-1", userId, "manager", "active", null, null, joinedAt = 1)),
+        )
+    }
+
+    @Test
+    fun anUpdateKeepsTheSignedInPersonAndTheirWork() {
+        ownerStore.localDataOwner.value = null
+        startApp(expiresIn = 1.hours)
+        storeMembershipOf("user-1")
+        val key = createAsset()
+
+        // The worker may be the first thing that runs after an update.
+        assertEquals(ListenableWorker.Result.success(), runWorker<OutboxWorker>())
+
+        assertEquals(mia, sessionState())
+        assertEquals("user-1", ownerStore.localDataOwner.value)
+        assertEquals(SyncState.Recorded, syncState(key))
+    }
+
+    @Test
+    fun anUpdateWhileSignedOutRemembersWhoseWorkItIs() {
+        ownerStore.localDataOwner.value = null
+        sessionOfMiaEnds()
+        storeMembershipOf("user-1")
+        val key = createAsset()
+
+        benSignsIn()
+
+        assertEquals(SessionState.OtherAccount(1), sessionState())
+        assertEquals(ListenableWorker.Result.retry(), runWorker<OutboxWorker>())
+        assertUntouched(key)
+    }
+
+    @Test
+    fun unsentWorkOfNobodyKnownIsNotSentEither() {
+        ownerStore.localDataOwner.value = null
+        sessionOfMiaEnds()
+        createAsset()
+
+        benSignsIn()
+
+        assertEquals(SessionState.OtherAccount(1), sessionState())
+        assertEquals(ListenableWorker.Result.retry(), runWorker<OutboxWorker>())
+        assertTrue(creates.isEmpty())
+    }
+
+    @Test
+    fun theFirstPersonOnAPhoneIsItsOwner() {
+        ownerStore.localDataOwner.value = null
+        newApp()
+        benSignsIn()
+
+        assertEquals(ben, sessionState())
+        assertEquals("user-2", ownerStore.localDataOwner.value)
     }
 }

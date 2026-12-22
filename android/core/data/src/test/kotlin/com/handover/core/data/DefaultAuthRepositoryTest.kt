@@ -4,10 +4,13 @@ import app.cash.turbine.test
 import com.handover.core.common.result.AppError
 import com.handover.core.common.result.Outcome
 import com.handover.core.data.auth.DefaultAuthRepository
+import com.handover.core.data.auth.LocalDataOwner
 import com.handover.core.data.auth.SessionState
 import com.handover.core.data.auth.SignUpResult
+import com.handover.core.database.outbox.UnsentRecords
 import com.handover.core.network.NetworkConfig
 import com.handover.core.network.remote.RemoteSession
+import kotlinx.coroutines.flow.flowOf
 import kotlinx.coroutines.test.runTest
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNull
@@ -17,8 +20,10 @@ class DefaultAuthRepositoryTest {
 
     private val remote = FakeAuthRemote()
     private val local = FakeLocalSessionData()
+    private val outbox = FakeOutboxDao().apply { unsentRecords = flowOf(UnsentRecords(waiting = 0, refused = 0)) }
+    private val owner = LocalDataOwner(FakeLocalOwnerStore(), { emptySet() }, outbox, { local })
     private fun repository(googleClientId: String = "web-id") =
-        DefaultAuthRepository(remote, local, NetworkConfig("https://x.supabase.co", "anon", googleClientId))
+        DefaultAuthRepository(remote, owner, NetworkConfig("https://x.supabase.co", "anon", googleClientId))
 
     @Test
     fun `session states are mapped and deduplicated`() = runTest {

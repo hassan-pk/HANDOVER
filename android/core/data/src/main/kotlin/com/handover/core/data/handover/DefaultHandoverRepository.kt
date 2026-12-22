@@ -131,7 +131,7 @@ internal class DefaultHandoverRepository @Inject constructor(
         handovers.groupingBy { HandoverSegments.of(it, current.myMemberId, now) }.eachCount()
     }
 
-    override fun observeDetails(key: String): Flow<HandoverDetails?> = dao.observeHandover(key).flatMapLatest { row ->
+    override fun observeDetails(key: String): Flow<HandoverDetails?> = whenAvailable(dao.observeHandover(key)).flatMapLatest { row ->
         if (row == null) {
             flowOf(null)
         } else {
@@ -156,6 +156,10 @@ internal class DefaultHandoverRepository @Inject constructor(
             }
         }
     }
+
+    /** Nothing for someone whose data this is not, whatever key they ask for. */
+    private fun <T> whenAvailable(rows: Flow<T?>): Flow<T?> = settings.map { it != null }.distinctUntilChanged()
+        .flatMapLatest { isAvailable -> if (isAvailable) rows else flowOf(null) }
 
     override fun observeEligibility(assetKey: String, intent: HandoverIntent): Flow<HandoverEligibility?> =
         combine(assetDao.observeAsset(assetKey), settings) { row, current -> row?.asset to current }
@@ -209,7 +213,7 @@ internal class DefaultHandoverRepository @Inject constructor(
     }
 
     override suspend fun lastInspection(assetId: String): LastInspection {
-        val row = dao.lastInspection(assetId) ?: return LastInspection(null, emptyList())
+        val row = currentSettings()?.let { dao.lastInspection(assetId) } ?: return LastInspection(null, emptyList())
         val accessories = dao.getAccessories(row.handoverClientId).map { accessory ->
             // What actually went with the asset last time: the receiver's check when there was one.
             accessory.toModel().let { it.copy(presentAtSend = it.presentAtReceipt ?: it.presentAtSend) }
@@ -240,7 +244,7 @@ internal class DefaultHandoverRepository @Inject constructor(
     // ── Drafts ───────────────────────────────────────────────────────────────
 
     override suspend fun loadDraft(draftId: String): HandoverDraft? =
-        createState(draftId)?.toModel(draftId)
+        currentSettings()?.let { createState(draftId) }?.toModel(draftId)
 
     override suspend fun saveDraft(draft: HandoverDraft) {
         val organizationId = currentSettings()?.organizationId ?: return
@@ -264,13 +268,14 @@ internal class DefaultHandoverRepository @Inject constructor(
     }
 
     override suspend fun deleteDraft(draftId: String) {
+        currentSettings() ?: return
         dao.deleteDraft(draftId)
         // The draft's folder holds only its own photos until it is submitted.
         if (dao.getHandover(draftId) == null) files.deleteFolder(draftId)
     }
 
     override suspend fun loadResponseDraft(handoverKey: String): ResponseDraft? =
-        responseState(handoverKey)?.toModel(handoverKey)
+        currentSettings()?.let { responseState(handoverKey) }?.toModel(handoverKey)
 
     override suspend fun saveResponseDraft(draft: ResponseDraft) {
         val organizationId = currentSettings()?.organizationId ?: return
@@ -287,6 +292,7 @@ internal class DefaultHandoverRepository @Inject constructor(
     }
 
     override suspend fun deleteResponseDraft(handoverKey: String) {
+        currentSettings() ?: return
         val state = responseState(handoverKey)
         dao.deleteDraft(DraftKinds.responseDraftId(handoverKey))
         state?.photoPaths?.forEach { files.delete(it) }
@@ -294,7 +300,9 @@ internal class DefaultHandoverRepository @Inject constructor(
 
     override suspend fun keepPhoto(draftFolder: String, photo: File): String = files.keepPhoto(draftFolder, photo)
 
-    override suspend fun deletePhoto(path: String) = files.delete(path)
+    override suspend fun deletePhoto(path: String) {
+        if (currentSettings() != null) files.delete(path)
+    }
 
     private suspend fun createState(draftId: String): CreateDraftState? =
         dao.getDraft(draftId)?.takeIf { it.kind == DraftKinds.CREATE }?.let {
@@ -596,6 +604,7 @@ internal class DefaultHandoverRepository @Inject constructor(
     private fun List<OutboxEntity>.submission(): OutboxEntity? = firstOrNull { it.type == OutboxType.SubmitHandover }
 
     override suspend fun retry(key: String) {
+        currentSettings() ?: return
         val handover = dao.getHandover(key) ?: return
         if (outboxDao.retryFailedForEntity(handover.clientId, clock.now().toEpochMilli()) > 0) {
             dao.setSyncState(handover.clientId, RowSyncState.Pending, null)
@@ -604,6 +613,7 @@ internal class DefaultHandoverRepository @Inject constructor(
     }
 
     override suspend fun discard(key: String): Outcome<Unit> {
+        currentSettings() ?: return Outcome.Failure(AppError.Unauthenticated)
         val handover = dao.getHandover(key) ?: return Outcome.Success(Unit)
         val clientId = handover.clientId
         val serverId = handover.id
@@ -639,6 +649,7 @@ internal class DefaultHandoverRepository @Inject constructor(
     }
 
     override suspend fun prepareResubmission(key: String): Outcome<String> {
+        currentSettings() ?: return Outcome.Failure(AppError.Unauthenticated)
         val handover = dao.getHandover(key) ?: return Outcome.Failure(AppError.Rule(RuleCode.ValidationFailed))
         if (handover.id != null) return Outcome.Failure(AppError.Rule(RuleCode.ValidationFailed))
         val clientId = handover.clientId
@@ -678,6 +689,7 @@ internal class DefaultHandoverRepository @Inject constructor(
     // ── Evidence and receipts ───────────────────────────────────────────────
 
     override suspend fun downloadEvidence(details: HandoverDetails): Map<String, String> {
+        currentSettings() ?: return emptyMap()
         val isOnServer = details.handover.id != null
         val folder = details.handover.key
         val found = mutableMapOf<String, String>()
@@ -712,6 +724,7 @@ internal class DefaultHandoverRepository @Inject constructor(
     }
 
     override suspend fun downloadReceipt(key: String): Outcome<File> {
+        currentSettings() ?: return Outcome.Failure(AppError.Unauthenticated)
         val handover = dao.getHandover(key) ?: return Outcome.Failure(AppError.Rule(RuleCode.NotHandoverParty))
         val path = handover.receiptPath ?: return Outcome.Failure(AppError.Unexpected(IllegalStateException("Receipt not generated yet")))
         val url = when (val result = remote.signedUrl(HandoverStoragePaths.RECEIPTS_BUCKET, path, URL_LIFETIME)) {

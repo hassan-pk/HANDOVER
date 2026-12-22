@@ -28,13 +28,13 @@ class PendingInviteStoreTest {
     private val scopes = mutableListOf<CoroutineScope>()
 
     /** A fresh DataStore over the same file, like the app after a restart. */
-    private fun store(): PendingInviteStore {
+    private fun store(): DataStorePreferences {
         val scope = CoroutineScope(Dispatchers.IO + SupervisorJob()).also { scopes += it }
         return DataStorePreferences(PreferenceDataStoreFactory.create(scope = scope) { file })
     }
 
     /** DataStore allows one active instance per file, and lets go of it only once its work has ended. */
-    private suspend fun restart(): PendingInviteStore {
+    private suspend fun restart(): DataStorePreferences {
         closeStores()
         return store()
     }
@@ -48,6 +48,18 @@ class PendingInviteStoreTest {
     fun tearDown() {
         runBlocking { closeStores() }
         dir.deleteRecursively()
+    }
+
+    @Test
+    fun theOwnerOfTheLocalDataSurvivesARestart() = runBlocking {
+        val first = store()
+        assertNull(first.localDataOwner.first())
+        first.setLocalDataOwner("user-1")
+
+        val afterRestart = restart()
+        assertEquals("user-1", afterRestart.localDataOwner.first())
+        afterRestart.setLocalDataOwner(null)
+        assertNull(afterRestart.localDataOwner.first())
     }
 
     @Test

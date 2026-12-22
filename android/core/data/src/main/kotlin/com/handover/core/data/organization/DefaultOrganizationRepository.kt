@@ -88,7 +88,7 @@ internal class DefaultOrganizationRepository @Inject constructor(
     }
 
     override suspend fun selectOrganization(organizationId: String) {
-        activeOrganizationStore.setActiveOrganizationId(organizationId)
+        if (signedInUserId() != null) activeOrganizationStore.setActiveOrganizationId(organizationId)
     }
 
     override suspend fun createOrganization(
@@ -101,10 +101,14 @@ internal class DefaultOrganizationRepository @Inject constructor(
             .onSuccess { activeOrganizationStore.setActiveOrganizationId(it.organizationId) }
 
     override fun observeDepartments(organizationId: String): Flow<List<Department>> =
-        dao.observeDepartments(organizationId).map { rows -> rows.map { it.toModel() } }
+        currentUserId.flatMapLatest { userId ->
+            if (userId == null) flowOf(emptyList()) else dao.observeDepartments(organizationId).map { rows -> rows.map { it.toModel() } }
+        }
 
     override fun observePendingInvitations(organizationId: String): Flow<List<PendingInvitation>> =
-        dao.observePendingInvitations(organizationId).map { rows -> rows.map { it.toModel() } }
+        currentUserId.flatMapLatest { userId ->
+            if (userId == null) flowOf(emptyList()) else dao.observePendingInvitations(organizationId).map { rows -> rows.map { it.toModel() } }
+        }
 
     override suspend fun refreshTeam(organizationId: String): Outcome<Unit> {
         val departments = when (val result = remote.fetchDepartments(organizationId)) {

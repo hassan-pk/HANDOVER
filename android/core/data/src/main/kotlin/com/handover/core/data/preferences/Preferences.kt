@@ -21,6 +21,12 @@ interface ActiveOrganizationStore {
     suspend fun setActiveOrganizationId(organizationId: String?)
 }
 
+/** The user id of the account whose data is on this device. Null when there is none, or it is not known yet. */
+interface LocalOwnerStore {
+    val localDataOwner: Flow<String?>
+    suspend fun setLocalDataOwner(userId: String?)
+}
+
 /** Whether the first-launch introduction has been shown. Survives sign-out. */
 interface OnboardingStore {
     val isOnboardingCompleted: Flow<Boolean>
@@ -53,7 +59,7 @@ interface AppearanceStore {
 @Singleton
 internal class DataStorePreferences @Inject constructor(
     private val dataStore: DataStore<Preferences>,
-) : ActiveOrganizationStore, OnboardingStore, PendingInviteStore, AppearanceStore {
+) : ActiveOrganizationStore, LocalOwnerStore, OnboardingStore, PendingInviteStore, AppearanceStore {
 
     // A corrupt or unreadable file falls back to defaults rather than crashing the app.
     private val preferences: Flow<Preferences> = dataStore.data.catch { e ->
@@ -67,6 +73,12 @@ internal class DataStorePreferences @Inject constructor(
         dataStore.edit { prefs ->
             if (organizationId == null) prefs.remove(ACTIVE_ORGANIZATION_ID) else prefs[ACTIVE_ORGANIZATION_ID] = organizationId
         }
+    }
+
+    override val localDataOwner: Flow<String?> = preferences.map { it[LOCAL_DATA_OWNER] }.distinctUntilChanged()
+
+    override suspend fun setLocalDataOwner(userId: String?) {
+        dataStore.edit { prefs -> if (userId == null) prefs.remove(LOCAL_DATA_OWNER) else prefs[LOCAL_DATA_OWNER] = userId }
     }
 
     override val isOnboardingCompleted: Flow<Boolean> =
@@ -101,6 +113,7 @@ internal class DataStorePreferences @Inject constructor(
 
     private companion object {
         val ACTIVE_ORGANIZATION_ID = stringPreferencesKey("active_organization_id")
+        val LOCAL_DATA_OWNER = stringPreferencesKey("local_data_owner")
         val APPEARANCE = stringPreferencesKey("appearance")
         val ONBOARDING_COMPLETED = booleanPreferencesKey("onboarding_completed")
         val PENDING_INVITE_TOKEN = stringPreferencesKey("pending_invite_token")

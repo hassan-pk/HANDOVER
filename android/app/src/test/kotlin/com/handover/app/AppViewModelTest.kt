@@ -7,6 +7,7 @@ import com.handover.app.root.RootState
 import com.handover.core.common.result.AppError
 import com.handover.core.common.result.AuthFailure
 import com.handover.core.common.result.Outcome
+import com.handover.core.data.auth.OtherAccountData
 import com.handover.core.data.auth.SessionState
 import com.handover.core.testing.MainDispatcherRule
 import com.handover.core.testing.data.FakeAuthRepository
@@ -34,6 +35,18 @@ class AppViewModelTest {
     private val sync = FakeSyncScheduler()
     private val invites = FakePendingInviteStore()
     private val unsentWork = FakeUnsentWorkRepository()
+    private val otherAccount = object : OtherAccountData {
+        val calls = mutableListOf<String>()
+        override suspend fun keepAndSignOut() {
+            calls += "keep"
+            auth.session.value = SessionState.SignedOut
+        }
+
+        override suspend fun delete() {
+            calls += "delete"
+            auth.session.value = signedIn
+        }
+    }
     private var referrer: String? = null
     private var referrerReads = 0
 
@@ -43,6 +56,7 @@ class AppViewModelTest {
             referrerReads++
             referrer
         },
+        otherAccount,
         unsentWork,
     )
 
@@ -95,6 +109,43 @@ class AppViewModelTest {
         val vm = viewModel()
         auth.session.value = signedIn
         assertEquals(RootState.Ready(acme), vm.uiState.value)
+    }
+
+    @Test
+    fun `records of another account come before everything else`() {
+        // Even stored organizations and a password reset wait.
+        organizations.memberships.value = listOf(membership())
+        val vm = viewModel()
+        vm.onDeepLink(DeepLink.AuthCallback(isPasswordRecovery = true, errorCode = null))
+        auth.session.value = SessionState.OtherAccount(3)
+
+        assertEquals(RootState.OtherAccount(3), vm.uiState.value)
+        assertEquals("nothing is synced", 0, sync.pushes + sync.pulls)
+        assertEquals(0, organizations.refreshCount)
+
+        vm.deleteOtherAccountData()
+        assertEquals(listOf("delete"), otherAccount.calls)
+        assertEquals("then the reset goes on", RootState.PasswordRecovery, vm.uiState.value)
+    }
+
+    @Test
+    fun `leaving the phone to the other account takes along what the person came with`() {
+        val vm = viewModel()
+        vm.onDeepLink(DeepLink.Invite("token-123"))
+        vm.onDeepLink(DeepLink.Handover("h1"))
+        vm.onDeepLink(DeepLink.AuthCallback(isPasswordRecovery = true, errorCode = null))
+        auth.session.value = SessionState.OtherAccount(1)
+
+        vm.useOtherAccount()
+
+        assertEquals(listOf("keep"), otherAccount.calls)
+        assertEquals(0, auth.signOutCount)
+        assertEquals(RootState.SignedOut, vm.uiState.value)
+        assertNull(vm.pendingInviteToken.value)
+        assertNull(vm.pendingHandoverId.value)
+        organizations.memberships.value = listOf(membership())
+        auth.session.value = signedIn
+        assertEquals(RootState.Ready(membership()), vm.uiState.value)
     }
 
     @Test

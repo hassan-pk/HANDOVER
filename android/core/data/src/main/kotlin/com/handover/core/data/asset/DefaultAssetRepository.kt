@@ -80,7 +80,7 @@ internal class DefaultAssetRepository @Inject constructor(
         }
     }
 
-    override fun observeAssetDetails(key: String): Flow<AssetDetails?> = assetDao.observeAsset(key).flatMapLatest { row ->
+    override fun observeAssetDetails(key: String): Flow<AssetDetails?> = whenAvailable(assetDao.observeAsset(key)).flatMapLatest { row ->
         if (row == null) {
             flowOf(null)
         } else {
@@ -90,6 +90,10 @@ internal class DefaultAssetRepository @Inject constructor(
             }
         }
     }
+
+    /** Nothing for someone whose data this is not, whatever key they ask for. */
+    private fun <T> whenAvailable(rows: Flow<T?>): Flow<T?> = activeOrganizationId.map { it != null }.distinctUntilChanged()
+        .flatMapLatest { isAvailable -> if (isAvailable) rows else flowOf(null) }
 
     override fun observeLocations(): Flow<List<Location>> = activeOrganizationId.flatMapLatest { organizationId ->
         if (organizationId == null) flowOf(emptyList()) else locationDao.observeLocations(organizationId).map { rows -> rows.map { it.toModel() } }
@@ -366,6 +370,7 @@ internal class DefaultAssetRepository @Inject constructor(
     }
 
     override suspend fun downloadPhotos(key: String) {
+        activeMembership() ?: return
         val asset = assetDao.getAsset(key) ?: return
         assetDao.getPhotos(asset.clientId)
             .filter { it.localPath == null && it.storagePath != null && !it.pendingDelete }
@@ -386,6 +391,7 @@ internal class DefaultAssetRepository @Inject constructor(
     }
 
     override suspend fun resolveQr(token: String): Outcome<QrResolution> {
+        activeMembership() ?: return Outcome.Failure(AppError.Unauthenticated)
         return when (val result = remote.resolveQr(token)) {
             is Outcome.Success -> {
                 val resolved = result.value
@@ -417,6 +423,7 @@ internal class DefaultAssetRepository @Inject constructor(
     }
 
     override suspend fun retryFailed(key: String) {
+        activeMembership() ?: return
         val asset = assetDao.getAsset(key) ?: return
         transaction.run {
             if (outbox.retry(asset.clientId, clock.now().toEpochMilli()) > 0) {
@@ -430,6 +437,7 @@ internal class DefaultAssetRepository @Inject constructor(
     }
 
     override suspend fun discardLocalChanges(key: String): Outcome<Unit> {
+        activeMembership() ?: return Outcome.Failure(AppError.Unauthenticated)
         val asset = assetDao.getAsset(key) ?: return Outcome.Success(Unit)
         // The server's version comes first: without it there is nothing to go back to, and nothing is dropped.
         val creation = creationOf(asset.clientId)
