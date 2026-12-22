@@ -31,7 +31,7 @@ keep a reliable record of who holds their equipment.
 
 - We collect what is needed to run the service: your account details, your role in your
   organization, and the handover records you create or take part in, including photos, condition
-  notes and optional drawn signatures.
+  notes and optional signatures (drawn or typed).
 - We do **not** show advertising, do **not** sell your data, do **not** use it for profiling or
   advertising, and do **not** track your location. The app contains no analytics or advertising
   SDKs.
@@ -79,7 +79,10 @@ The core of the service:
   (for example damage or a missing accessory), and the time of confirmation as recorded by our
   server.
 - **Photos** taken during a handover.
-- **Drawn signatures**, if you or your organization choose to use them.
+- **Signatures**, if you or your organization choose to use them. You can draw your signature or
+  type your name instead. Both are stored as an image. A typed name is marked "Typed name" in that
+  image, so it is not mistaken for a drawn signature. We do not analyse signatures or use them to
+  identify you automatically.
 - **Device information recorded with each confirmation**: device model, Android version and app
   version. This helps establish how and when a confirmation was made. It does not include device
   identifiers such as IMEI or advertising ID.
@@ -229,6 +232,8 @@ records and show you as "Deleted user". They are kept because the organization n
 record of who held its property and when, and may have legal record-keeping obligations
 (legitimate interest and legal obligation; draft wording, for review). Receipts that were already
 generated are fixed, verifiable documents and keep the name printed at the time they were issued.
+Signature images are kept unchanged as well, so a name you typed or signed can still be read in
+those records.
 If you want your data removed from an organization's records, contact that organization; we will
 help it handle your request.
 

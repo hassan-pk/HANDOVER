@@ -39,7 +39,8 @@ request by email to [CONTACT EMAIL]. Effect: auth user soft-deleted (email and p
 sign-in disabled); profile anonymised to "Deleted user" (email, phone, avatar removed); memberships
 removed; pending handovers cancelled or rejected; device tokens deleted. **Completed handover
 records, acknowledgements, photos, signatures and receipts are retained** as the organization's
-business records, attributed to "Deleted user". Play allows retaining data for legitimate reasons
+business records, attributed to "Deleted user". A typed or drawn name in a signature image stays
+readable. Play allows retaining data for legitimate reasons
 such as record-keeping if disclosed; the deletion web page and privacy policy must say so.
 
 ## Section 2: Data types
@@ -52,7 +53,7 @@ Advertising or marketing, or Personalization.
 
 | Data type | Collected | Shared | Purposes | Optional? | Ephemeral? | Notes |
 |---|---|---|---|---|---|---|
-| Name | Yes | No | AF, AM | **Required** | No | Profile `full_name`; shown to organization members and on receipts. Anonymised on deletion; printed on receipts already issued. |
+| Name | Yes | No | AF, AM | **Required** | No | Profile `full_name`; shown to organization members and on receipts. Anonymised on deletion; printed on receipts already issued. Also contained in signature images when a person types their name as their signature; these are kept with completed handover records after account deletion. |
 | Email address | Yes | No | AF, AM | **Required** | No | Sign-in, invitations, service emails. Also the invitee email on invitations. |
 | User IDs | Yes | No | AF, AM, SEC | **Required** | No | Supabase user UUID, organization member IDs, Google account ID for Google sign-in. |
 | Phone number | Yes | No | AF | Optional | No | Profile field, never required. |
@@ -90,7 +91,7 @@ messages: they are part of a record, not communication. Revisit if a chat featur
 
 | Data type | Collected | Shared | Purposes | Optional? | Notes |
 |---|---|---|---|---|---|
-| Files and docs | Yes | No | AF | Optional | Drawn signature images (optional, or required by organization setting) and PDF receipts generated on the server (M5). Receipts are generated server-side from collected data; declare conservatively. |
+| Files and docs | Yes | No | AF | Optional | Signature images, drawn or typed name (optional, or required by organization setting) and PDF receipts generated on the server (M5). Receipts are generated server-side from collected data; declare conservatively. |
 
 ### App activity
 
