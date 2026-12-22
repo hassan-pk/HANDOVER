@@ -24,6 +24,7 @@ import com.handover.core.network.model.LocationDto
 import java.time.Instant
 import kotlinx.serialization.json.Json
 import kotlinx.serialization.json.JsonObject
+import kotlinx.serialization.json.JsonPrimitive
 import kotlinx.serialization.json.contentOrNull
 import kotlinx.serialization.json.jsonObject
 import kotlinx.serialization.json.jsonPrimitive
@@ -68,13 +69,16 @@ internal fun AssetPhotoDto.toEntity(assetClientId: String) = AssetPhotoEntity(
     pendingDelete = false,
 )
 
+/** The event's handover is kept with the stored details, where the server puts what belongs to one event. */
+private const val HANDOVER_ID = "handover_id"
+
 internal fun AssetHistoryDto.toEntity() = AssetHistoryEntity(
     id = id,
     organizationId = organizationId,
     assetId = assetId,
     event = event,
     actorMemberId = actorMemberId,
-    details = (details ?: JsonObject(emptyMap())).toString(),
+    details = JsonObject(details.orEmpty() + listOfNotNull(handoverId?.let { HANDOVER_ID to JsonPrimitive(it) })).toString(),
     occurredAt = parseTimestamp(occurredAt).toEpochMilli(),
 )
 
@@ -153,5 +157,6 @@ internal fun AssetHistoryWithActor.toModel(json: Json): AssetHistoryEntry {
         } else {
             null
         },
+        handoverId = details?.get(HANDOVER_ID)?.let { runCatching { it.jsonPrimitive.contentOrNull }.getOrNull() },
     )
 }

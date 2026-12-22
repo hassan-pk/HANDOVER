@@ -67,8 +67,12 @@ internal class SupabaseHandoverRemoteDataSource @Inject constructor(
         json.decodeFromString<List<HandoverDto>>(result.data)
     }
 
-    override suspend fun fetchHandover(handoverId: String): Outcome<HandoverDto?> = safeCall {
-        val result = postgrest.from("handovers").select(HANDOVER_WITH_CHILDREN) { filter { eq("id", handoverId) } }
+    override suspend fun fetchHandover(handoverId: String): Outcome<HandoverDto?> = fetchHandoverWhere("id", handoverId)
+
+    override suspend fun fetchHandoverByClientId(clientId: String): Outcome<HandoverDto?> = fetchHandoverWhere("client_id", clientId)
+
+    private suspend fun fetchHandoverWhere(column: String, value: String): Outcome<HandoverDto?> = safeCall {
+        val result = postgrest.from("handovers").select(HANDOVER_WITH_CHILDREN) { filter { eq(column, value) } }
         json.decodeFromString<List<HandoverDto>>(result.data).firstOrNull()
     }
 
@@ -88,11 +92,13 @@ internal class SupabaseHandoverRemoteDataSource @Inject constructor(
     }
 
     private suspend inline fun <reified T> selectIn(table: String, columns: Columns, handoverIds: List<String>): List<T> {
-        val result = postgrest.from(table).select(columns) {
-            filter { isIn("handover_id", handoverIds) }
-            order("id", Order.ASCENDING)
+        return allPages { range ->
+            postgrest.from(table).select(columns) {
+                filter { isIn("handover_id", handoverIds) }
+                order("id", Order.ASCENDING)
+                range(range)
+            }.decodePage(json)
         }
-        return json.decodeFromString<List<T>>(result.data)
     }
 
     override suspend fun fetchDiscrepancyChanges(organizationId: String, since: String?): Outcome<List<HandoverDiscrepancyDto>> =
@@ -117,10 +123,8 @@ internal class SupabaseHandoverRemoteDataSource @Inject constructor(
         first: String,
         second: String,
     ): List<T> {
-        val rows = mutableListOf<T>()
-        var from = 0L
-        while (true) {
-            val result = postgrest.from(table).select(columns) {
+        return allPages { range ->
+            postgrest.from(table).select(columns) {
                 filter {
                     eq("organization_id", organizationId)
                     if (since != null) {
@@ -131,12 +135,8 @@ internal class SupabaseHandoverRemoteDataSource @Inject constructor(
                     }
                 }
                 order("id", Order.ASCENDING)
-                range(from, from + PAGE - 1)
-            }
-            val page = json.decodeFromString<List<T>>(result.data)
-            rows += page
-            if (page.size < PAGE) return rows
-            from += PAGE
+                range(range)
+            }.decodePage(json)
         }
     }
 
@@ -243,8 +243,6 @@ internal class SupabaseHandoverRemoteDataSource @Inject constructor(
     }
 
     private companion object {
-        const val ID_CHUNK = 100
-        const val PAGE = 1000L
         const val CONFLICT = 409
         const val TIMEOUT_MILLIS = 30_000
 

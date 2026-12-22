@@ -3,7 +3,8 @@ package com.handover.core.data.sync
 /**
  * Starts background sync (proposal §1.7). Pull runs on app start and return to the foreground, on
  * pull-to-refresh, after each outbox drain and every 15 minutes; the outbox drains whenever a
- * command is queued. All work needs a network connection and survives process death.
+ * command is queued and before each pull. A request does not wait for the delay after a failed
+ * attempt. All work needs a network connection and survives process death.
  */
 interface SyncScheduler {
     /** Pulls the active organization's changes soon. Coalesced with a pull that is already waiting. */

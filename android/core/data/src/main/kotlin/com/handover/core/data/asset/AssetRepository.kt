@@ -9,6 +9,7 @@ import com.handover.core.model.AssetStatus
 import com.handover.core.model.Department
 import com.handover.core.model.Location
 import java.io.File
+import java.time.Instant
 import kotlinx.coroutines.flow.Flow
 
 /** Where a scanned QR token leads. */
@@ -50,6 +51,9 @@ interface AssetRepository {
     /** Categories for autocomplete: the server's list (most used first) when online, else the stored assets'. */
     suspend fun categories(): List<String>
 
+    /** When everything of the active organization was last read from the server; null before the first time. */
+    fun observeLastSyncedAt(): Flow<Instant?>
+
     /** Pulls the active organization's changes now (pull-to-refresh). */
     suspend fun refresh(): Outcome<Unit>
 
@@ -75,11 +79,18 @@ interface AssetRepository {
     /** Replaces the asset's QR code (online only, Manager+). The old code stops working at once. */
     suspend fun rotateQrToken(key: String): Outcome<String>
 
+    /**
+     * Finds the asset behind a scanned code. The asset of a [QrResolution.Found] is on this device;
+     * a failure means that it could not be looked up or read, and the scan can be tried again.
+     */
     suspend fun resolveQr(token: String): Outcome<QrResolution>
 
     /** Sends the asset's failed changes again. */
     suspend fun retryFailed(key: String)
 
-    /** Drops the asset's unsent changes and goes back to the server's version. */
+    /**
+     * Drops the asset's unsent changes and goes back to the server's version, which is read first:
+     * when that fails, nothing is dropped.
+     */
     suspend fun discardLocalChanges(key: String): Outcome<Unit>
 }

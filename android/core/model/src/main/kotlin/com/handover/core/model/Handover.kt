@@ -94,7 +94,7 @@ data class HandoverDetails(
 
 /** The three lists of the Handovers tab. */
 enum class HandoverSegment {
-    /** Pending handovers waiting for my answer, and my own submissions that failed. */
+    /** Pending handovers waiting for my answer, and whatever of mine the server refused. */
     NeedsMyAction,
 
     /** Pending handovers waiting for someone else, and submissions not yet recorded. */
@@ -107,7 +107,8 @@ enum class HandoverSegment {
 /** Sorts handovers into [HandoverSegment]s for one member. */
 object HandoverSegments {
     fun of(handover: Handover, myMemberId: String, now: Instant): HandoverSegment = when {
-        handover.syncState == SyncState.Failed && handover.initiatedBy == myMemberId -> HandoverSegment.NeedsMyAction
+        // Only this user's own submission, answer or cancellation can have been refused here.
+        handover.syncState == SyncState.Failed -> HandoverSegment.NeedsMyAction
         handover.status.isFinal -> HandoverSegment.Completed
         handover.syncState == SyncState.Pending -> HandoverSegment.InProgress
         handover.expiresAt?.isBefore(now) == true -> HandoverSegment.Completed

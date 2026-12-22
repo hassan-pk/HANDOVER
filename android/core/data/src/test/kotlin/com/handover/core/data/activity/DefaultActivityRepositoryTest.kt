@@ -6,6 +6,7 @@ import com.handover.core.data.FakeHandoverDao
 import com.handover.core.data.FakeHandoverRemote
 import com.handover.core.data.FakeOutboxDao
 import com.handover.core.data.FakeSyncScheduler
+import com.handover.core.data.dashboardSnapshot
 import com.handover.core.database.handover.NotificationEntity
 import com.handover.core.database.outbox.OutboxType
 import com.handover.core.network.model.DashboardSummaryDto
@@ -32,7 +33,7 @@ class DefaultActivityRepositoryTest {
     private val clock = FakeClock(Instant.parse("2026-12-11T10:00:00Z"))
     private val repository = DefaultActivityRepository(
         FakeOrganizationRepository().apply { memberships.value = listOf(membership()) },
-        dao, outbox, remote, scheduler, clock, SequentialIdGenerator(), json,
+        dao, outbox, remote, dashboardSnapshot(remote, dao, clock), scheduler, clock, SequentialIdGenerator(), json,
     )
 
     @Test
