@@ -8,6 +8,7 @@ import androidx.compose.animation.scaleIn
 import androidx.compose.animation.scaleOut
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
+import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -19,14 +20,14 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.selection.selectable
 import androidx.compose.foundation.shape.CircleShape
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.filled.CheckCircle
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
+import androidx.compose.material3.ripple
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.Immutable
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -42,8 +43,10 @@ import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import com.handover.core.designsystem.icon.HoIcons
+import com.handover.core.designsystem.motion.focusRing
 import com.handover.core.designsystem.theme.HandoverTheme
 import com.handover.core.designsystem.theme.Spacing
+import com.handover.core.designsystem.theme.isLargeText
 
 /**
  * Up to two initials from a display name: "Amina Yusuf" -> "AY", "cher" -> "C", "" -> "?".
@@ -118,15 +121,26 @@ fun PersonRow(
     trailing: (@Composable RowScope.() -> Unit)? = null,
 ) {
     val motion = HandoverTheme.motion
+    val shape = MaterialTheme.shapes.medium
+    val interactions = remember { MutableInteractionSource() }
+    // Large text goes on over more lines instead of losing its end.
+    val lines = if (isLargeText()) Int.MAX_VALUE else 1
     val background by animateColorAsState(
         if (selected) MaterialTheme.colorScheme.primaryContainer else Color.Transparent, motion.gentle(), label = "person",
     )
     Row(
         modifier
             .fillMaxWidth()
-            .clip(MaterialTheme.shapes.medium)
+            .focusRing(interactions, shape, inside = true)
+            .clip(shape)
             .background(background)
-            .then(if (onClick != null) Modifier.selectable(selected = selected, role = Role.RadioButton, onClick = onClick) else Modifier)
+            .then(
+                if (onClick != null) {
+                    Modifier.selectable(selected, interactions, ripple(), role = Role.RadioButton, onClick = onClick)
+                } else {
+                    Modifier
+                },
+            )
             .heightIn(min = 64.dp)
             .padding(horizontal = Spacing.md, vertical = Spacing.sm),
         verticalAlignment = Alignment.CenterVertically,
@@ -134,20 +148,22 @@ fun PersonRow(
     ) {
         PersonAvatar(name, size = 44.dp)
         Column(Modifier.weight(1f)) {
-            Text(name, style = MaterialTheme.typography.titleSmall, maxLines = 1, overflow = TextOverflow.Ellipsis)
+            Text(name, style = MaterialTheme.typography.titleSmall, maxLines = lines, overflow = TextOverflow.Ellipsis)
             if (!subtitle.isNullOrBlank()) {
                 Text(
                     subtitle,
                     style = MaterialTheme.typography.bodySmall,
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
-                    maxLines = 1,
+                    maxLines = lines,
                     overflow = TextOverflow.Ellipsis,
                 )
             }
         }
         trailing?.invoke(this)
         AnimatedVisibility(selected, enter = scaleIn(motion.liquid()) + fadeIn(motion.fade), exit = scaleOut(motion.snappy()) + fadeOut(motion.fade)) {
-            Icon(Icons.Filled.CheckCircle, contentDescription = null, tint = MaterialTheme.colorScheme.primary)
+            Box(Modifier.size(24.dp).background(MaterialTheme.colorScheme.primary, CircleShape), contentAlignment = Alignment.Center) {
+                Icon(HoIcons.Check, contentDescription = null, tint = MaterialTheme.colorScheme.onPrimary, modifier = Modifier.size(16.dp))
+            }
         }
     }
 }

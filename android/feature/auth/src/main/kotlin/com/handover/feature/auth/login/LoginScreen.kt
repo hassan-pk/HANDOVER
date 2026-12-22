@@ -33,6 +33,7 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.handover.core.common.result.AppError
 import com.handover.core.common.result.AuthFailure
 import com.handover.core.designsystem.component.HoButton
+import com.handover.core.designsystem.component.HoButtonEdge
 import com.handover.core.designsystem.component.HoButtonStyle
 import com.handover.core.designsystem.component.HoSecureTextField
 import com.handover.core.designsystem.component.HoTextField
@@ -142,6 +143,7 @@ internal fun LoginScreen(
                 onClick = onForgotPassword,
                 style = HoButtonStyle.Text,
                 fullWidth = false,
+                edge = HoButtonEdge.End,
                 enabled = !uiState.isBusy,
             )
         }

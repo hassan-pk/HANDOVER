@@ -21,8 +21,6 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.outlined.ErrorOutline
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
@@ -47,6 +45,7 @@ import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import com.handover.core.designsystem.R
+import com.handover.core.designsystem.icon.HoIcons
 import com.handover.core.designsystem.illustration.ItemArt
 import com.handover.core.designsystem.motion.popIn
 import com.handover.core.designsystem.motion.rememberEntrance
@@ -174,7 +173,7 @@ fun ErrorState(
     modifier: Modifier = Modifier,
     retryLabel: String = stringResource(R.string.ds_try_again),
 ) = EmptyState(
-    icon = Icons.Outlined.ErrorOutline,
+    icon = HoIcons.Error,
     title = stringResource(R.string.ds_error_title),
     message = message,
     modifier = modifier,

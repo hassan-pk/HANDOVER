@@ -22,6 +22,7 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.unit.dp
+import com.handover.core.designsystem.motion.focusRing
 import com.handover.core.designsystem.motion.pressScale
 import com.handover.core.designsystem.theme.HandoverTheme
 import com.handover.core.designsystem.theme.Sizes
@@ -47,13 +48,14 @@ fun HoIconButton(
     val brand = HandoverTheme.brand
     val scheme = MaterialTheme.colorScheme
     val (container, content) = when (style) {
-        HoIconButtonStyle.Soft -> scheme.surfaceVariant to scheme.onSurface
+        HoIconButtonStyle.Soft -> brand.quiet to scheme.onSurface
         HoIconButtonStyle.Filled -> brand.fill to brand.onFill
         // On a picture or a tinted stage.
         HoIconButtonStyle.Raised -> brand.raised to scheme.onSurface
         HoIconButtonStyle.Glass -> Color.White.copy(alpha = 0.18f) to Color.White
     }
     val interactions = remember { MutableInteractionSource() }
+    val shape = RoundedCornerShape(16.dp)
     Box(
         modifier
             .size(Sizes.minTouchTarget)
@@ -64,7 +66,8 @@ fun HoIconButton(
             Modifier
                 .pressScale(interactions, pressedScale = 0.9f)
                 .size(Sizes.iconButton)
-                .clip(RoundedCornerShape(16.dp))
+                .focusRing(interactions, shape, if (style == HoIconButtonStyle.Glass) Color.White else scheme.onBackground)
+                .clip(shape)
                 .background(container)
                 .indication(interactions, ripple()),
             contentAlignment = Alignment.Center,
@@ -76,7 +79,9 @@ fun HoIconButton(
                 modifier = Modifier.size(22.dp),
             )
             if (badge) {
-                Box(Modifier.align(Alignment.TopEnd).padding(9.dp).size(9.dp).background(brand.action, CircleShape))
+                // On a coloured field coral alone is hard to see, so there the dot has a white ring.
+                val ring = if (style == HoIconButtonStyle.Glass) Color.White else Color.Transparent
+                Box(Modifier.align(Alignment.TopEnd).padding(7.dp).size(13.dp).background(ring, CircleShape).padding(2.dp).background(brand.action, CircleShape))
             }
         }
     }

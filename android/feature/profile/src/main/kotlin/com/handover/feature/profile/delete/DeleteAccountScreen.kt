@@ -115,7 +115,7 @@ private fun BlockerCard(blocker: DeletionBlocker, webHost: String) {
     }
     HoCard {
         Row(horizontalArrangement = Arrangement.spacedBy(Spacing.md)) {
-            Icon(HoIcons.Blocked, contentDescription = null, tint = MaterialTheme.colorScheme.error)
+            Icon(HoIcons.Block, contentDescription = null, tint = MaterialTheme.colorScheme.error)
             Column(verticalArrangement = Arrangement.spacedBy(Spacing.xs)) {
                 Text(text, style = MaterialTheme.typography.bodyLarge)
                 if (blocker.code == DeletionBlockerCode.OwnerMustTransfer) {

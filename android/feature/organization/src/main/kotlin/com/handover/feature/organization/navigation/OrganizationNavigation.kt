@@ -11,12 +11,12 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.navigation.NavGraphBuilder
 import androidx.navigation.compose.NavHost
 import androidx.navigation.compose.composable
-import androidx.navigation.compose.rememberNavController
 import androidx.navigation.toRoute
 import com.handover.core.designsystem.motion.sharedAxisEnter
 import com.handover.core.designsystem.motion.sharedAxisExit
 import com.handover.core.designsystem.theme.HandoverTheme
 import com.handover.core.ui.account.SignOutDialog
+import com.handover.core.ui.navigation.rememberNavigator
 import com.handover.feature.organization.create.CreateOrganizationRoute
 import com.handover.feature.organization.invite.InviteMembersRoute
 import com.handover.feature.organization.join.JoinOrganizationRoute
@@ -64,7 +64,7 @@ fun OrganizationSetupFlow(
     onInviteTokenConsumed: () -> Unit,
     viewModel: OrganizationSetupViewModel = hiltViewModel(),
 ) {
-    val navController = rememberNavController()
+    val navigator = rememberNavigator()
     val uiState by viewModel.uiState.collectAsStateWithLifecycle()
 
     val unsent by viewModel.unsent.collectAsStateWithLifecycle()
@@ -72,14 +72,14 @@ fun OrganizationSetupFlow(
 
     LaunchedEffect(pendingInviteToken) {
         if (pendingInviteToken != null) {
-            navController.navigate(JoinOrganizationRoute(pendingInviteToken))
+            navigator.controller.navigate(JoinOrganizationRoute(pendingInviteToken))
             onInviteTokenConsumed()
         }
     }
 
     val motion = HandoverTheme.motion
     NavHost(
-        navController = navController,
+        navController = navigator.controller,
         startDestination = OrganizationChoiceRoute,
         enterTransition = { motion.sharedAxisEnter(forward = true) },
         exitTransition = { motion.sharedAxisExit(forward = true) },
@@ -89,18 +89,20 @@ fun OrganizationSetupFlow(
         composable<OrganizationChoiceRoute> {
             OrganizationChoiceScreen(
                 userName = uiState.userName,
-                onCreate = { navController.navigate(CreateOrganizationRoute) },
-                onJoin = { navController.navigate(JoinOrganizationRoute()) },
+                onCreate = { navigator.open(CreateOrganizationRoute) },
+                onJoin = { navigator.open(JoinOrganizationRoute()) },
                 onSignOut = { if (unsent.isEmpty) viewModel.signOut() else confirmSignOut = true },
             )
         }
         composable<CreateOrganizationRoute> {
             CreateOrganizationRoute(
-                onBack = navController::popBackStack,
+                onBack = navigator::back,
                 onCreated = { created ->
-                    navController.navigate(OrganizationCreatedRoute(created.organizationId, created.name)) {
-                        // The organization exists now: going back must not offer to create it again.
-                        popUpTo(OrganizationChoiceRoute) { inclusive = true }
+                    if (navigator.isOnTop<CreateOrganizationRoute>()) {
+                        navigator.controller.navigate(OrganizationCreatedRoute(created.organizationId, created.name)) {
+                            // The organization exists now: going back must not offer to create it again.
+                            popUpTo(OrganizationChoiceRoute) { inclusive = true }
+                        }
                     }
                 },
             )
@@ -111,19 +113,19 @@ fun OrganizationSetupFlow(
                 organizationName = route.organizationName,
                 isFinishing = uiState.isFinishing,
                 error = uiState.error,
-                onInvite = { navController.navigate(InviteMembersRoute(route.organizationId, route.organizationName, isSetup = true)) },
+                onInvite = { navigator.open(InviteMembersRoute(route.organizationId, route.organizationName, isSetup = true)) },
                 onSkip = viewModel::finish,
             )
         }
         inviteMembersScreen(
-            onBack = navController::popBackStack,
+            onBack = navigator::back,
             onDone = {
-                navController.popBackStack()
+                navigator.leave<InviteMembersRoute>()
                 viewModel.finish()
             },
         )
         // After joining, the refreshed membership switches the app to the main screen.
-        joinOrganizationScreen(onBack = navController::popBackStack, onJoined = {})
+        joinOrganizationScreen(onBack = navigator::back, onJoined = {})
     }
     if (confirmSignOut) {
         SignOutDialog(

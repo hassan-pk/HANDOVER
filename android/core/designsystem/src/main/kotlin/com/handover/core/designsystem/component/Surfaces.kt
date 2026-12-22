@@ -18,6 +18,7 @@ import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
+import androidx.compose.material3.ripple
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
@@ -33,6 +34,7 @@ import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.dp
 import com.handover.core.designsystem.icon.HoIcons
 import com.handover.core.designsystem.motion.PRESSED_SCALE_LARGE
+import com.handover.core.designsystem.motion.focusRing
 import com.handover.core.designsystem.motion.pressScale
 import com.handover.core.designsystem.theme.Spacing
 
@@ -51,7 +53,7 @@ fun HoCard(
         val interactionSource = remember { MutableInteractionSource() }
         Surface(
             onClick = onClick,
-            modifier = modifier.pressScale(interactionSource, PRESSED_SCALE_LARGE).fillMaxWidth(),
+            modifier = modifier.pressScale(interactionSource, PRESSED_SCALE_LARGE).focusRing(interactionSource, shape).fillMaxWidth(),
             shape = shape,
             color = color,
             contentColor = contentColor,
@@ -106,10 +108,12 @@ fun HoListRow(
     showChevron: Boolean = true,
     onClick: (() -> Unit)? = null,
 ) {
+    val interactions = remember { MutableInteractionSource() }
     Row(
         modifier
             .fillMaxWidth()
-            .then(if (onClick != null) Modifier.clickable(role = Role.Button, onClick = onClick) else Modifier)
+            .focusRing(interactions, MaterialTheme.shapes.large, inside = true)
+            .then(if (onClick != null) Modifier.clickable(interactions, ripple(), role = Role.Button, onClick = onClick) else Modifier)
             .heightIn(min = 64.dp)
             .padding(horizontal = 18.dp, vertical = Spacing.md),
         verticalAlignment = Alignment.CenterVertically,

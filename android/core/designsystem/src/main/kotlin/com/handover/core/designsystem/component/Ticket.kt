@@ -7,6 +7,7 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.Button
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.ripple
@@ -34,6 +35,7 @@ import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.unit.dp
 import com.handover.core.designsystem.motion.PRESSED_SCALE_LARGE
+import com.handover.core.designsystem.motion.focusRing
 import com.handover.core.designsystem.motion.pressScale
 
 /**
@@ -56,7 +58,7 @@ fun Ticket(
     val shape = remember(cuts) { TicketShape(cuts) }
     Layout(
         modifier = modifier
-            .then(if (onClick != null) Modifier.pressScale(interactions, PRESSED_SCALE_LARGE) else Modifier)
+            .then(if (onClick != null) Modifier.pressScale(interactions, PRESSED_SCALE_LARGE).focusRing(interactions, RoundedCornerShape(24.dp)) else Modifier)
             .fillMaxWidth()
             .clip(shape)
             .drawBehind {

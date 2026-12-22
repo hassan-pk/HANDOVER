@@ -4,10 +4,10 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.navigation.compose.NavHost
 import androidx.navigation.compose.composable
-import androidx.navigation.compose.rememberNavController
 import com.handover.core.designsystem.motion.sharedAxisEnter
 import com.handover.core.designsystem.motion.sharedAxisExit
 import com.handover.core.designsystem.theme.HandoverTheme
+import com.handover.core.ui.navigation.rememberNavigator
 import com.handover.feature.auth.confirm.ConfirmEmailRoute
 import com.handover.feature.auth.invite.InviteCodeRoute
 import com.handover.feature.auth.login.LoginRoute
@@ -39,16 +39,16 @@ fun AuthFlow(
     openRegister: Boolean = false,
     onRegisterOpened: () -> Unit = {},
 ) {
-    val navController = rememberNavController()
+    val navigator = rememberNavigator()
     val motion = HandoverTheme.motion
     LaunchedEffect(openRegister) {
         if (openRegister) {
-            navController.navigate(RegisterDestination)
+            navigator.controller.navigate(RegisterDestination)
             onRegisterOpened()
         }
     }
     NavHost(
-        navController = navController,
+        navController = navigator.controller,
         startDestination = LoginDestination,
         enterTransition = { motion.sharedAxisEnter(forward = true) },
         exitTransition = { motion.sharedAxisExit(forward = true) },
@@ -61,31 +61,31 @@ fun AuthFlow(
                 prefillEmail = prefillEmail,
                 onBackToInvite = onBackToInvite,
                 // With an invitation waiting, "Create account" is the invitation's own sign-up.
-                onRegister = { onBackToInvite?.invoke() ?: navController.navigate(RegisterDestination) },
-                onForgotPassword = { navController.navigate(ForgotPasswordDestination) },
-                onConfirmationNeeded = { navController.navigate(ConfirmEmailDestination(it, fromSignIn = true)) },
-                onInviteCode = { navController.navigate(InviteCodeDestination) },
+                onRegister = { onBackToInvite?.invoke() ?: navigator.open(RegisterDestination) },
+                onForgotPassword = { navigator.open(ForgotPasswordDestination) },
+                onConfirmationNeeded = { navigator.open(ConfirmEmailDestination(it, fromSignIn = true)) },
+                onInviteCode = { navigator.open(InviteCodeDestination) },
             )
         }
         composable<RegisterDestination> {
             RegisterRoute(
-                onBack = navController::popBackStack,
+                onBack = navigator::back,
                 // The form stays underneath, so that a mistyped address can be corrected.
-                onConfirmationSent = { navController.navigate(ConfirmEmailDestination(it)) },
-                onInviteCode = { navController.navigate(InviteCodeDestination) },
+                onConfirmationSent = { if (navigator.isOnTop<RegisterDestination>()) navigator.controller.navigate(ConfirmEmailDestination(it)) },
+                onInviteCode = { navigator.open(InviteCodeDestination) },
             )
         }
         composable<ForgotPasswordDestination> {
-            ForgotPasswordRoute(onBack = navController::popBackStack)
+            ForgotPasswordRoute(onBack = navigator::back)
         }
         composable<ConfirmEmailDestination> {
             ConfirmEmailRoute(
-                onBack = navController::popBackStack,
-                onBackToSignIn = { navController.popBackStack(LoginDestination, inclusive = false) },
+                onBack = navigator::back,
+                onBackToSignIn = { navigator.controller.popBackStack(LoginDestination, inclusive = false) },
             )
         }
         composable<InviteCodeDestination> {
-            InviteCodeRoute(onBack = navController::popBackStack)
+            InviteCodeRoute(onBack = navigator::back)
         }
     }
 }

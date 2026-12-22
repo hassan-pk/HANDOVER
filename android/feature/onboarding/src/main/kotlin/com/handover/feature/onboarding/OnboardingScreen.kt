@@ -97,7 +97,7 @@ fun OnboardingScreen(onSkip: () -> Unit, onGetStarted: () -> Unit, modifier: Mod
         scope.launch { if (reduced) pagerState.scrollToPage(page) else pagerState.animateScrollToPage(page) }
     }
     BackHandler(enabled = pagerState.currentPage > 0) { turnTo(pagerState.currentPage - 1) }
-    StatusBarIcons(light = true)
+    StatusBarIcons(light = true, wholeScreen = true)
     Column(modifier.fillMaxSize().background(brand.hero).safeDrawingPadding()) {
         Box(Modifier.fillMaxWidth().padding(horizontal = Spacing.screen, vertical = Spacing.sm).heightIn(min = 54.dp), contentAlignment = Alignment.CenterEnd) {
             if (!isLastPage) HoButton(stringResource(R.string.onboarding_skip), onSkip, style = HoButtonStyle.Glass, fullWidth = false)
