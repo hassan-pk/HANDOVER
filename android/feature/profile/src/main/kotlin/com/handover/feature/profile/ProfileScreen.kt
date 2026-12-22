@@ -7,18 +7,24 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.IntrinsicSize
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.WindowInsets
+import androidx.compose.foundation.layout.WindowInsetsSides
 import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.layout.only
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.safeDrawing
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.statusBarsPadding
+import androidx.compose.foundation.layout.windowInsetsPadding
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.selection.selectable
 import androidx.compose.foundation.selection.selectableGroup
-import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.text.KeyboardOptions
+import androidx.compose.foundation.text.input.TextFieldState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.ExperimentalMaterial3Api
@@ -26,7 +32,6 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.ModalBottomSheet
 import androidx.compose.material3.RadioButton
 import androidx.compose.material3.Text
-import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.getValue
@@ -37,26 +42,34 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.autofill.ContentType
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.clearAndSetSemantics
+import androidx.compose.ui.semantics.contentType
 import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.role
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.semantics.text
+import androidx.compose.ui.text.input.ImeAction
+import androidx.compose.ui.text.input.KeyboardCapitalization
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
 import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import com.handover.core.common.validation.Validation
 import com.handover.core.data.preferences.Appearance
 import com.handover.core.designsystem.component.CountUpText
 import com.handover.core.designsystem.component.HoButton
 import com.handover.core.designsystem.component.HoButtonStyle
+import com.handover.core.designsystem.component.HoIconButton
+import com.handover.core.designsystem.component.HoIconButtonStyle
 import com.handover.core.designsystem.component.HoListGroup
 import com.handover.core.designsystem.component.HoListRow
+import com.handover.core.designsystem.component.HoTextField
 import com.handover.core.designsystem.component.LoadingState
 import com.handover.core.designsystem.component.SectionHeader
 import com.handover.core.designsystem.icon.HoIcons
@@ -69,7 +82,10 @@ import com.handover.core.designsystem.theme.Spacing
 import com.handover.core.designsystem.theme.isLargeText
 import com.handover.core.model.MemberRole
 import com.handover.core.model.Membership
+import com.handover.core.ui.MessageBanner
+import com.handover.core.ui.account.SignOutDialog
 import com.handover.core.ui.labelRes
+import com.handover.core.ui.message
 import com.handover.core.ui.person.PersonAvatar
 import com.handover.core.ui.system.HeroStatusBar
 import com.handover.core.ui.system.dockClearance
@@ -85,8 +101,10 @@ fun ProfileTab(
     viewModel: ProfileViewModel = hiltViewModel(),
 ) {
     val uiState by viewModel.uiState.collectAsStateWithLifecycle()
+    val nameEdit by viewModel.nameEdit.collectAsStateWithLifecycle()
     ProfileScreen(
         uiState = uiState,
+        onEditName = viewModel::editName,
         onInvitePeople = onInvitePeople,
         onJoinOrganization = onJoinOrganization,
         onSwitchOrganization = viewModel::switchOrganization,
@@ -94,11 +112,13 @@ fun ProfileTab(
         onSignOut = viewModel::signOut,
         onDeleteAccount = onDeleteAccount,
     )
+    nameEdit?.let { NameDialog(it, viewModel.name, onSave = viewModel::saveName, onDismiss = viewModel::cancelNameEdit) }
 }
 
 @Composable
 internal fun ProfileScreen(
     uiState: ProfileUiState,
+    onEditName: () -> Unit,
     onInvitePeople: (String, String) -> Unit,
     onJoinOrganization: () -> Unit,
     onSwitchOrganization: (String) -> Unit,
@@ -118,9 +138,9 @@ internal fun ProfileScreen(
     val overHero by remember { derivedStateOf { heroHeight == 0 || scroll.value < heroHeight } }
     Box(Modifier.fillMaxSize().background(MaterialTheme.colorScheme.background)) {
         Column(Modifier.fillMaxSize().verticalScroll(scroll).padding(bottom = dockClearance())) {
-            AccountHero(uiState.fullName, uiState.email, entrance, Modifier.onSizeChanged { heroHeight = it.height })
-            Totals(uiState.totals, Modifier.padding(horizontal = Spacing.screen, vertical = Spacing.xl).riseIn(entrance, 2))
-            Column(Modifier.padding(horizontal = Spacing.screen).riseIn(entrance, 4), verticalArrangement = Arrangement.spacedBy(Spacing.lg)) {
+            AccountHero(uiState.fullName, uiState.email, entrance, onEditName, Modifier.onSizeChanged { heroHeight = it.height })
+            Totals(uiState.totals, Modifier.sideInsets().padding(horizontal = Spacing.screen, vertical = Spacing.xl).riseIn(entrance, 2))
+            Column(Modifier.sideInsets().padding(horizontal = Spacing.screen).riseIn(entrance, 4), verticalArrangement = Arrangement.spacedBy(Spacing.lg)) {
                 HoListGroup(rows = organizationRows(uiState, onInvitePeople, onJoinOrganization))
                 if (uiState.otherOrganizations.isNotEmpty()) {
                     Column(verticalArrangement = Arrangement.spacedBy(Spacing.xs)) {
@@ -169,19 +189,47 @@ internal fun ProfileScreen(
         AppearanceSheet(uiState.appearance, onAppearance, onDismiss = { chooseAppearance = false })
     }
     if (confirmSignOut) {
-        AlertDialog(
-            onDismissRequest = { confirmSignOut = false },
-            title = { Text(stringResource(R.string.profile_sign_out_title)) },
-            text = { Text(stringResource(R.string.profile_sign_out_message)) },
-            confirmButton = {
-                TextButton(onClick = {
-                    confirmSignOut = false
-                    onSignOut()
-                }) { Text(stringResource(R.string.profile_sign_out)) }
+        SignOutDialog(
+            uiState.unsent.waiting, uiState.unsent.refused,
+            onSignOut = {
+                confirmSignOut = false
+                onSignOut()
             },
-            dismissButton = { TextButton(onClick = { confirmSignOut = false }) { Text(stringResource(R.string.profile_cancel)) } },
+            onDismiss = { confirmSignOut = false },
         )
     }
+}
+
+/** Changes the name others see on handovers and receipts. */
+@Composable
+internal fun NameDialog(state: NameEditState, name: TextFieldState, onSave: () -> Unit, onDismiss: () -> Unit) {
+    AlertDialog(
+        onDismissRequest = { if (!state.isSaving) onDismiss() },
+        title = { Text(stringResource(R.string.profile_name_title)) },
+        text = {
+            Column(verticalArrangement = Arrangement.spacedBy(Spacing.md)) {
+                HoTextField(
+                    state = name,
+                    label = stringResource(R.string.profile_name_label),
+                    supportingText = stringResource(R.string.profile_name_hint),
+                    error = when (state.nameError) {
+                        NameError.Required -> stringResource(R.string.profile_name_required)
+                        NameError.TooLong -> stringResource(R.string.profile_name_too_long, Validation.MAX_FULL_NAME_LENGTH)
+                        null -> null
+                    },
+                    enabled = !state.isSaving,
+                    keyboardOptions = KeyboardOptions(capitalization = KeyboardCapitalization.Words, imeAction = ImeAction.Done),
+                    onKeyboardAction = { onSave() },
+                    modifier = Modifier.semantics { contentType = ContentType.PersonFullName },
+                )
+                state.error?.let { MessageBanner(it.message()) }
+            }
+        },
+        confirmButton = { HoButton(stringResource(R.string.profile_name_save), onSave, fullWidth = false, loading = state.isSaving) },
+        dismissButton = {
+            HoButton(stringResource(R.string.profile_cancel), onDismiss, style = HoButtonStyle.Text, fullWidth = false, enabled = !state.isSaving)
+        },
+    )
 }
 
 private fun organizationRows(
@@ -201,14 +249,30 @@ private fun organizationRows(
 }
 
 @Composable
-private fun AccountHero(fullName: String?, email: String?, entrance: Entrance, modifier: Modifier = Modifier) {
+private fun AccountHero(fullName: String?, email: String?, entrance: Entrance, onEditName: () -> Unit, modifier: Modifier = Modifier) {
+    val brand = HandoverTheme.brand
+    Box(modifier.fillMaxWidth().background(brand.hero).statusBarsPadding().sideInsets()) {
+        AccountPortrait(fullName, email, entrance)
+        // Without a stored profile there is no name to start from yet.
+        if (fullName != null) {
+            HoIconButton(
+                HoIcons.Edit, stringResource(R.string.profile_name_edit), onEditName,
+                Modifier.align(Alignment.TopEnd).padding(top = Spacing.sm, end = Spacing.screen - 2.dp),
+                style = HoIconButtonStyle.Glass,
+            )
+        }
+    }
+}
+
+/** Keeps content clear of a side navigation bar or a camera cutout in landscape. */
+@Composable
+private fun Modifier.sideInsets(): Modifier = windowInsetsPadding(WindowInsets.safeDrawing.only(WindowInsetsSides.Horizontal))
+
+@Composable
+private fun AccountPortrait(fullName: String?, email: String?, entrance: Entrance) {
     val brand = HandoverTheme.brand
     Column(
-        modifier
-            .fillMaxWidth()
-            .background(brand.hero, RoundedCornerShape(bottomStart = 36.dp, bottomEnd = 36.dp))
-            .statusBarsPadding()
-            .padding(horizontal = Spacing.screen).padding(top = Spacing.xl, bottom = Spacing.xxl),
+        Modifier.fillMaxWidth().padding(horizontal = Spacing.screen).padding(top = Spacing.xl, bottom = Spacing.xxl),
         horizontalAlignment = Alignment.CenterHorizontally,
         verticalArrangement = Arrangement.spacedBy(Spacing.xs),
     ) {
@@ -310,6 +374,6 @@ private fun ProfilePreview() = HandoverTheme {
             active = acme,
             otherOrganizations = listOf(acme.copy(organizationId = "o2", organizationName = "Beta Co", role = MemberRole.Member)),
         ),
-        onInvitePeople = { _, _ -> }, onJoinOrganization = {}, onSwitchOrganization = {}, onAppearance = {}, onSignOut = {}, onDeleteAccount = {},
+        onEditName = {}, onInvitePeople = { _, _ -> }, onJoinOrganization = {}, onSwitchOrganization = {}, onAppearance = {}, onSignOut = {}, onDeleteAccount = {},
     )
 }

@@ -37,6 +37,8 @@ object HoIcons {
     val Team by icon("Team", circle(9f, 9f, 3.4f) + "M3 19c.6-3 3-5 6-5s5.4 2 6 5M16 6a3 3 0 0 1 0 6M18 14c2 1 3 3 3 5")
     val Moon by icon("Moon", "M20 14A8 8 0 1 1 10 4a7 7 0 0 0 10 10z")
     val Building by icon("Building", "M5 20V5a1 1 0 0 1 1-1h8a1 1 0 0 1 1 1v15M15 10h3a1 1 0 0 1 1 1v9M3 20h18M9 8h2M9 12h2M9 16h2")
+    val Mail by icon("Mail", "M5 5h14a2 2 0 0 1 2 2v10a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V7a2 2 0 0 1 2-2zM3.5 7.5l8.5 6 8.5-6")
+    val Blocked by icon("Blocked", circle(12f, 12f, 8.5f) + "M6 6l12 12")
 }
 
 private fun circle(cx: Float, cy: Float, r: Float) =

@@ -6,6 +6,7 @@ import com.handover.core.common.result.AppError
 import com.handover.core.common.result.Outcome
 import com.handover.core.testing.MainDispatcherRule
 import com.handover.core.testing.data.FakeAuthRepository
+import com.handover.core.testing.data.FakeUnsentWorkRepository
 import com.handover.feature.auth.common.FieldError
 import com.handover.feature.auth.password.ForgotPasswordViewModel
 import com.handover.feature.auth.password.SetNewPasswordViewModel
@@ -47,7 +48,7 @@ class PasswordViewModelsTest {
 
     @Test
     fun `a new password must be confirmed`() {
-        val vm = SetNewPasswordViewModel(auth)
+        val vm = SetNewPasswordViewModel(auth, FakeUnsentWorkRepository())
         vm.password.setTextAndPlaceCursorAtEnd("new-password")
         vm.confirmPassword.setTextAndPlaceCursorAtEnd("new-passwort")
         vm.save()
@@ -78,7 +79,7 @@ class PasswordViewModelsTest {
 
     @Test
     fun `typing in a new password field clears only that field's error`() {
-        val vm = SetNewPasswordViewModel(auth)
+        val vm = SetNewPasswordViewModel(auth, FakeUnsentWorkRepository())
         vm.save()
         assertEquals(FieldError.Required, vm.uiState.value.passwordError)
         assertEquals(FieldError.Required, vm.uiState.value.confirmPasswordError)
@@ -92,5 +93,16 @@ class PasswordViewModelsTest {
 
         vm.save()
         assertEquals(FieldError.PasswordTooShort, vm.uiState.value.passwordError)
+    }
+
+    @Test
+    fun `a mismatch clears when the first password is corrected`() {
+        val vm = SetNewPasswordViewModel(auth, FakeUnsentWorkRepository())
+        vm.password.type("new-passwort")
+        vm.confirmPassword.type("new-password")
+        vm.save()
+        assertEquals(FieldError.PasswordsDoNotMatch, vm.uiState.value.confirmPasswordError)
+        vm.password.type("new-password")
+        assertNull(vm.uiState.value.confirmPasswordError)
     }
 }

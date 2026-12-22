@@ -42,6 +42,12 @@ class DefaultAuthRepositoryTest {
     }
 
     @Test
+    fun `the confirmation is asked for again with a clean address`() = runTest {
+        repository().resendConfirmation(" sam@example.com ")
+        assertEquals(listOf("sam@example.com"), remote.resendCalls)
+    }
+
+    @Test
     fun `sign out clears local data even when the server call fails`() = runTest {
         remote.signOutResult = Outcome.Failure(AppError.Network)
         repository().signOut()

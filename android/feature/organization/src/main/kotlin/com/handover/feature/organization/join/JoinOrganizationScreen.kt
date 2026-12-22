@@ -5,16 +5,17 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.text.input.TextFieldState
 import androidx.compose.material3.CircularProgressIndicator
-import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.stringResource
@@ -23,6 +24,7 @@ import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import com.handover.core.common.result.AppError
 import com.handover.core.designsystem.component.HoButton
 import com.handover.core.designsystem.component.HoButtonStyle
 import com.handover.core.designsystem.component.HoCard
@@ -30,18 +32,20 @@ import com.handover.core.designsystem.component.HoTextField
 import com.handover.core.designsystem.icon.HoIcons
 import com.handover.core.designsystem.illustration.ItemArt
 import com.handover.core.designsystem.theme.HandoverTheme
-import com.handover.core.designsystem.theme.Sizes
 import com.handover.core.designsystem.theme.Spacing
 import com.handover.core.model.InvitationPreview
 import com.handover.core.model.MemberRole
 import com.handover.core.ui.FormScreen
 import com.handover.core.ui.HeroThread
 import com.handover.core.ui.MessageBanner
+import com.handover.core.ui.account.SignOutDialog
 import com.handover.core.ui.descriptionRes
-import com.handover.core.ui.labelRes
 import com.handover.core.ui.message
+import com.handover.feature.organization.EXAMPLE_SENDER
 import com.handover.feature.organization.R
+import com.handover.feature.organization.asRoleRes
 import com.handover.feature.organization.formatDate
+import com.handover.feature.organization.setup.IconTile
 import java.time.Instant
 
 @Composable
@@ -51,6 +55,8 @@ internal fun JoinOrganizationRoute(
     viewModel: JoinOrganizationViewModel = hiltViewModel(),
 ) {
     val uiState by viewModel.uiState.collectAsStateWithLifecycle()
+    val unsent by viewModel.unsent.collectAsStateWithLifecycle()
+    var confirmSignOut by rememberSaveable { mutableStateOf(false) }
     LaunchedEffect(uiState.isJoined) { if (uiState.isJoined) onJoined() }
     JoinOrganizationScreen(
         uiState = uiState,
@@ -59,7 +65,19 @@ internal fun JoinOrganizationRoute(
         onAccept = { if (uiState.needsRefreshOnly) viewModel.retryRefresh() else viewModel.accept() },
         onUseAnotherCode = viewModel::useAnotherCode,
         onBack = onBack,
+        // The button says that it signs out; ask again only when that would lose something.
+        onSignOut = { if (unsent.isEmpty) viewModel.signOutForInvitation() else confirmSignOut = true },
     )
+    if (confirmSignOut) {
+        SignOutDialog(
+            unsent.waiting, unsent.refused,
+            onSignOut = {
+                confirmSignOut = false
+                viewModel.signOutForInvitation()
+            },
+            onDismiss = { confirmSignOut = false },
+        )
+    }
 }
 
 @Composable
@@ -70,6 +88,7 @@ internal fun JoinOrganizationScreen(
     onAccept: () -> Unit,
     onUseAnotherCode: () -> Unit,
     onBack: () -> Unit,
+    onSignOut: () -> Unit,
 ) {
     val preview = uiState.preview
     if (preview != null && uiState.isAutoJoining && uiState.error == null) {
@@ -85,7 +104,7 @@ internal fun JoinOrganizationScreen(
         heading = stringResource(if (preview != null) R.string.join_preview_title else R.string.join_title),
         subtitle = if (preview == null) stringResource(R.string.join_subtitle) else null,
         onBack = onBack,
-        hero = { HeroThread(preview?.invitedByName ?: "Sara", "Omar", ItemArt.Key) },
+        hero = { HeroThread(preview?.invitedByName ?: EXAMPLE_SENDER, uiState.userName, ItemArt.Key) },
     ) {
         when {
             uiState.isLoadingPreview -> Box(Modifier.fillMaxWidth().padding(vertical = Spacing.xxl), contentAlignment = Alignment.Center) {
@@ -97,17 +116,21 @@ internal fun JoinOrganizationScreen(
                     MessageBanner(stringResource(R.string.join_different_email, preview.email), isError = false)
                 }
                 uiState.error?.let { MessageBanner(it.message()) }
-                HoButton(
-                    text = stringResource(if (uiState.needsRefreshOnly) R.string.action_try_again else R.string.join_accept),
-                    onClick = onAccept,
-                    loading = uiState.isAccepting,
-                )
+                if (uiState.isForDifferentEmail && !uiState.needsRefreshOnly) {
+                    HoButton(stringResource(R.string.join_switch_account), onSignOut, loading = uiState.isSigningOut)
+                } else {
+                    HoButton(
+                        text = stringResource(if (uiState.needsRefreshOnly) R.string.action_try_again else R.string.join_accept),
+                        onClick = onAccept,
+                        loading = uiState.isAccepting,
+                    )
+                }
                 if (!uiState.needsRefreshOnly) {
                     HoButton(
                         text = stringResource(R.string.join_use_another_code),
                         onClick = onUseAnotherCode,
                         style = HoButtonStyle.Text,
-                        enabled = !uiState.isAccepting,
+                        enabled = !uiState.isAccepting && !uiState.isSigningOut,
                     )
                 }
             }
@@ -121,7 +144,7 @@ internal fun JoinOrganizationScreen(
                     onKeyboardAction = { onSubmitCode() },
                 )
                 uiState.error?.let { MessageBanner(it.message()) }
-                HoButton(stringResource(R.string.join_continue), onSubmitCode)
+                HoButton(stringResource(if (uiState.error == AppError.Network) R.string.action_try_again else R.string.join_continue), onSubmitCode)
             }
         }
     }
@@ -129,10 +152,10 @@ internal fun JoinOrganizationScreen(
 
 @Composable
 private fun InvitationCard(preview: InvitationPreview) {
-    val role = stringResource(preview.role.labelRes())
+    val role = stringResource(preview.role.asRoleRes())
     HoCard {
         Row(horizontalArrangement = Arrangement.spacedBy(Spacing.md), verticalAlignment = Alignment.CenterVertically) {
-            Icon(HoIcons.Building, contentDescription = null, tint = MaterialTheme.colorScheme.primary, modifier = Modifier.size(Sizes.iconLg))
+            IconTile(HoIcons.Building)
             Text(
                 stringResource(R.string.join_preview_headline, preview.organizationName, role),
                 style = MaterialTheme.typography.titleMedium,
@@ -171,6 +194,6 @@ private fun JoinPreview() = HandoverTheme {
             preview = InvitationPreview("Acme Ltd", MemberRole.Manager, "Sam Lee", "alex@example.com", Instant.parse("2026-12-18T00:00:00Z")),
         ),
         code = TextFieldState(),
-        onSubmitCode = {}, onAccept = {}, onUseAnotherCode = {}, onBack = {},
+        onSubmitCode = {}, onAccept = {}, onUseAnotherCode = {}, onBack = {}, onSignOut = {},
     )
 }

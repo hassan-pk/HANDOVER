@@ -53,6 +53,7 @@ import com.handover.core.ui.labelRes
 import com.handover.core.ui.message
 import com.handover.core.ui.tone
 import com.handover.feature.organization.R
+import com.handover.feature.organization.asRoleRes
 import com.handover.feature.organization.formatDate
 import java.time.Instant
 
@@ -96,7 +97,7 @@ private fun shareInvitation(context: Context, resources: Resources, share: Invit
     val message = resources.getString(
         R.string.invite_share_message,
         share.organizationName,
-        resources.getString(invitation.role.labelRes()),
+        resources.getString(invitation.role.asRoleRes()),
         share.link,
         invitation.token,
         formatDate(invitation.expiresAt),
@@ -157,14 +158,14 @@ internal fun InviteMembersScreen(
         uiState.error?.let { MessageBanner(it.message()) }
         HoButton(stringResource(R.string.invite_create), onInvite, loading = uiState.isInviting)
         uiState.sent?.let { SentCard(it, onShareSent, onDismissSent) }
+
+        SectionHeader(stringResource(R.string.invite_pending))
+        PendingInvitations(uiState, onRevokeRequest = { confirmRevoke = it }, onResend = onResend, onRetry = onRetry)
         Text(
             stringResource(R.string.invite_share_hint),
             style = MaterialTheme.typography.bodyMedium,
             color = MaterialTheme.colorScheme.onSurfaceVariant,
         )
-
-        SectionHeader(stringResource(R.string.invite_pending))
-        PendingInvitations(uiState, onRevokeRequest = { confirmRevoke = it }, onResend = onResend, onRetry = onRetry)
 
         if (onDone != null) {
             HoButton(stringResource(R.string.invite_done), onDone, style = HoButtonStyle.Secondary, modifier = Modifier.padding(top = Spacing.sm))
@@ -194,7 +195,8 @@ internal fun InviteMembersScreen(
 private fun SentCard(sent: SentInvitation, onShare: () -> Unit, onDismiss: () -> Unit) {
     val invitation = sent.invitation
     val emailed = invitation.emailStatus == InvitationEmailStatus.Queued || invitation.emailStatus == InvitationEmailStatus.Sent
-    HoCard {
+    val status = HandoverTheme.statusColors
+    HoCard(color = if (emailed) status.infoContainer else status.warningContainer) {
         Text(
             stringResource(
                 when {
@@ -215,11 +217,10 @@ private fun SentCard(sent: SentInvitation, onShare: () -> Unit, onDismiss: () ->
                 },
             ),
             style = MaterialTheme.typography.bodyMedium,
-            color = MaterialTheme.colorScheme.onSurfaceVariant,
             modifier = Modifier.padding(top = Spacing.xs),
         )
         Row(
-            modifier = Modifier.fillMaxWidth().padding(top = Spacing.sm),
+            modifier = Modifier.fillMaxWidth().padding(top = Spacing.md),
             horizontalArrangement = Arrangement.spacedBy(Spacing.sm, Alignment.End),
         ) {
             HoButton(stringResource(R.string.invite_sent_dismiss), onDismiss, style = HoButtonStyle.Text, fullWidth = false)

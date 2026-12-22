@@ -16,6 +16,7 @@ import com.handover.core.model.InviteLinkConfig
 import com.handover.core.model.MemberRole
 import com.handover.core.model.PendingInvitation
 import com.handover.core.ui.form.FieldEdits
+import com.handover.core.ui.form.afterEdit
 import dagger.hilt.android.lifecycle.HiltViewModel
 import javax.inject.Inject
 import kotlinx.coroutines.delay
@@ -90,7 +91,7 @@ class InviteMembersViewModel @Inject constructor(
     private val form = MutableStateFlow(InviteMembersUiState(organizationName = organizationName))
 
     private val edits = FieldEdits(viewModelScope).apply {
-        watch(email) { form.update { it.copy(emailError = null) } }
+        watch(email) { form.update { it.copy(emailError = null, error = it.error.afterEdit()) } }
     }
 
     private val revoking = MutableStateFlow<Set<String>>(emptySet())

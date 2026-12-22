@@ -68,7 +68,7 @@ class InviteSignupScreenRobolectricTest {
             PublicInvitation.Pending("Acme Ltd", MemberRole.Manager, "Sam Lee", "a•••@example.com", Instant.parse("2027-01-01T00:00:00Z")),
         )
         show()
-        compose.onNodeWithText("Sam Lee invited you as Manager. Choose a password and you’re in.").assertIsDisplayed()
+        compose.onNodeWithText("Sam Lee invited you as a Manager. Choose a password and you’re in.").assertIsDisplayed()
         compose.onNodeWithText("a•••@example.com").assertIsDisplayed()
         compose.onNodeWithText("You’re invited to join Acme Ltd").assertIsDisplayed()
         compose.onNodeWithText("Join Acme Ltd").performScrollTo().assertIsDisplayed()

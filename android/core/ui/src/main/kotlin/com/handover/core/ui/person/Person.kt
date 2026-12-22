@@ -41,6 +41,7 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
+import com.handover.core.designsystem.icon.HoIcons
 import com.handover.core.designsystem.theme.HandoverTheme
 import com.handover.core.designsystem.theme.Spacing
 
@@ -76,7 +77,7 @@ private val MyAvatar = AvatarColors(Color(0xFF1F4BFF), Color.White)
 fun avatarColorsFor(name: String, isMe: Boolean = false): AvatarColors =
     if (isMe) MyAvatar else AvatarPalette[Math.floorMod(name.trim().lowercase().hashCode(), AvatarPalette.size)]
 
-/** Circular initials avatar. Decorative: the name next to it carries the meaning for screen readers. */
+/** Circular initials avatar, or a person icon while there is no name yet. Decorative: the name next to it carries the meaning for screen readers. */
 @Composable
 fun PersonAvatar(name: String, modifier: Modifier = Modifier, size: Dp = 40.dp, isMe: Boolean = false, ring: Color? = null) {
     val colors = avatarColorsFor(name, isMe)
@@ -90,12 +91,16 @@ fun PersonAvatar(name: String, modifier: Modifier = Modifier, size: Dp = 40.dp, 
             .clearAndSetSemantics {},
         contentAlignment = Alignment.Center,
     ) {
-        Text(
-            initialsOf(name),
-            color = colors.content,
-            style = MaterialTheme.typography.titleSmall.copy(fontSize = fontSize, lineHeight = fontSize * 1.2f, fontWeight = FontWeight.Bold),
-            maxLines = 1,
-        )
+        if (name.isBlank()) {
+            Icon(HoIcons.Person, contentDescription = null, tint = colors.content, modifier = Modifier.size(size * 0.5f))
+        } else {
+            Text(
+                initialsOf(name),
+                color = colors.content,
+                style = MaterialTheme.typography.titleSmall.copy(fontSize = fontSize, lineHeight = fontSize * 1.2f, fontWeight = FontWeight.Bold),
+                maxLines = 1,
+            )
+        }
     }
 }
 

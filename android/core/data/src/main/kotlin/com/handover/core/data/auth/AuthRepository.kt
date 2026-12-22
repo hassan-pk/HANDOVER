@@ -32,6 +32,12 @@ interface AuthRepository {
 
     suspend fun signUp(fullName: String, email: String, password: String): Outcome<SignUpResult>
 
+    /**
+     * Emails the confirmation link again. Succeeds for any address: the server does not say whether
+     * an account is waiting for it.
+     */
+    suspend fun resendConfirmation(email: String): Outcome<Unit>
+
     suspend fun signIn(email: String, password: String): Outcome<Unit>
 
     /** [rawNonce] is the nonce whose SHA-256 was given to Google when requesting [idToken]. */

@@ -1,6 +1,8 @@
 package com.handover.feature.auth
 
+import androidx.compose.foundation.text.input.TextFieldState
 import androidx.compose.foundation.text.input.setTextAndPlaceCursorAtEnd
+import androidx.compose.runtime.snapshots.Snapshot
 import com.handover.core.common.result.AppError
 import com.handover.core.common.result.AuthFailure
 import com.handover.core.common.result.Outcome
@@ -91,5 +93,45 @@ class RegisterViewModelTest {
         vm.register()
         assertEquals(AppError.Auth(AuthFailure.UserAlreadyExists), vm.uiState.value.error)
         assertFalse(vm.uiState.value.isSubmitting)
+    }
+
+    /** Types into a field the way the keyboard does: the edit is applied, then observers hear of it. */
+    private fun TextFieldState.type(text: String) {
+        setTextAndPlaceCursorAtEnd(text)
+        Snapshot.sendApplyNotifications()
+    }
+
+    @Test
+    fun `a mismatch clears when the first password is corrected`() {
+        val vm = viewModel(password = "passwort1", confirm = "password1")
+        vm.register()
+        assertEquals(FieldError.PasswordsDoNotMatch, vm.uiState.value.confirmPasswordError)
+        vm.password.type("password1")
+        assertNull(vm.uiState.value.confirmPasswordError)
+    }
+
+    @Test
+    fun `an empty confirmation stays marked when the password changes`() {
+        val vm = viewModel(confirm = "")
+        vm.register()
+        vm.password.type("password2")
+        assertEquals(FieldError.Required, vm.uiState.value.confirmPasswordError)
+    }
+
+    @Test
+    fun `a password over the server's limit is refused with that reason`() {
+        val vm = viewModel(password = "ä".repeat(37))
+        vm.register()
+        assertEquals(FieldError.PasswordTooLong, vm.uiState.value.passwordError)
+        assertTrue(auth.signUpCalls.isEmpty())
+    }
+
+    @Test
+    fun `editing clears the server's answer`() {
+        auth.signUpResult = Outcome.Failure(AppError.Auth(AuthFailure.InvalidEmail))
+        val vm = viewModel()
+        vm.register()
+        vm.email.type("sam@example.org")
+        assertNull(vm.uiState.value.error)
     }
 }

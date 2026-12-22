@@ -24,6 +24,9 @@ interface AuthRemoteDataSource {
     /** Returns true when the server signed the user in straight away (email confirmation disabled). */
     suspend fun signUp(fullName: String, email: String, password: String): Outcome<Boolean>
 
+    /** Sends the sign-up confirmation email again, if one is still needed. */
+    suspend fun resendConfirmation(email: String): Outcome<Unit>
+
     suspend fun signIn(email: String, password: String): Outcome<Unit>
 
     suspend fun signInWithGoogle(idToken: String, rawNonce: String): Outcome<Unit>

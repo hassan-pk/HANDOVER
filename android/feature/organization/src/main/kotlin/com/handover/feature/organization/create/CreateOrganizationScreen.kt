@@ -1,11 +1,14 @@
 package com.handover.feature.organization.create
 
+import androidx.compose.foundation.interaction.MutableInteractionSource
+import androidx.compose.foundation.interaction.collectIsFocusedAsState
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ExperimentalLayoutApi
 import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.text.input.TextFieldState
+import androidx.compose.foundation.text.input.selectAll
 import androidx.compose.foundation.text.input.setTextAndPlaceCursorAtEnd
 import androidx.compose.material.icons.filled.Close
 import androidx.compose.material3.DropdownMenuItem
@@ -22,6 +25,8 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
+import androidx.compose.runtime.snapshotFlow
+import androidx.compose.runtime.withFrameNanos
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
@@ -42,6 +47,7 @@ import com.handover.core.ui.FormScreen
 import com.handover.core.ui.MessageBanner
 import com.handover.core.ui.message
 import com.handover.feature.organization.R
+import kotlinx.coroutines.flow.drop
 
 @Composable
 internal fun CreateOrganizationRoute(
@@ -124,6 +130,17 @@ internal fun CreateOrganizationScreen(
 private fun TimezoneField(timezone: TextFieldState, error: CreateOrganizationError?, enabled: Boolean) {
     var expanded by remember { mutableStateOf(false) }
     val query = timezone.text.toString()
+    // The prefilled zone is selected on focus, so typing replaces it and searches right away.
+    val interactions = remember { MutableInteractionSource() }
+    val isFocused by interactions.collectIsFocusedAsState()
+    LaunchedEffect(isFocused) {
+        if (isFocused) {
+            // The tap that brought the focus places the cursor; select after it.
+            withFrameNanos {}
+            timezone.edit { selectAll() }
+            snapshotFlow { timezone.text.toString() }.drop(1).collect { expanded = true }
+        }
+    }
     val suggestions = remember(query) { TimeZones.search(query).filterNot { it == query } }
     ExposedDropdownMenuBox(expanded = expanded && suggestions.isNotEmpty(), onExpandedChange = { expanded = it }) {
         HoTextField(
@@ -132,6 +149,7 @@ private fun TimezoneField(timezone: TextFieldState, error: CreateOrganizationErr
             supportingText = stringResource(R.string.create_org_timezone_hint),
             error = error?.message(),
             enabled = enabled,
+            interactionSource = interactions,
             keyboardOptions = KeyboardOptions(imeAction = ImeAction.Next, autoCorrectEnabled = false),
             modifier = Modifier.menuAnchor(ExposedDropdownMenuAnchorType.PrimaryEditable, enabled),
         )

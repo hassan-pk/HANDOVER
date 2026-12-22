@@ -2,6 +2,12 @@
     <string name="action_try_again">Try again</string>
     <string name="action_cancel">Cancel</string>
 
+    <!-- The role inside a sentence: "invited you as a Member" -->
+    <string name="as_owner">the Owner</string>
+    <string name="as_admin">an Admin</string>
+    <string name="as_manager">a Manager</string>
+    <string name="as_member">a Member</string>
+
     <string name="setup_title">Set up your workspace</string>
     <string name="setup_subtitle">Handover keeps the records of one organization: your company, school or team.</string>
     <string name="setup_create">Create an organization</string>
@@ -11,11 +17,11 @@
     <string name="setup_sign_out">Sign out</string>
 
     <string name="create_org_title">Create your organization</string>
-    <string name="create_org_subtitle">You can change these details later.</string>
+    <string name="create_org_subtitle">You can change this later in the web app.</string>
     <string name="create_org_name">Organization name</string>
     <string name="create_org_name_placeholder">e.g. Acme Ltd</string>
     <string name="create_org_timezone">Time zone</string>
-    <string name="create_org_timezone_hint">Used for dates on receipts. Start typing a city to search.</string>
+    <string name="create_org_timezone_hint">Used for dates on receipts. To change it, tap and type a large city.</string>
     <string name="create_org_departments">Departments (optional)</string>
     <string name="create_org_department_label">Department</string>
     <string name="create_org_department_hint">e.g. IT, Finance, Operations. Press add after each.</string>
@@ -48,8 +54,9 @@
     <string name="join_preview_headline">Join %1$s as %2$s</string>
     <string name="join_invited_by">Invited by %1$s</string>
     <string name="join_expires">Expires %1$s</string>
-    <string name="join_different_email">This invitation was sent to %1$s. You can only accept it while signed in with that address.</string>
+    <string name="join_different_email">This invitation was sent to %1$s. To accept it, sign out and use that address.</string>
     <string name="join_accept">Accept invitation</string>
+    <string name="join_switch_account">Sign out and use that address</string>
     <string name="join_use_another_code">Use another code</string>
 
     <string name="signup_loading">Loading your invitation…</string>
@@ -70,6 +77,7 @@
     <string name="signup_error_name_required">Enter your name.</string>
     <string name="signup_error_name_too_long">Use at most 120 characters.</string>
     <string name="signup_error_password_too_short">Use at least 8 characters.</string>
+    <string name="signup_error_password_too_long">This password is too long. Use at most %1$d characters; accents and emoji count more than once.</string>
     <string name="signup_expired_title">This invitation has expired</string>
     <string name="signup_expired_body">Invitations are valid for 7 days. Ask the person who invited you to send it again.</string>
     <string name="signup_used_title">This invitation has already been used</string>
@@ -87,12 +95,12 @@
     <string name="invite_role">Role</string>
     <string name="invite_department">Department</string>
     <string name="invite_no_department">No department</string>
-    <string name="invite_create">Create invitation</string>
+    <string name="invite_create">Send invitation</string>
     <string name="invite_share_hint">Each invitation works once, for that email address, and expires after 7 days. Resending sends a new link; the previous one stops working.</string>
     <string name="invite_sent_title">Invitation sent to %1$s</string>
     <string name="invite_resent_title">Invitation sent again to %1$s</string>
     <string name="invite_sent_not_emailed_title">Couldn’t email %1$s</string>
-    <string name="invite_sent_body">We’re emailing them a link that opens Handover and lets them set a password. You can also share the link yourself.</string>
+    <string name="invite_sent_body">We’re emailing them a link to join. You can also share it yourself.</string>
     <string name="invite_sent_not_configured_body">Invitation emails aren’t set up yet. Share the link yourself.</string>
     <string name="invite_sent_failed_body">Sending the email failed. Share the link yourself, or resend it later.</string>
     <string name="invite_sent_dismiss">OK</string>
@@ -115,5 +123,5 @@
     <string name="invite_error_email_invalid">Enter a valid email address.</string>
     <string name="invite_share_title">Share invitation for %1$s</string>
     <string name="invite_share_subject">Join %1$s on Handover</string>
-    <string name="invite_share_message">You’re invited to join %1$s on Handover as %2$s.\n\nOpen this link on your Android phone to accept:\n%3$s\n\nOr open Handover, choose “Join with an invite” and paste this code:\n%4$s\n\nThe invitation expires on %5$s.</string>
+    <string name="invite_share_message">You’re invited to join %1$s on Handover as %2$s.\n\nOpen this link on your Android phone to accept:\n%3$s\n\nOr open Handover, choose “I have an invitation code” and paste this code:\n%4$s\n\nThe invitation expires on %5$s.</string>
 </resources>

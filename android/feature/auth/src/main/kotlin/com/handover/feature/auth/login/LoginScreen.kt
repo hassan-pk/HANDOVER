@@ -5,6 +5,7 @@ import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.text.input.TextFieldState
 import androidx.compose.material3.HorizontalDivider
@@ -25,9 +26,12 @@ import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.semantics.text
 import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.input.KeyboardType
+import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import com.handover.core.common.result.AppError
+import com.handover.core.common.result.AuthFailure
 import com.handover.core.designsystem.component.HoButton
 import com.handover.core.designsystem.component.HoButtonStyle
 import com.handover.core.designsystem.component.HoSecureTextField
@@ -40,6 +44,7 @@ import com.handover.core.ui.HeroThread
 import com.handover.core.ui.MessageBanner
 import com.handover.core.ui.message
 import com.handover.feature.auth.R
+import com.handover.feature.auth.common.EXAMPLE_SENDER
 import com.handover.feature.auth.common.message
 import com.handover.feature.auth.google.GoogleIdTokenResult
 import com.handover.feature.auth.google.GoogleSignInError
@@ -51,11 +56,14 @@ internal fun LoginRoute(
     hasPendingInvite: Boolean,
     onRegister: () -> Unit,
     onForgotPassword: () -> Unit,
+    onConfirmationNeeded: (email: String) -> Unit,
+    onInviteCode: () -> Unit,
     prefillEmail: String? = null,
     onBackToInvite: (() -> Unit)? = null,
     viewModel: LoginViewModel = hiltViewModel(),
 ) {
     val uiState by viewModel.uiState.collectAsStateWithLifecycle()
+    val isAccountDeleted by viewModel.isAccountDeleted.collectAsStateWithLifecycle()
     LaunchedEffect(prefillEmail) { prefillEmail?.let(viewModel::prefillEmail) }
     if (onBackToInvite != null) BackHandler(onBack = onBackToInvite)
     val context = LocalContext.current
@@ -78,8 +86,14 @@ internal fun LoginRoute(
                 }
             }
         },
-        onRegister = onRegister,
+        onRegister = {
+            viewModel.dismissAccountDeleted()
+            onRegister()
+        },
         onForgotPassword = onForgotPassword,
+        onSendConfirmation = { onConfirmationNeeded(viewModel.email.text.toString().trim()) },
+        onInviteCode = onInviteCode,
+        isAccountDeleted = isAccountDeleted,
     )
 }
 
@@ -93,12 +107,16 @@ internal fun LoginScreen(
     onGoogle: () -> Unit,
     onRegister: () -> Unit,
     onForgotPassword: () -> Unit,
+    onSendConfirmation: () -> Unit = {},
+    onInviteCode: () -> Unit = {},
+    isAccountDeleted: Boolean = false,
 ) {
     FormScreen(
         heading = stringResource(R.string.login_title),
         subtitle = stringResource(R.string.login_subtitle),
-        hero = { HeroThread("Sara", "Omar", ItemArt.Laptop) },
+        hero = { HeroThread(EXAMPLE_SENDER, "", ItemArt.Laptop) },
     ) {
+        if (isAccountDeleted) MessageBanner(stringResource(R.string.login_account_deleted), isError = false)
         if (hasPendingInvite) MessageBanner(stringResource(R.string.auth_pending_invite), isError = false)
 
         HoTextField(
@@ -129,6 +147,9 @@ internal fun LoginScreen(
         }
 
         uiState.error?.let { MessageBanner(it.message()) }
+        if (uiState.error == AppError.Auth(AuthFailure.EmailNotConfirmed)) {
+            HoButton(stringResource(R.string.login_send_confirmation), onSendConfirmation, style = HoButtonStyle.Secondary)
+        }
         uiState.googleError?.let { MessageBanner(it.message()) }
 
         HoButton(
@@ -149,19 +170,15 @@ internal fun LoginScreen(
             )
         }
 
-        Row(
-            modifier = Modifier.fillMaxWidth(),
-            horizontalArrangement = Arrangement.Center,
-            verticalAlignment = Alignment.CenterVertically,
-        ) {
-            Text(stringResource(R.string.login_no_account), style = MaterialTheme.typography.bodyMedium)
-            HoButton(
-                text = stringResource(R.string.login_create_account),
-                onClick = onRegister,
-                style = HoButtonStyle.Text,
-                fullWidth = false,
-                enabled = !uiState.isBusy,
-            )
+        Text(
+            stringResource(R.string.login_no_account),
+            style = MaterialTheme.typography.titleSmall,
+            textAlign = TextAlign.Center,
+            modifier = Modifier.fillMaxWidth().padding(top = Spacing.md),
+        )
+        HoButton(stringResource(R.string.login_create_account), onRegister, style = HoButtonStyle.Secondary, enabled = !uiState.isBusy)
+        if (!hasPendingInvite) {
+            HoButton(stringResource(R.string.auth_have_invite_code), onInviteCode, style = HoButtonStyle.Text, enabled = !uiState.isBusy)
         }
     }
 }

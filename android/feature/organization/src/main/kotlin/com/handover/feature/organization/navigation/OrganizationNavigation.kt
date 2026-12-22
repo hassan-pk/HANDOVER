@@ -10,6 +10,9 @@ import androidx.navigation.compose.NavHost
 import androidx.navigation.compose.composable
 import androidx.navigation.compose.rememberNavController
 import androidx.navigation.toRoute
+import com.handover.core.designsystem.motion.sharedAxisEnter
+import com.handover.core.designsystem.motion.sharedAxisExit
+import com.handover.core.designsystem.theme.HandoverTheme
 import com.handover.feature.organization.create.CreateOrganizationRoute
 import com.handover.feature.organization.invite.InviteMembersRoute
 import com.handover.feature.organization.join.JoinOrganizationRoute
@@ -67,9 +70,18 @@ fun OrganizationSetupFlow(
         }
     }
 
-    NavHost(navController = navController, startDestination = OrganizationChoiceRoute) {
+    val motion = HandoverTheme.motion
+    NavHost(
+        navController = navController,
+        startDestination = OrganizationChoiceRoute,
+        enterTransition = { motion.sharedAxisEnter(forward = true) },
+        exitTransition = { motion.sharedAxisExit(forward = true) },
+        popEnterTransition = { motion.sharedAxisEnter(forward = false) },
+        popExitTransition = { motion.sharedAxisExit(forward = false) },
+    ) {
         composable<OrganizationChoiceRoute> {
             OrganizationChoiceScreen(
+                userName = uiState.userName,
                 onCreate = { navController.navigate(CreateOrganizationRoute) },
                 onJoin = { navController.navigate(JoinOrganizationRoute()) },
                 onSignOut = viewModel::signOut,

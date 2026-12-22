@@ -9,6 +9,7 @@ import com.handover.core.common.result.Outcome
 import com.handover.core.common.validation.Validation
 import com.handover.core.data.organization.OrganizationRepository
 import com.handover.core.ui.form.FieldEdits
+import com.handover.core.ui.form.afterEdit
 import dagger.hilt.android.lifecycle.HiltViewModel
 import java.time.ZoneId
 import javax.inject.Inject
@@ -53,8 +54,8 @@ class CreateOrganizationViewModel @Inject constructor(
     val uiState: StateFlow<CreateOrganizationUiState> = _uiState.asStateFlow()
 
     private val edits = FieldEdits(viewModelScope).apply {
-        watch(name) { _uiState.update { it.copy(nameError = null) } }
-        watch(timezone) { _uiState.update { it.copy(timezoneError = null) } }
+        watch(name) { _uiState.update { it.copy(nameError = null, error = it.error.afterEdit()) } }
+        watch(timezone) { _uiState.update { it.copy(timezoneError = null, error = it.error.afterEdit()) } }
         watch(departmentInput) { _uiState.update { it.copy(departmentError = null) } }
     }
 

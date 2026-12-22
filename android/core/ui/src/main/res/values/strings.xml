@@ -141,9 +141,37 @@
     <string name="ui_yesterday">Yesterday</string>
 
     <!-- Password strength -->
-    <string name="ui_password_short">Too short</string>
+    <string name="ui_password_short">Too short so far</string>
+    <string name="ui_password_long">Too long</string>
     <string name="ui_password_weak">Weak password</string>
     <string name="ui_password_fair">Fair password</string>
     <string name="ui_password_good">Good password</string>
     <string name="ui_password_strong">Strong password</string>
+
+    <!-- Signing out -->
+    <string name="sign_out_title">Sign out?</string>
+    <string name="sign_out_message">All your records have been sent. Drafts you haven’t finished will be removed from this phone.</string>
+    <string name="sign_out_confirm">Sign out</string>
+    <string name="sign_out_cancel">Cancel</string>
+    <plurals name="sign_out_unsent_title">
+        <item quantity="one">Sign out and lose %1$d record?</item>
+        <item quantity="other">Sign out and lose %1$d records?</item>
+    </plurals>
+    <plurals name="sign_out_waiting">
+        <item quantity="one">%1$d record hasn’t been sent yet.</item>
+        <item quantity="other">%1$d records haven’t been sent yet.</item>
+    </plurals>
+    <plurals name="sign_out_refused">
+        <item quantity="one">%1$d record was not accepted by the server and needs you.</item>
+        <item quantity="other">%1$d records were not accepted by the server and need you.</item>
+    </plurals>
+    <plurals name="sign_out_loss">
+        <item quantity="one">It is only on this phone. Signing out deletes it for good.</item>
+        <item quantity="other">They are only on this phone. Signing out deletes them for good.</item>
+    </plurals>
+    <string name="sign_out_stay">Stay signed in</string>
+    <plurals name="sign_out_and_lose">
+        <item quantity="one">Sign out and delete it</item>
+        <item quantity="other">Sign out and delete them</item>
+    </plurals>
 </resources>

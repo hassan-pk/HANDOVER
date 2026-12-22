@@ -19,12 +19,14 @@ class FakeAuthRepository(
     override val sessionState: Flow<SessionState> = session
 
     var signUpResult: Outcome<SignUpResult> = Outcome.Success(SignUpResult.ConfirmationRequired)
+    var resendResult: Outcome<Unit> = Outcome.Success(Unit)
     var signInResult: Outcome<Unit> = Outcome.Success(Unit)
     var googleResult: Outcome<Unit> = Outcome.Success(Unit)
     var passwordResetResult: Outcome<Unit> = Outcome.Success(Unit)
     var updatePasswordResult: Outcome<Unit> = Outcome.Success(Unit)
 
     val signUpCalls = mutableListOf<Triple<String, String, String>>()
+    val resendCalls = mutableListOf<String>()
     val signInCalls = mutableListOf<Pair<String, String>>()
     val googleCalls = mutableListOf<Pair<String, String>>()
     val passwordResetCalls = mutableListOf<String>()
@@ -35,6 +37,11 @@ class FakeAuthRepository(
     override suspend fun signUp(fullName: String, email: String, password: String): Outcome<SignUpResult> {
         signUpCalls += Triple(fullName, email, password)
         return signUpResult
+    }
+
+    override suspend fun resendConfirmation(email: String): Outcome<Unit> {
+        resendCalls += email
+        return resendResult
     }
 
     override suspend fun signIn(email: String, password: String): Outcome<Unit> {

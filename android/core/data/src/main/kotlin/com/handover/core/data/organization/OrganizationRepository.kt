@@ -37,6 +37,9 @@ interface OrganizationRepository {
 
     fun observeProfile(): Flow<UserProfile?>
 
+    /** Changes the user's own name on the server, then here. */
+    suspend fun updateFullName(fullName: String): Outcome<Unit>
+
     /** Pulls the user's memberships and profile from the server into Room. */
     suspend fun refresh(): Outcome<Unit>
 

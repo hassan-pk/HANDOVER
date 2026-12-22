@@ -39,6 +39,12 @@ internal class FakeAuthRemote : AuthRemoteDataSource {
         return signUpResult
     }
 
+    val resendCalls = mutableListOf<String>()
+    override suspend fun resendConfirmation(email: String): Outcome<Unit> {
+        resendCalls += email
+        return Outcome.Success(Unit)
+    }
+
     override suspend fun signIn(email: String, password: String): Outcome<Unit> = Outcome.Success(Unit)
     override suspend fun signInWithGoogle(idToken: String, rawNonce: String): Outcome<Unit> = Outcome.Success(Unit)
     override suspend fun sendPasswordReset(email: String): Outcome<Unit> = Outcome.Success(Unit)
@@ -75,6 +81,13 @@ internal class FakeOrganizationRemote : OrganizationRemoteDataSource {
 
     override suspend fun fetchMemberships(userId: String) = memberships
     override suspend fun fetchProfile(userId: String) = profile
+    val updateNameCalls = mutableListOf<Pair<String, String>>()
+    var updatedProfile: Outcome<ProfileDto> = Outcome.Success(ProfileDto("user-1", "Sam Lee", "sam@example.com"))
+    override suspend fun updateFullName(userId: String, fullName: String): Outcome<ProfileDto> {
+        updateNameCalls += userId to fullName
+        return updatedProfile
+    }
+
     override suspend fun fetchDepartments(organizationId: String) = departments
     override suspend fun fetchPendingInvitations(organizationId: String) = invitations
 

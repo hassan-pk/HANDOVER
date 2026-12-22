@@ -15,6 +15,8 @@ import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 
 data class OrganizationSetupUiState(
+    /** For the user's initials in the picture. */
+    val userName: String = "",
     val isFinishing: Boolean = false,
     val error: AppError? = null,
 )
@@ -31,6 +33,12 @@ class OrganizationSetupViewModel @Inject constructor(
 
     private val _uiState = MutableStateFlow(OrganizationSetupUiState())
     val uiState: StateFlow<OrganizationSetupUiState> = _uiState.asStateFlow()
+
+    init {
+        viewModelScope.launch {
+            organizationRepository.observeProfile().collect { profile -> _uiState.update { it.copy(userName = profile?.fullName.orEmpty()) } }
+        }
+    }
 
     fun finish() {
         if (_uiState.value.isFinishing) return

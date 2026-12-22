@@ -9,7 +9,9 @@ import com.handover.core.common.validation.Validation
 import com.handover.core.data.auth.AuthRepository
 import com.handover.core.data.auth.SignUpResult
 import com.handover.core.ui.form.FieldEdits
+import com.handover.core.ui.form.afterEdit
 import com.handover.feature.auth.common.FieldError
+import com.handover.feature.auth.common.afterPasswordEdit
 import com.handover.feature.auth.common.validateConfirmation
 import com.handover.feature.auth.common.validateEmail
 import com.handover.feature.auth.common.validateNewPassword
@@ -46,10 +48,12 @@ class RegisterViewModel @Inject constructor(
     val uiState: StateFlow<RegisterUiState> = _uiState.asStateFlow()
 
     private val edits = FieldEdits(viewModelScope).apply {
-        watch(fullName) { _uiState.update { it.copy(fullNameError = null) } }
-        watch(email) { _uiState.update { it.copy(emailError = null) } }
-        watch(password) { _uiState.update { it.copy(passwordError = null) } }
-        watch(confirmPassword) { _uiState.update { it.copy(confirmPasswordError = null) } }
+        watch(fullName) { _uiState.update { it.copy(fullNameError = null, error = it.error.afterEdit()) } }
+        watch(email) { _uiState.update { it.copy(emailError = null, error = it.error.afterEdit()) } }
+        watch(password) {
+            _uiState.update { it.copy(passwordError = null, confirmPasswordError = it.confirmPasswordError.afterPasswordEdit(), error = it.error.afterEdit()) }
+        }
+        watch(confirmPassword) { _uiState.update { it.copy(confirmPasswordError = null, error = it.error.afterEdit()) } }
     }
 
     fun register() {

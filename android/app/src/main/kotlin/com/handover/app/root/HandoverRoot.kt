@@ -16,7 +16,9 @@ import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.stringResource
@@ -52,6 +54,9 @@ fun HandoverRoot(viewModel: AppViewModel) {
     // visit a fresh one (e.g. a second password reset in the same session).
     val visitKey = rememberSaveable(state::class.simpleName) { UUID.randomUUID().toString() }
 
+    // "Get started" leads a first-time user to creating an account rather than to "Welcome back".
+    var openRegister by rememberSaveable { mutableStateOf(false) }
+
     Surface(modifier = Modifier.fillMaxSize(), color = MaterialTheme.colorScheme.background) {
         when (val current = state) {
             RootState.Loading -> LoadingState()
@@ -70,11 +75,13 @@ fun HandoverRoot(viewModel: AppViewModel) {
                         onDismiss = viewModel::onInviteTokenConsumed,
                         viewModel = hiltViewModel(key = "invite-signup-$token"),
                     )
-                    current == RootState.NeedsOnboarding && token == null -> OnboardingRoute()
+                    current == RootState.NeedsOnboarding && token == null -> OnboardingRoute(onGetStarted = { openRegister = true })
                     else -> AuthFlow(
                         hasPendingInvite = token != null,
                         prefillEmail = inviteSignInEmail.takeIf { token != null },
                         onBackToInvite = if (token != null) viewModel::onBackToInviteSignup else null,
+                        openRegister = openRegister && token == null,
+                        onRegisterOpened = { openRegister = false },
                     )
                 }
             }

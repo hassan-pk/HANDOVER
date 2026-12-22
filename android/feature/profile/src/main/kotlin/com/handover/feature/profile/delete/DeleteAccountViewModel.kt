@@ -6,16 +6,20 @@ import androidx.lifecycle.viewModelScope
 import com.handover.core.common.result.AppError
 import com.handover.core.common.result.Outcome
 import com.handover.core.data.account.AccountRepository
+import com.handover.core.data.auth.AccountDeletedNotice
 import com.handover.core.model.DeletionBlocker
 import com.handover.core.model.DeletionPreflight
 import com.handover.core.model.DeletionResult
+import com.handover.core.model.InviteLinkConfig
 import dagger.hilt.android.lifecycle.HiltViewModel
 import javax.inject.Inject
+import kotlinx.coroutines.NonCancellable
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
 
 data class DeleteAccountUiState(
     val isLoading: Boolean = true,
@@ -39,9 +43,14 @@ data class DeleteAccountUiState(
 @HiltViewModel
 class DeleteAccountViewModel @Inject constructor(
     private val accountRepository: AccountRepository,
+    private val accountDeletedNotice: AccountDeletedNotice,
+    webApp: InviteLinkConfig,
 ) : ViewModel() {
 
     val confirmation = TextFieldState()
+
+    /** Where an owner hands over the organization; this app has no team management. */
+    val webHost: String = webApp.webHost
 
     private val _uiState = MutableStateFlow(DeleteAccountUiState())
     val uiState: StateFlow<DeleteAccountUiState> = _uiState.asStateFlow()
@@ -71,7 +80,12 @@ class DeleteAccountViewModel @Inject constructor(
         if (state.isDeleting || state.preflight == null || state.isBlocked || !isConfirmed()) return
         _uiState.update { it.copy(isDeleting = true, deleteError = null) }
         viewModelScope.launch {
-            val result = accountRepository.deleteAccount()
+            // Deleting signs out, which replaces this screen: finish and say so all the same.
+            val result = withContext(NonCancellable) {
+                accountRepository.deleteAccount().also {
+                    if (it == Outcome.Success(DeletionResult.Deleted)) accountDeletedNotice.show()
+                }
+            }
             _uiState.update {
                 when (result) {
                     is Outcome.Failure -> it.copy(isDeleting = false, deleteError = result.error)

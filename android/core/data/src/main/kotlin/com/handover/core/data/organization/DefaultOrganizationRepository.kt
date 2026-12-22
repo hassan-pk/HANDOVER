@@ -57,6 +57,11 @@ internal class DefaultOrganizationRepository @Inject constructor(
         if (userId == null) flowOf(null) else dao.observeProfile(userId).map { it?.toModel() }
     }
 
+    override suspend fun updateFullName(fullName: String): Outcome<Unit> {
+        val userId = signedInUserId() ?: return Outcome.Failure(AppError.Unauthenticated)
+        return remote.updateFullName(userId, fullName.trim()).map { dao.upsertProfile(it.toEntity()) }
+    }
+
     override suspend fun refresh(): Outcome<Unit> {
         val userId = signedInUserId() ?: return Outcome.Failure(AppError.Unauthenticated)
         val memberships = when (val result = remote.fetchMemberships(userId)) {

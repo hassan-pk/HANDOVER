@@ -7,6 +7,7 @@ import com.handover.core.network.error.safeCall
 import dagger.Lazy
 import io.github.jan.supabase.SupabaseClient
 import io.github.jan.supabase.auth.Auth
+import io.github.jan.supabase.auth.OtpType
 import io.github.jan.supabase.auth.auth
 import io.github.jan.supabase.auth.handleDeeplinks
 import io.github.jan.supabase.auth.providers.Google
@@ -60,6 +61,10 @@ internal class SupabaseAuthRemoteDataSource @Inject constructor(
             data = buildJsonObject { put("full_name", fullName) }
         }
         auth.currentSessionOrNull() != null
+    }
+
+    override suspend fun resendConfirmation(email: String): Outcome<Unit> = safeCall {
+        auth.resendEmail(OtpType.Email.SIGNUP, email)
     }
 
     override suspend fun signIn(email: String, password: String): Outcome<Unit> = safeCall {

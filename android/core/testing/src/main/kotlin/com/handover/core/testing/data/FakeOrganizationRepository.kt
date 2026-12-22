@@ -30,6 +30,7 @@ class FakeOrganizationRepository : OrganizationRepository {
     /** Applied to [memberships] when [refresh] succeeds, simulating the server's state. */
     var serverMemberships: List<Membership>? = null
     var refreshResult: Outcome<Unit> = Outcome.Success(Unit)
+    var updateNameResult: Outcome<Unit> = Outcome.Success(Unit)
     var refreshTeamResult: Outcome<Unit> = Outcome.Success(Unit)
     var createOrganizationResult: Outcome<JoinedOrganization> = Outcome.Success(JoinedOrganization("org-new", "member-new"))
     var createInvitationResult: Outcome<CreatedInvitation>? = null
@@ -46,6 +47,7 @@ class FakeOrganizationRepository : OrganizationRepository {
 
     var refreshCount = 0
         private set
+    val updateNameCalls = mutableListOf<String>()
     val createOrganizationCalls = mutableListOf<Triple<String, String, List<String>>>()
     val createInvitationCalls = mutableListOf<List<Any?>>()
     val previewCalls = mutableListOf<String>()
@@ -61,6 +63,12 @@ class FakeOrganizationRepository : OrganizationRepository {
         combine(memberships, activeOrganizationId) { list, id -> list.firstOrNull { it.organizationId == id } ?: list.firstOrNull() }
 
     override fun observeProfile(): Flow<UserProfile?> = profile
+
+    override suspend fun updateFullName(fullName: String): Outcome<Unit> {
+        updateNameCalls += fullName
+        if (updateNameResult is Outcome.Success) profile.value = profile.value?.copy(fullName = fullName)
+        return updateNameResult
+    }
 
     override suspend fun refresh(): Outcome<Unit> {
         refreshCount++

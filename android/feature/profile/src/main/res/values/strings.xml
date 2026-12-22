@@ -15,8 +15,13 @@
     <string name="profile_switch_to">Switch to %1$s</string>
     <string name="profile_join_organization">Join another organization</string>
     <string name="profile_sign_out">Sign out</string>
-    <string name="profile_sign_out_title">Sign out?</string>
-    <string name="profile_sign_out_message">Data stored on this phone will be removed. Your records stay safe on the server.</string>
+    <string name="profile_name_edit">Change your name</string>
+    <string name="profile_name_title">Your name</string>
+    <string name="profile_name_label">Full name</string>
+    <string name="profile_name_hint">Others see it on handovers and receipts.</string>
+    <string name="profile_name_required">Enter your name.</string>
+    <string name="profile_name_too_long">Use at most %1$d characters.</string>
+    <string name="profile_name_save">Save</string>
     <string name="profile_cancel">Cancel</string>
     <string name="profile_delete_account">Delete account</string>
 
@@ -26,8 +31,10 @@
     <string name="delete_load_failed">Couldn’t check your account.</string>
     <string name="delete_try_again">Try again</string>
     <string name="delete_blocked_title">You can’t delete your account yet</string>
-    <string name="delete_blocker_holds_assets">You still have items assigned to you in %1$s. Return them (a return is recorded like any handover) before deleting your account.</string>
-    <string name="delete_blocker_owner">You own %1$s, which has other active members. Make someone else the owner first.</string>
+    <string name="delete_blocker_holds_assets">You still have items assigned to you in %1$s. In that organization, open each one on Home under “With you now”, hand it back, and wait until that is accepted.</string>
+    <string name="delete_blocker_owner">You own %1$s, which has other active members, so someone else must become the owner first.</string>
+    <string name="delete_blocker_owner_steps">You change this in the web app, not on this phone: sign in at %1$s, open Team, choose the new owner and select “Make owner…”.</string>
+    <string name="delete_open_team">Open Team in the web app</string>
     <string name="delete_blocker_race">Something changed while you were deleting. Check again.</string>
     <string name="delete_check_again">Check again</string>
     <string name="delete_what_happens">What happens</string>

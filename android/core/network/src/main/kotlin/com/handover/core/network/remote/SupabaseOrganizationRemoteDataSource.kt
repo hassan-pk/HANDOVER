@@ -51,10 +51,18 @@ internal class SupabaseOrganizationRemoteDataSource @Inject constructor(
     }
 
     override suspend fun fetchProfile(userId: String): Outcome<ProfileDto?> = safeCall {
-        val result = postgrest.from("profiles").select(Columns.list("id", "full_name", "email", "phone", "avatar_path")) {
+        val result = postgrest.from("profiles").select(PROFILE_COLUMNS) {
             filter { eq("id", userId) }
         }
         json.decodeFromString<List<ProfileDto>>(result.data).firstOrNull()
+    }
+
+    override suspend fun updateFullName(userId: String, fullName: String): Outcome<ProfileDto> = safeCall {
+        val result = postgrest.from("profiles").update(buildJsonObject { put("full_name", fullName) }) {
+            select(PROFILE_COLUMNS)
+            filter { eq("id", userId) }
+        }
+        json.decodeFromString<List<ProfileDto>>(result.data).single()
     }
 
     override suspend fun fetchDepartments(organizationId: String): Outcome<List<DepartmentDto>> = safeCall {
@@ -155,6 +163,7 @@ internal class SupabaseOrganizationRemoteDataSource @Inject constructor(
 
     private companion object {
         const val SIGNUP_FUNCTION = "accept-invitation-signup"
+        val PROFILE_COLUMNS = Columns.list("id", "full_name", "email", "phone", "avatar_path")
         val MEMBERSHIP_COLUMNS = Columns.raw(
             "id,organization_id,user_id,role,status,department_id,job_title,joined_at," +
                 "organization:organizations(id,name,timezone,receipt_prefix,allow_peer_transfers," +
