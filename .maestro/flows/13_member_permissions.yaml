@@ -17,8 +17,8 @@ tags: [permissions, robustness]
 - assertNotVisible: "Add asset"
 - takeScreenshot: 13_member_assets
 - tapOn: ${QR_ASSET_NAME}
-- extendedWaitUntil:
-    visible: "Details"
+- scrollUntilVisible:          # below who has had it
+    element: "Details"
     timeout: 30000
 - assertNotVisible: "Edit"
 - assertNotVisible: "More actions"
