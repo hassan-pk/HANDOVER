@@ -18,14 +18,12 @@ import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.text.input.clearText
 import androidx.compose.material.icons.outlined.SearchOff
-import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
-import androidx.compose.material3.TextButton
 import androidx.compose.material3.pulltorefresh.PullToRefreshBox
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
@@ -56,7 +54,6 @@ import com.handover.core.designsystem.component.HoIconButtonStyle
 import com.handover.core.designsystem.component.HoSearchField
 import com.handover.core.designsystem.component.ListSkeleton
 import com.handover.core.designsystem.component.StatusTone
-import com.handover.core.designsystem.component.colors
 import com.handover.core.designsystem.icon.HoIcons
 import com.handover.core.designsystem.illustration.ItemArt
 import com.handover.core.designsystem.motion.animateListItem
@@ -66,24 +63,21 @@ import com.handover.core.designsystem.motion.revealEnter
 import com.handover.core.designsystem.motion.revealExit
 import com.handover.core.designsystem.motion.riseIn
 import com.handover.core.designsystem.theme.HandoverTheme
-import com.handover.core.designsystem.theme.Sizes
 import com.handover.core.designsystem.theme.Spacing
-import com.handover.core.designsystem.theme.isLargeText
 import com.handover.core.model.Asset
 import com.handover.core.model.AssetCondition
 import com.handover.core.model.AssetSort
 import com.handover.core.model.AssetStatus
 import com.handover.core.model.SyncState
 import com.handover.core.ui.R as CoreUiR
+import com.handover.core.ui.RefreshNote
 import com.handover.core.ui.TabHeader
 import com.handover.core.ui.asset.AssetSummaryCard
 import com.handover.core.ui.label
 import com.handover.core.ui.message
 import com.handover.core.ui.rememberSyncedTextFieldState
-import com.handover.core.ui.system.announced
 import com.handover.core.ui.system.dockClearance
 import com.handover.core.ui.system.sideInsets
-import com.handover.core.ui.time.momentLabel
 import com.handover.feature.assets.R
 import java.io.File
 import java.time.Instant
@@ -317,44 +311,6 @@ private fun FilterSummary(uiState: AssetsListUiState, onClear: () -> Unit) {
                 }
             }
             HoButton(stringResource(R.string.assets_clear), onClear, style = HoButtonStyle.Text, fullWidth = false, edge = HoButtonEdge.End)
-        }
-    }
-}
-
-/**
- * The list is what this phone knew last: say so after any failed refresh, and offer another try.
- * The same look and words as in Handovers and Activity.
- */
-@Composable
-private fun RefreshNote(offline: Boolean, savedAt: Instant?, onRetry: () -> Unit, modifier: Modifier = Modifier) {
-    val colors = StatusTone.Info.colors()
-    val since = savedAt?.let { momentLabel(it) }
-    val text = when {
-        since != null -> stringResource(if (offline) R.string.assets_offline_since else R.string.assets_refresh_failed_since, since)
-        else -> stringResource(if (offline) R.string.assets_offline else R.string.assets_refresh_failed)
-    }
-    val message: @Composable (Modifier) -> Unit = { place ->
-        Row(place.padding(vertical = Spacing.sm).announced(text), horizontalArrangement = Arrangement.spacedBy(Spacing.sm)) {
-            Icon(HoIcons.Info, contentDescription = null, tint = colors.onContainer, modifier = Modifier.size(Sizes.iconMd))
-            Text(text, style = MaterialTheme.typography.bodyMedium, color = colors.onContainer)
-        }
-    }
-    val again: @Composable () -> Unit = {
-        TextButton(onRetry, colors = ButtonDefaults.textButtonColors(contentColor = colors.onContainer)) {
-            Text(stringResource(R.string.assets_try_again), style = MaterialTheme.typography.labelLarge)
-        }
-    }
-    val box = modifier.fillMaxWidth()
-        .background(colors.container, MaterialTheme.shapes.small).padding(start = 14.dp, end = Spacing.xs, top = Spacing.xs, bottom = Spacing.xs)
-    if (isLargeText()) {
-        Column(box) {
-            message(Modifier)
-            again()
-        }
-    } else {
-        Row(box, verticalAlignment = Alignment.CenterVertically) {
-            message(Modifier.weight(1f))
-            again()
         }
     }
 }
