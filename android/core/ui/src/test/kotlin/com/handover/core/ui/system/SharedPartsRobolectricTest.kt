@@ -1,23 +1,34 @@
 package com.handover.core.ui.system
 
 import android.view.View
+import androidx.compose.foundation.background
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.width
+import androidx.compose.material3.MaterialTheme
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.toPixelMap
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalView
 import androidx.compose.ui.semantics.LiveRegionMode
 import androidx.compose.ui.semantics.SemanticsProperties
 import androidx.compose.ui.test.SemanticsMatcher
 import androidx.compose.ui.test.assert
+import androidx.compose.ui.test.assertCountEquals
 import androidx.compose.ui.test.assertIsFocused
 import androidx.compose.ui.test.assertIsNotSelected
 import androidx.compose.ui.test.assertIsSelected
+import androidx.compose.ui.test.captureToImage
+import androidx.compose.ui.test.click
 import androidx.compose.ui.test.getUnclippedBoundsInRoot
 import androidx.compose.ui.test.hasAnyAncestor
 import androidx.compose.ui.test.hasScrollAction
@@ -25,11 +36,14 @@ import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.isHeading
 import androidx.compose.ui.test.isPopup
 import androidx.compose.ui.test.junit4.v2.createComposeRule
+import androidx.compose.ui.test.onAllNodesWithText
 import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithText
+import androidx.compose.ui.test.onRoot
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performScrollTo
 import androidx.compose.ui.test.performTouchInput
+import androidx.compose.ui.test.swipe
 import androidx.compose.ui.test.swipeUp
 import androidx.compose.ui.unit.Density
 import androidx.compose.ui.unit.dp
@@ -40,25 +54,31 @@ import androidx.test.ext.junit.runners.AndroidJUnit4
 import com.handover.core.designsystem.component.HoButton
 import com.handover.core.designsystem.component.HoIconButton
 import com.handover.core.designsystem.icon.HoIcons
+import com.handover.core.designsystem.illustration.ItemArt
 import com.handover.core.designsystem.theme.HandoverTheme
 import com.handover.core.ui.BottomActions
 import com.handover.core.ui.FormScreen
+import com.handover.core.ui.HeroThread
 import com.handover.core.ui.HoTopAppBar
 import com.handover.core.ui.MessageBanner
 import com.handover.core.ui.OptionField
+import com.handover.core.ui.RefreshNote
 import com.handover.core.ui.StepTitle
 import com.handover.core.ui.TabHeader
 import com.handover.core.ui.receipt.ReceiptStatusBanner
 import com.handover.core.ui.receipt.ReceiptSyncState
+import java.time.Instant
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
 import org.junit.Rule
 import org.junit.Test
 import org.junit.runner.RunWith
 import org.robolectric.annotation.Config
+import org.robolectric.annotation.GraphicsMode
 
 /** What a screen reader and a phone on its side need from the shared parts. */
 @RunWith(AndroidJUnit4::class)
+@GraphicsMode(GraphicsMode.Mode.NATIVE)
 @Config(qualifiers = "w915dp-h412dp-mdpi")
 class SharedPartsRobolectricTest {
 
@@ -84,6 +104,9 @@ class SharedPartsRobolectricTest {
 
         compose.mainClock.advanceTimeBy(500)
         compose.onNodeWithContentDescription("No connection").assert(region)
+        // One thing to read: the text inside is not offered a second time.
+        compose.onNodeWithText("No connection").assert(SemanticsMatcher("leaves its content out") { it.config.isClearingSemantics })
+        compose.onAllNodesWithText("No connection").assertCountEquals(1)
     }
 
     @Test
@@ -187,5 +210,87 @@ class SharedPartsRobolectricTest {
 
         scale = 2f
         assertTrue(retry.getUnclippedBoundsInRoot().top >= message.getUnclippedBoundsInRoot().bottom)
+    }
+
+    @Test
+    fun aFailedRefreshOffersToTryAgain() {
+        var retried = 0
+        var offline by mutableStateOf(true)
+        var savedAt by mutableStateOf<Instant?>(Instant.EPOCH)
+        compose.setContent { HandoverTheme { RefreshNote(offline, savedAt, onRetry = { retried++ }) } }
+        compose.onNodeWithText("You are offline. Showing data from", substring = true).assertExists()
+        compose.onNodeWithText("Try again").performClick()
+        assertEquals(1, retried)
+
+        savedAt = null
+        compose.onNodeWithText("You are offline. This is what was saved on this device.").assertExists()
+        offline = false
+        compose.onNodeWithText("Could not refresh. This is what was saved on this device.").assertExists()
+    }
+
+    @Test
+    fun whatIsNotSentSaysThatItIsSavedHere() {
+        compose.setContent { HandoverTheme { ReceiptStatusBanner(ReceiptSyncState.SavedLocally, detail = "Sent when you are online.") } }
+        // A line of its own: Maestro flow 11 waits for it.
+        compose.onNodeWithText("Saved on this device.", useUnmergedTree = true).assertExists()
+        compose.onNodeWithText("Not sent yet", useUnmergedTree = true).assertExists()
+    }
+
+    @Test
+    @Config(qualifiers = "w360dp-h640dp-mdpi")
+    fun theBackButtonOfAFormGoesUnderTheStatusBar() {
+        lateinit var view: View
+        var hero = Color.Unspecified
+        var page = Color.Unspecified
+        compose.setContent {
+            view = LocalView.current
+            HandoverTheme(reduceMotion = true) {
+                hero = HandoverTheme.brand.hero
+                page = MaterialTheme.colorScheme.background
+                FormScreen("Create your account", onBack = {}, hero = { HeroThread("Sara", "Omar", ItemArt.Key) }) {
+                    repeat(16) { HoButton("Action $it", {}) }
+                }
+            }
+        }
+        compose.runOnIdle {
+            val insets = WindowInsetsCompat.Builder().setInsets(WindowInsetsCompat.Type.statusBars(), Insets.of(0, 24, 0, 0)).build()
+            ViewCompat.dispatchApplyWindowInsets(view.rootView, insets)
+        }
+        fun assertStrip(color: Color) {
+            val pixels = compose.onRoot().captureToImage().toPixelMap()
+            for (x in 0 until pixels.width step 4) for (y in 0 until 24 step 4) assertEquals("$x, $y", color, pixels[x, y])
+        }
+        val form = compose.onNode(hasScrollAction())
+        form.performTouchInput { swipe(center, center - Offset(0f, 40f), durationMillis = 1_000) }
+        // The button is partly behind the clock now, and covered there.
+        assertTrue(compose.onNodeWithContentDescription("Back").getUnclippedBoundsInRoot().top < 24.dp)
+        assertStrip(hero)
+
+        compose.onNodeWithText("Action 15").performScrollTo()
+        assertStrip(page)
+    }
+
+    @Test
+    fun thePageFadesOutAboveTheActionsAndStaysTouchable() {
+        var tapped = 0
+        var page = Color.Unspecified
+        compose.setContent {
+            HandoverTheme(reduceMotion = true) {
+                page = MaterialTheme.colorScheme.background
+                Column(Modifier.height(300.dp)) {
+                    Box(Modifier.weight(1f).fillMaxWidth().background(Color.Black).clickable { tapped++ })
+                    BottomActions { HoButton("Continue", {}) }
+                }
+            }
+        }
+        val bar = compose.onNodeWithText("Continue").getUnclippedBoundsInRoot().top.value.toInt() - 12
+        val pixels = compose.onRoot().captureToImage().toPixelMap()
+        fun light(above: Int) = pixels[400, bar - above].red
+        assertEquals(0f, light(24), 0.01f)
+        assertTrue("${light(18)} ${light(10)} ${light(2)}", light(18) < light(10) && light(10) < light(2) && light(2) > 0.8f)
+        assertEquals(page, pixels[400, bar + 2])
+
+        compose.onRoot().performTouchInput { click(Offset(400f, bar - 4f)) }
+        assertEquals(1, tapped)
     }
 }

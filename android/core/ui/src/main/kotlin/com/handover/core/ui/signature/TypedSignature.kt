@@ -7,6 +7,7 @@ import android.text.Layout
 import android.text.StaticLayout
 import android.text.TextPaint
 import androidx.core.graphics.withTranslation
+import java.text.Normalizer
 
 /**
  * A name typed in place of a drawn signature. The picture has the same size as a drawing and goes
@@ -15,8 +16,22 @@ import androidx.core.graphics.withTranslation
 internal object TypedSignature {
     const val MAX_LENGTH = 80
 
-    /** A name has at least one letter, in any script. Spaces, dots and invisible characters are none. */
-    fun isName(text: CharSequence): Boolean = text.codePoints().anyMatch(Character::isLetter)
+    /**
+     * A name has at least two letters, such as "Bo" or "Ng"; one alone is an initial or a slip. In scripts
+     * where one character is a whole syllable or word, such as "李", one is enough. Vowel signs count,
+     * so that a name of one Indic syllable passes. Spaces, dots and invisible characters do not.
+     */
+    fun isName(text: CharSequence): Boolean {
+        // A letter and its accent are one.
+        val letters = Normalizer.normalize(text, Normalizer.Form.NFC).codePoints().filter(::isPartOfName).toArray()
+        return letters.size >= 2 || letters.any(::isWholeSyllable)
+    }
+
+    private fun isPartOfName(char: Int): Boolean =
+        Character.isLetter(char) || Character.getType(char) == Character.COMBINING_SPACING_MARK.toInt()
+
+    private fun isWholeSyllable(char: Int): Boolean =
+        Character.isIdeographic(char) || Character.UnicodeScript.of(char) == Character.UnicodeScript.HANGUL
 
     /**
      * Sets [name] in plain type, as large as fits on up to three lines, above [caption]. The system

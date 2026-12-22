@@ -41,9 +41,10 @@ import com.handover.core.designsystem.theme.Spacing
 /**
  * [Primary] is the one main action of a screen; [Secondary] a quiet filled alternative; [Text] the
  * least prominent. [Glass] and [Inverse] are the secondary and primary actions on a coloured field
- * (a hero, the "on record" screen, the scanner).
+ * (a hero, the "on record" screen, the scanner); [GlassOnInk] is [Glass] where that field is almost
+ * black. [TextDestructive] throws something away: discard, remove, sign out with a loss.
  */
-enum class HoButtonStyle { Primary, Secondary, Text, TextDestructive, Destructive, Glass, Inverse }
+enum class HoButtonStyle { Primary, Secondary, Text, TextDestructive, Destructive, Glass, GlassOnInk, Inverse }
 
 /** For a [HoButtonStyle.Text] button at the edge of the page: its words line up with that edge. */
 enum class HoButtonEdge { None, Start, End }
@@ -69,7 +70,7 @@ fun HoButton(
     val scheme = MaterialTheme.colorScheme
     val brand = HandoverTheme.brand
     val busy = stringResource(R.string.ds_loading)
-    val onColor = style == HoButtonStyle.Glass || style == HoButtonStyle.Inverse
+    val onColor = style == HoButtonStyle.Glass || style == HoButtonStyle.GlassOnInk || style == HoButtonStyle.Inverse
     val sized = modifier
         .offset(
             x = when (edge) {
@@ -98,6 +99,7 @@ fun HoButton(
         HoButtonStyle.Secondary -> brand.quiet to scheme.onSurface
         HoButtonStyle.Destructive -> scheme.error to scheme.onError
         HoButtonStyle.Glass -> GLASS to Color.White
+        HoButtonStyle.GlassOnInk -> GLASS_ON_INK to Color.White
         HoButtonStyle.Inverse -> Color.White to INVERSE_INK
         else -> brand.fill to brand.onFill
     }
@@ -119,6 +121,9 @@ fun HoButton(
 
 /** Dark, not light: white words on it reach 4.5:1 on every coloured field (6.7:1 on the green one). */
 private val GLASS = Color.Black.copy(alpha = 0.18f)
+
+/** On ink a darker tile could not be seen; white words on this one are still well above 4.5:1. */
+private val GLASS_ON_INK = Color.White.copy(alpha = 0.14f)
 private val INVERSE_INK = Color(0xFF0C1633)
 
 @Composable

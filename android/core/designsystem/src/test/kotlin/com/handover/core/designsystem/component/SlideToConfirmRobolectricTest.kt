@@ -8,6 +8,8 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.toPixelMap
 import androidx.compose.ui.input.InputMode
 import androidx.compose.ui.input.InputModeManager
 import androidx.compose.ui.input.key.Key
@@ -17,6 +19,7 @@ import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.semantics.SemanticsActions
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.assertIsNotEnabled
+import androidx.compose.ui.test.captureToImage
 import androidx.compose.ui.test.click
 import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.compose.ui.test.onNodeWithContentDescription
@@ -173,5 +176,27 @@ class SlideToConfirmRobolectricTest {
         show(reduceMotion = true)
         compose.onNodeWithText("Accept").performClick()
         assertEquals(1, confirmed)
+    }
+
+    @Test
+    fun aVeryFastFlickThatEndsEarlyDoesNotReachTheEnd() {
+        show()
+        compose.waitForIdle()
+        compose.mainClock.autoAdvance = false
+        val slider = compose.onNodeWithContentDescription("Slide to accept")
+        // The handle is the white block; near its upper edge there are no words.
+        fun handleEnd(): Int {
+            val pixels = slider.captureToImage().toPixelMap()
+            return (0 until pixels.width).last { pixels[it, pixels.height / 5] == Color.White }
+        }
+        slider.performTouchInput { swipe(centerLeft.copy(x = width * 0.1f), centerLeft.copy(x = width * 0.6f), durationMillis = 30) }
+        var furthest = 0
+        repeat(60) {
+            compose.mainClock.advanceTimeByFrame()
+            furthest = maxOf(furthest, handleEnd())
+        }
+        val width = slider.fetchSemanticsNode().size.width
+        assertTrue("$furthest of $width", furthest < width * 0.95f)
+        assertEquals(0, confirmed)
     }
 }

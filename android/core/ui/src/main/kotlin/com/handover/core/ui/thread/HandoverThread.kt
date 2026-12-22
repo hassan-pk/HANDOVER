@@ -86,7 +86,7 @@ fun HandoverThread(
     }
     LaunchedEffect(stage, motion) {
         // The first time the line leads the way; later the line is already there.
-        val wait = if (line.value < 1f) ITEM_DELAY_MILLIS else 0
+        val wait = if (line.value < 1f) THREAD_ITEM_DELAY_MILLIS else 0
         item.animateTo(stage.at, motion.draw(delayMillis = wait))
     }
 
@@ -152,7 +152,9 @@ private val RING = 4.dp
 private const val DROP = 0.57f
 
 private const val LINE_MILLIS = 420
-private const val ITEM_DELAY_MILLIS = 180
+
+/** How long the item waits when a [HandoverThread] first appears; the line leads the way. */
+const val THREAD_ITEM_DELAY_MILLIS = 180
 
 /** The curve between the avatars: level at both ends, lifted in the middle. */
 private fun threadPath(width: Float, height: Float, avatar: Float, lift: Float): Path = Path().apply {

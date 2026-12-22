@@ -19,14 +19,17 @@ import androidx.compose.foundation.relocation.bringIntoViewRequester
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.text.input.InputTransformation
 import androidx.compose.foundation.text.input.TextFieldState
+import androidx.compose.foundation.text.input.clearText
 import androidx.compose.foundation.text.input.maxLength
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.Stable
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.runtime.mutableStateListOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -34,6 +37,7 @@ import androidx.compose.runtime.saveable.Saver
 import androidx.compose.runtime.saveable.listSaver
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
+import androidx.compose.runtime.snapshotFlow
 import androidx.compose.runtime.withFrameNanos
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -49,7 +53,9 @@ import androidx.compose.ui.input.pointer.PointerInputScope
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.layout.LayoutCoordinates
 import androidx.compose.ui.layout.boundsInRoot
+import androidx.compose.ui.layout.findRootCoordinates
 import androidx.compose.ui.layout.onGloballyPositioned
+import androidx.compose.ui.layout.positionInRoot
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.contentDescription
@@ -69,10 +75,13 @@ import com.handover.core.designsystem.component.HoTextField
 import com.handover.core.designsystem.icon.HoIcons
 import com.handover.core.designsystem.theme.HandoverTheme
 import com.handover.core.designsystem.theme.Spacing
+import com.handover.core.ui.MessageBanner
 import com.handover.core.ui.R
 import java.io.ByteArrayOutputStream
 import kotlinx.coroutines.coroutineScope
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.withTimeoutOrNull
 
 /** Fixed output size of a signature image, matching the `signatures/{org}/{handover}/{party}.png` objects. */
 object SignatureExport {
@@ -90,6 +99,9 @@ enum class SignatureMode { Drawn, Typed }
  * [rememberSignaturePadState]. Read [isEmpty] to enable a Confirm button and call [exportPng] on
  * confirm. Only what belongs to the current [mode] counts and is exported.
  *
+ * A signature stands for what its person had in front of them. [signs] tells the pad what that is,
+ * and takes the signature away when it changes.
+ *
  * @param minInk the shortest drawing, in pad pixels, that counts as a signature. A dot, a tap or a
  *   twitch of the finger does not.
  * @param typedCaption printed under a typed name in the exported picture, so that nobody mistakes
@@ -102,6 +114,8 @@ class SignaturePadState internal constructor(
     private val typedCaption: String = "Typed name",
     mode: SignatureMode = SignatureMode.Drawn,
     name: String = "",
+    private var content: String? = null,
+    wasRemoved: Boolean = false,
 ) {
     private val completed = mutableStateListOf<SignatureStroke>().apply { addAll(initial) }
     private val active = mutableStateListOf<SignaturePoint>()
@@ -125,6 +139,28 @@ class SignaturePadState internal constructor(
             SignatureMode.Typed -> !TypedSignature.isName(name.text)
         }
 
+    /** The signature was taken away because what it stood for changed, and there is no new one yet. */
+    var wasRemoved: Boolean by mutableStateOf(wasRemoved)
+        private set
+
+    /** The place to sign is further down the page, out of sight. */
+    var isBelowView: Boolean by mutableStateOf(false)
+        internal set
+
+    /**
+     * What a signature given now stands for: everything the person is shown and confirms. Null while
+     * that is not known, which changes nothing.
+     */
+    internal fun signs(newContent: String?) {
+        if (newContent == null || newContent == content) return
+        if (content != null && (hasInk || name.text.isNotBlank())) {
+            clear()
+            name.clearText()
+            wasRemoved = true
+        }
+        content = newContent
+    }
+
     /** Removes everything drawn. */
     fun clear() {
         completed.clear()
@@ -145,6 +181,7 @@ class SignaturePadState internal constructor(
     internal fun end() {
         if (active.isNotEmpty()) completed.add(SignatureStroke(active.toList()))
         active.clear()
+        if (!isEmpty) wasRemoved = false
     }
 
     /**
@@ -201,28 +238,37 @@ class SignaturePadState internal constructor(
     fun pngOrNull(): ByteArray? = if (isEmpty) null else exportPng()
 
     companion object {
-        /** Saves the mode, the typed name and finished strokes; an in-progress stroke is discarded. */
+        /** Saves the mode, the typed name, what is signed and finished strokes; an in-progress stroke is discarded. */
         fun saver(minInk: Float, typedCaption: String): Saver<SignaturePadState, Any> = listSaver(
-            save = { listOf(it.mode.name, it.name.text.toString()) + SignatureGeometry.flatten(it.strokes) },
+            save = { listOf(it.mode.name, it.name.text.toString(), it.content.orEmpty(), it.wasRemoved) + SignatureGeometry.flatten(it.strokes) },
             restore = { saved ->
                 SignaturePadState(
-                    initial = SignatureGeometry.unflatten(saved.drop(2).map { it as FloatArray }),
+                    initial = SignatureGeometry.unflatten(saved.drop(4).map { it as FloatArray }),
                     minInk = minInk,
                     typedCaption = typedCaption,
                     mode = SignatureMode.valueOf(saved[0] as String),
                     name = saved[1] as String,
+                    content = (saved[2] as String).ifEmpty { null },
+                    wasRemoved = saved[3] as Boolean,
                 )
             },
         )
     }
 }
 
-/** Creates and remembers a [SignaturePadState] that survives rotation and process death. */
+/**
+ * Creates and remembers a [SignaturePadState] that survives rotation and process death.
+ *
+ * @param content everything the person signs for, as one text; when it changes, the signature is
+ *   removed and the pad says why. Null while it is not known yet.
+ */
 @Composable
-fun rememberSignaturePadState(): SignaturePadState {
+fun rememberSignaturePadState(content: String? = null): SignaturePadState {
     val minInk = with(LocalDensity.current) { MIN_INK.toPx() }
     val caption = stringResource(R.string.ui_signature_typed_caption)
-    return rememberSaveable(saver = SignaturePadState.saver(minInk, caption)) { SignaturePadState(emptyList(), minInk, caption) }
+    val state = rememberSaveable(saver = SignaturePadState.saver(minInk, caption)) { SignaturePadState(emptyList(), minInk, caption) }
+    LaunchedEffect(state, content) { state.signs(content) }
+    return state
 }
 
 /** Shorter than any initials, longer than a tap or a slip of the finger. */
@@ -236,6 +282,9 @@ private val MIN_INK = 56.dp
  *
  * On a small screen the pad may be partly hidden. It then does not draw: a swipe scrolls the page as
  * anywhere else, and a tap brings the whole pad into view.
+ *
+ * @param showOnOpen scrolls a pad that is only cut off at the edge fully into view when it first
+ *   appears. A pad that is far below stays there: the page above it comes first.
  */
 @Composable
 fun SignaturePad(
@@ -244,7 +293,9 @@ fun SignaturePad(
     title: String = stringResource(R.string.ui_signature_title),
     height: Dp = 180.dp,
     enabled: Boolean = true,
+    showOnOpen: Boolean = false,
 ) {
+    DisposableEffect(state) { onDispose { state.isBelowView = false } }
     val typing = state.mode == SignatureMode.Typed
     // Only a switch made here opens the keyboard, not a return to the page.
     var switched by remember { mutableStateOf(false) }
@@ -262,7 +313,12 @@ fun SignaturePad(
                 )
             }
         }
-        if (typing) TypedName(state, enabled, takeFocus = switched) else DrawingArea(state, height, enabled)
+        if (state.wasRemoved && state.isEmpty) {
+            MessageBanner(stringResource(R.string.ui_signature_removed), Modifier.padding(bottom = Spacing.sm), isError = false)
+        }
+        Box(Modifier.onGloballyPositioned { state.isBelowView = it.isBelowView(state.isBelowView) }) {
+            if (typing) TypedName(state, enabled, takeFocus = switched) else DrawingArea(state, height, enabled, showOnOpen)
+        }
         HoButton(
             stringResource(if (typing) R.string.ui_signature_draw_instead else R.string.ui_signature_type_instead),
             onClick = {
@@ -276,6 +332,13 @@ fun SignaturePad(
         )
     }
 }
+
+/**
+ * At most a strip of it can be seen and it is further down. Once so, most of it must appear before
+ * that ends: the words that depend on this change the height of the page, which could flip it back.
+ */
+private fun LayoutCoordinates.isBelowView(before: Boolean): Boolean =
+    positionInRoot().y > findRootCoordinates().size.height / 2 && boundsInRoot().height < size.height * if (before) 0.6f else 0.3f
 
 @Composable
 private fun TypedName(state: SignaturePadState, enabled: Boolean, takeFocus: Boolean) {
@@ -293,7 +356,7 @@ private fun TypedName(state: SignaturePadState, enabled: Boolean, takeFocus: Boo
 }
 
 @Composable
-private fun DrawingArea(state: SignaturePadState, height: Dp, enabled: Boolean) {
+private fun DrawingArea(state: SignaturePadState, height: Dp, enabled: Boolean, showOnOpen: Boolean) {
     val description = stringResource(R.string.ui_signature_pad_description)
     val stateText = stringResource(
         if (state.isEmpty) R.string.ui_signature_state_empty else R.string.ui_signature_state_signed,
@@ -301,10 +364,17 @@ private fun DrawingArea(state: SignaturePadState, height: Dp, enabled: Boolean) 
     val strokePx = with(LocalDensity.current) { 2.5.dp.toPx() }
     val paper = MaterialTheme.colorScheme.surfaceVariant
     val ink = MaterialTheme.colorScheme.onSurface
-    val rule = MaterialTheme.colorScheme.outline
     val quiet = MaterialTheme.colorScheme.onSurfaceVariant
+    // Light, but at least 3:1 on the paper in both themes.
+    val rule = quiet.copy(alpha = 0.75f)
     val intoView = remember { BringIntoViewRequester() }
     val visibility = remember { PadVisibility() }
+    var opened by rememberSaveable { mutableStateOf(false) }
+    LaunchedEffect(Unit) {
+        if (opened) return@LaunchedEffect
+        opened = true
+        if (showOnOpen) visibility.showWhilePageSettles(intoView)
+    }
     Box(
         Modifier
             .fillMaxWidth()
@@ -351,7 +421,7 @@ private fun DrawingArea(state: SignaturePadState, height: Dp, enabled: Boolean) 
 
 /** Whether the whole pad can be seen, or as much of it as this screen can ever show. */
 private class PadVisibility {
-    private var visible = 0f
+    private var visible by mutableFloatStateOf(0f)
     private var full = 0f
 
     /** The most the page could show when asked: below [full] on a very low screen. */
@@ -367,7 +437,17 @@ private class PadVisibility {
     fun broughtIntoView() {
         reachable = visible
     }
+
+    /** The bar at the bottom of the page may still grow and cover more, so once is not enough. */
+    suspend fun showWhilePageSettles(intoView: BringIntoViewRequester) {
+        withTimeoutOrNull(PAGE_SETTLES_MILLIS) {
+            if (snapshotFlow { visible }.first { it > 0f } < full / 2) return@withTimeoutOrNull
+            snapshotFlow { visible }.collect { if (!ready) intoView.bringIntoView() }
+        }
+    }
 }
+
+private const val PAGE_SETTLES_MILLIS = 1_000L
 
 private suspend fun PointerInputScope.trackStrokes(state: SignaturePadState, visibility: PadVisibility, intoView: BringIntoViewRequester) = coroutineScope {
     awaitEachGesture {

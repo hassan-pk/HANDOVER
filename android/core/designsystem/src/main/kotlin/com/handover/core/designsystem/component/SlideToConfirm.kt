@@ -42,6 +42,7 @@ import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.platform.LocalLayoutDirection
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.LiveRegionMode
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.clearAndSetSemantics
@@ -50,10 +51,12 @@ import androidx.compose.ui.semantics.disabled
 import androidx.compose.ui.semantics.liveRegion
 import androidx.compose.ui.semantics.onClick
 import androidx.compose.ui.semantics.role
+import androidx.compose.ui.semantics.stateDescription
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.unit.dp
+import com.handover.core.designsystem.R
 import com.handover.core.designsystem.icon.HoIcons
 import com.handover.core.designsystem.motion.HandoverMotion
 import com.handover.core.designsystem.theme.HandoverTheme
@@ -97,6 +100,8 @@ fun SlideToConfirm(
     val rtl = LocalLayoutDirection.current == LayoutDirection.Rtl
     val handle = with(LocalDensity.current) { HANDLE_WIDTH.toPx() }
     val inset = with(LocalDensity.current) { INSET.toPx() }
+    val fastest = with(LocalDensity.current) { MAX_RELEASE_SPEED.toPx() }
+    val busy = stringResource(R.string.ds_loading)
     var width by remember { mutableIntStateOf(0) }
     var confirmed by remember { mutableStateOf(false) }
     var tap by remember { mutableStateOf(Tap.None) }
@@ -163,6 +168,7 @@ fun SlideToConfirm(
                 role = Role.Button
                 contentDescription = shown
                 liveRegion = LiveRegionMode.Polite
+                if (loading) stateDescription = busy
                 if (usable) {
                     onClick(accessibleLabel) {
                         if (!confirmed) finish()
@@ -193,9 +199,10 @@ fun SlideToConfirm(
                     if (offset.value >= travel * CONFIRM_AT) {
                         finish()
                     } else {
-                        // It leaves with the finger's speed. A throw that reaches the far end stops there,
-                        // so it needs a second push to come home.
-                        offset.animateTo(0f, motion.snappy(), initialVelocity = if (rtl) -velocity else velocity)
+                        // It leaves with the finger's speed, but not so fast that it could touch the far end
+                        // and look confirmed. On a very short track it might: then it needs a second push home.
+                        val speed = (if (rtl) -velocity else velocity).coerceIn(-fastest, fastest)
+                        offset.animateTo(0f, motion.snappy(), initialVelocity = speed)
                         if (offset.value > 0f) offset.animateTo(0f, motion.snappy())
                     }
                 },
@@ -245,6 +252,9 @@ private suspend fun Animatable<Float, AnimationVector1D>.nudge(travel: Float, mo
 private val HEIGHT = 64.dp
 private val HANDLE_WIDTH = 64.dp
 private val INSET = 6.dp
+
+/** Per second. */
+private val MAX_RELEASE_SPEED = 1_500.dp
 
 /** Past this share of the track, letting go counts as confirming. */
 private const val CONFIRM_AT = 0.86f

@@ -31,6 +31,7 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
+import androidx.compose.runtime.snapshotFlow
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clipToBounds
@@ -48,6 +49,7 @@ import com.handover.core.designsystem.icon.HoIcons
 import com.handover.core.designsystem.theme.HandoverTheme
 import com.handover.core.designsystem.theme.Spacing
 import kotlinx.coroutines.delay
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.launch
 
 /**
@@ -115,8 +117,14 @@ fun PrintedReceipt(
 private fun RecordMark(recorded: Boolean) {
     val motion = HandoverTheme.motion
     val pop by animateFloatAsState(if (recorded) 1f else 0f, motion.liquid(), label = "tick")
+    // The cloud stays until the tick covers it, and does not come back while the tick settles.
+    var covered by remember { mutableStateOf(recorded) }
+    LaunchedEffect(recorded) {
+        if (recorded) snapshotFlow { pop }.first { it >= 1f }
+        covered = recorded
+    }
     Box(Modifier.size(30.dp), contentAlignment = Alignment.Center) {
-        if (!recorded) {
+        if (!covered) {
             Box(Modifier.matchParentSize().background(PaperWaiting, CircleShape), contentAlignment = Alignment.Center) {
                 Icon(HoIcons.CloudOff, contentDescription = null, tint = PaperWaitingInk, modifier = Modifier.size(18.dp))
             }
