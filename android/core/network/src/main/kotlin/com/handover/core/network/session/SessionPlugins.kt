@@ -47,9 +47,12 @@ internal fun reportRefusedToken(onRefused: (String) -> Unit): ClientPlugin<Unit>
 private val HttpRequestBuilder.isTokenRefresh: Boolean
     get() = url.encodedPath.endsWith("/auth/v1/token") && url.parameters["grant_type"] == "refresh_token"
 
+/** About the moment and not the token. "Conflict" is the answer to refreshes that get in each other's way. */
+private val TRY_AGAIN = setOf(HttpStatusCode.RequestTimeout, HttpStatusCode.Conflict, HttpStatusCode.TooManyRequests)
+
 /** The Auth server names the reason in `error_code`, `code` or `error`, depending on its version. */
 internal fun isRefusal(status: HttpStatusCode, body: String): Boolean {
-    if (status.value !in 400..499 || status == HttpStatusCode.TooManyRequests || status == HttpStatusCode.RequestTimeout) return false
+    if (status.value !in 400..499 || status in TRY_AGAIN) return false
     val json = runCatching { Json.parseToJsonElement(body) as? JsonObject }.getOrNull() ?: return false
     return listOf("error_code", "code", "error").any { (json[it] as? JsonPrimitive)?.isString == true }
 }

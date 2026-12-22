@@ -224,6 +224,7 @@ class SessionKeeperTest {
     fun troubleOnTheWayToTheServerIsNotARefusal(): Unit = runBlocking {
         val troubles: List<suspend MockRequestHandleScope.() -> HttpResponseData> = listOf(
             { json(HttpStatusCode.TooManyRequests, """{"code":429,"error_code":"over_request_rate_limit","msg":"slow down"}""") },
+            { json(HttpStatusCode.Conflict, """{"code":409,"error_code":"conflict","msg":"Too many concurrent token refresh requests on the same session or refresh token"}""") },
             { respond("<html>Welcome to our hotel</html>", HttpStatusCode.Forbidden, headersOf(HttpHeaders.ContentType, "text/html")) },
             { respond("<html>Welcome to our hotel</html>", HttpStatusCode.OK, headersOf(HttpHeaders.ContentType, "text/html")) },
             { json(HttpStatusCode.Unauthorized, """{"message":"Invalid API key"}""") },
@@ -417,6 +418,7 @@ class SessionKeeperTest {
         assertTrue(isRefusal(HttpStatusCode.BadRequest, """{"error":"invalid_grant","error_description":"x"}"""))
         assertTrue(!isRefusal(HttpStatusCode.BadRequest, """{"code":400,"msg":"x"}"""))
         assertTrue(!isRefusal(HttpStatusCode.TooManyRequests, """{"error_code":"over_request_rate_limit"}"""))
+        assertTrue(!isRefusal(HttpStatusCode.Conflict, """{"code":"conflict","message":"x"}"""))
         assertTrue(!isRefusal(HttpStatusCode.InternalServerError, """{"error_code":"unexpected_failure"}"""))
         assertTrue(!isRefusal(HttpStatusCode.NotFound, "<html></html>"))
     }
