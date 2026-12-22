@@ -40,9 +40,9 @@ tags: [organization]
     timeout: 30000
 - takeScreenshot: 03_invite_share_sheet
 - back
-- extendedWaitUntil:
-    visible: ${UI_INVITEE_EMAIL}
-    timeout: 15000
+- scrollUntilVisible:          # the pending list is below the "Invitation sent" card
+    element: ${UI_INVITEE_EMAIL}
+    timeout: 30000
 - takeScreenshot: 03_invite_pending
 - runScript:
     file: ../scripts/assert_invitation.js
