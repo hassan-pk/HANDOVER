@@ -193,7 +193,7 @@ export async function notifyParties(
   }
 }
 
-/** Logo, up to six photos and the drawn signatures. Missing or unreadable files are skipped. */
+/** Logo, up to six photos and the signatures. Missing or unreadable files are skipped. */
 export async function fetchImages(
   storage: Storage,
   data: ReceiptData,

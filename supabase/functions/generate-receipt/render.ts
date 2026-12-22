@@ -878,7 +878,7 @@ class Renderer {
             thickness: 0.5,
             color: MUTED,
           });
-          this.text("Drawn signature", x, y - 10, this.f.regular, 7, MUTED);
+          this.text("Signature", x, y - 10, this.f.regular, 7, MUTED);
         }
       });
     }
