@@ -71,8 +71,12 @@ class HandoverMotion(val reduced: Boolean) {
     val entrance: FiniteAnimationSpec<Float> get() = if (reduced) snap() else tween(ENTRANCE_MILLIS, easing = LinearEasing)
 
     /** Lines that draw themselves: the thread between two people, a custody chain, a signature. */
-    fun <T> draw(delayMillis: Int = 0): FiniteAnimationSpec<T> =
-        if (reduced) snap() else tween(DRAW_MILLIS, delayMillis, DrawEasing)
+    fun <T> draw(delayMillis: Int = 0, durationMillis: Int = DRAW_MILLIS): FiniteAnimationSpec<T> =
+        if (reduced) snap() else tween(durationMillis, delayMillis, DrawEasing)
+
+    /** One text replacing another in place: the old one leaves in 90 ms, then the new one comes in 180 ms. */
+    val swapOut: FiniteAnimationSpec<Float> get() = if (reduced) snap() else tween(SWAP_OUT_MILLIS, easing = LinearEasing)
+    val swapIn: FiniteAnimationSpec<Float> get() = if (reduced) snap() else tween(SWAP_IN_MILLIS, SWAP_OUT_MILLIS, LinearEasing)
 
     /** A paper receipt feeding out of its slot, or a number counting up: slower, no overshoot. */
     fun <T> unroll(delayMillis: Int = 0): FiniteAnimationSpec<T> =
@@ -89,6 +93,8 @@ class HandoverMotion(val reduced: Boolean) {
         const val ENTRANCE_MILLIS = 760
         const val DRAW_MILLIS = 620
         const val UNROLL_MILLIS = 900
+        private const val SWAP_OUT_MILLIS = 90
+        private const val SWAP_IN_MILLIS = 180
         private val DrawEasing = CubicBezierEasing(0.3f, 0f, 0.1f, 1f)
     }
 }

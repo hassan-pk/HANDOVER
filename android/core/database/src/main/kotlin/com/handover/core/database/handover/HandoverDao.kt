@@ -237,6 +237,10 @@ abstract class HandoverDao {
     @Query("SELECT * FROM handover_drafts WHERE draft_id = :draftId")
     abstract suspend fun getDraft(draftId: String): HandoverDraftEntity?
 
+    /** Newest first. */
+    @Query("SELECT * FROM handover_drafts WHERE organization_id = :organizationId AND kind = :kind ORDER BY updated_at DESC")
+    abstract suspend fun getDrafts(organizationId: String, kind: String): List<HandoverDraftEntity>
+
     @Upsert
     abstract suspend fun upsertDraft(draft: HandoverDraftEntity)
 

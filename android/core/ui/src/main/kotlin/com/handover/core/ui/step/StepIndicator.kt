@@ -16,9 +16,11 @@ import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.platform.LocalLayoutDirection
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.LiveRegionMode
 import androidx.compose.ui.semantics.ProgressBarRangeInfo
 import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.liveRegion
 import androidx.compose.ui.semantics.progressBarRangeInfo
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.LayoutDirection
@@ -29,7 +31,7 @@ import com.handover.core.ui.R
 
 /**
  * Wizard progress: one bar per step, filled up to the current one. The new bar fills from its
- * start when the step changes. Screen readers hear "Step 2 of 4 · Receiver".
+ * start when the step changes. Screen readers hear "Step 2 of 4 · Receiver", also when it changes.
  */
 @Composable
 fun StepIndicator(steps: List<String>, currentStep: Int, modifier: Modifier = Modifier) {
@@ -48,6 +50,7 @@ fun StepIndicator(steps: List<String>, currentStep: Int, modifier: Modifier = Mo
             .height(6.dp)
             .clearAndSetSemantics {
                 contentDescription = title
+                liveRegion = LiveRegionMode.Polite
                 progressBarRangeInfo = ProgressBarRangeInfo((index + 1f) / steps.size, 0f..1f, steps.size - 1)
             },
     ) {

@@ -73,15 +73,54 @@ data class RespondUiState(
             return HandoverPolicy.canRespond(handover.status, handover.receiverMemberId, me) && handover.syncState == SyncState.Recorded
         }
 
+    /**
+     * Whether to show the answer form. While the answer is being queued the handover is already
+     * marked as answered; the form stays, busy, until the next screen covers it.
+     */
+    val isAnswering: Boolean get() = !isLoading && (canRespond || isBusy)
+
+    /** Also after the answer is queued, so that the buttons do not come back for a moment. */
+    val isBusy: Boolean get() = isWorking || isDone
+
     val missingAccessories: List<AccessoryVerification> get() = AccessoryChecklistLogic.missing(form.checks)
 
-    /** What the answer will report: the user's discrepancies plus one per missing accessory they did not describe. */
+    val sentCondition: AssetCondition? get() = details?.acknowledgement(PartyRole.Sender)?.condition
+
+    /**
+     * The receiver found the item in a worse condition than the sender recorded and has not said why.
+     * Such an answer is never "nothing to report": the difference itself is reported.
+     */
+    val reportsCondition: Boolean
+        get() {
+            val sent = sentCondition ?: return false
+            val found = form.condition ?: return false
+            // The enum runs from best to worst.
+            return found > sent && form.discrepancies.none { it.type != DiscrepancyType.MissingAccessory }
+        }
+
+    private val conditionDifference: DiscrepancyLine?
+        get() = if (!reportsCondition) {
+            null
+        } else {
+            val found = checkNotNull(form.condition)
+            // English like the rest of the stored record; the server requires a description.
+            DiscrepancyLine(
+                if (found >= AssetCondition.Damaged) DiscrepancyType.Damage else DiscrepancyType.Other,
+                "Sent as ${sentCondition?.wireValue}, received as ${found.wireValue}.",
+                null,
+            )
+        }
+
+    /**
+     * What the answer will report: the user's own problems, plus one per missing accessory they did
+     * not describe, plus the worse condition if nothing explains it.
+     */
     val reportedDiscrepancies: List<DiscrepancyLine>
         get() {
             val described = form.discrepancies.mapNotNull { it.accessoryId }.toSet()
             val automatic = missingAccessories.filter { it.sent.id !in described }
                 .map { DiscrepancyLine(DiscrepancyType.MissingAccessory, "", it.sent.id) }
-            return form.discrepancies.map { DiscrepancyLine(it.type, it.description, it.accessoryId) } + automatic
+            return form.discrepancies.map { DiscrepancyLine(it.type, it.description, it.accessoryId) } + automatic + listOfNotNull(conditionDifference)
         }
 
     val acceptDecision: AckDecision get() = ResponseRules.acceptDecision(reportedDiscrepancies.size, missingAccessories.size)

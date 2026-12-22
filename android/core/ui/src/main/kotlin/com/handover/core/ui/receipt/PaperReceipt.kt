@@ -1,6 +1,13 @@
 package com.handover.core.ui.receipt
 
+import androidx.compose.animation.AnimatedContent
+import androidx.compose.animation.SizeTransform
+import androidx.compose.animation.animateContentSize
 import androidx.compose.animation.core.Animatable
+import androidx.compose.animation.core.animateFloatAsState
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
+import androidx.compose.animation.togetherWith
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.Arrangement
@@ -14,6 +21,8 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.outlined.CloudOff
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
@@ -45,7 +54,11 @@ import kotlinx.coroutines.launch
 
 /**
  * A paper receipt feeding out of a slot, once, when it is first shown. The paper is white in both
- * themes, like the PDF. [rows] are label and value; [signature] is drawn at the foot.
+ * themes, like the PDF. [rows] are label and value.
+ *
+ * When [recorded] becomes true while it is shown, the tick pops in place of the "not sent" cloud,
+ * the title crossfades and the paper grows smoothly. The mark's room is always kept, so the title
+ * never jumps.
  */
 @Composable
 fun PrintedReceipt(
@@ -70,17 +83,16 @@ fun PrintedReceipt(
                 Modifier
                     .graphicsLayer { translationY = -(1f - feed.value) * size.height }
                     .fillMaxWidth()
+                    .animateContentSize(motion.size)
                     .background(Color.White, RoundedCornerShape(bottomStart = 22.dp, bottomEnd = 22.dp))
                     .padding(20.dp),
                 verticalArrangement = Arrangement.spacedBy(10.dp),
             ) {
                 Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(Spacing.md)) {
-                    Text(title, style = MaterialTheme.typography.titleSmall, color = PaperInk, modifier = Modifier.weight(1f))
-                    if (recorded) {
-                        Box(Modifier.size(30.dp).background(HandoverTheme.brand.seal, CircleShape), contentAlignment = Alignment.Center) {
-                            Icon(HoIcons.Check, contentDescription = null, tint = Color.White, modifier = Modifier.size(18.dp))
-                        }
+                    PaperCrossfade(title, Modifier.weight(1f)) {
+                        Text(it, style = MaterialTheme.typography.titleSmall, color = PaperInk)
                     }
+                    RecordMark(recorded)
                 }
                 rows.forEach { (label, value) ->
                     Row(Modifier.fillMaxWidth().semantics(mergeDescendants = true) {}, horizontalArrangement = Arrangement.spacedBy(Spacing.lg)) {
@@ -100,20 +112,64 @@ fun PrintedReceipt(
     }
 }
 
+/** A green tick once the server has it; until then an amber "not sent" cloud. */
+@Composable
+private fun RecordMark(recorded: Boolean) {
+    val motion = HandoverTheme.motion
+    val pop by animateFloatAsState(if (recorded) 1f else 0f, motion.liquid(), label = "tick")
+    Box(Modifier.size(30.dp), contentAlignment = Alignment.Center) {
+        if (!recorded) {
+            Box(Modifier.matchParentSize().background(PaperWaiting, CircleShape), contentAlignment = Alignment.Center) {
+                Icon(Icons.Outlined.CloudOff, contentDescription = null, tint = PaperWaitingInk, modifier = Modifier.size(18.dp))
+            }
+        }
+        if (pop > 0f) {
+            Box(
+                Modifier
+                    .matchParentSize()
+                    .graphicsLayer {
+                        scaleX = pop
+                        scaleY = pop
+                    }
+                    .background(HandoverTheme.brand.seal, CircleShape),
+                contentAlignment = Alignment.Center,
+            ) { Icon(HoIcons.Check, contentDescription = null, tint = Color.White, modifier = Modifier.size(18.dp)) }
+        }
+    }
+}
+
+/** Old words out, then new words in, so the two are never read on top of each other. */
+@Composable
+fun PaperCrossfade(text: String, modifier: Modifier = Modifier, content: @Composable (String) -> Unit) {
+    val motion = HandoverTheme.motion
+    AnimatedContent(
+        text,
+        modifier,
+        transitionSpec = {
+            fadeIn(motion.swapIn) togetherWith fadeOut(motion.swapOut) using SizeTransform(clip = false) { _, _ -> motion.size }
+        },
+        label = "paper-text",
+    ) { content(it) }
+}
+
 private const val PRINT_DELAY_MILLIS = 420
 private val PaperInk = Color(0xFF0C1633)
 private val PaperInkQuiet = Color(0xFF56617F)
+private val PaperWaiting = Color(0xFFFFE9C2)
+private val PaperWaitingInk = Color(0xFF6B4300)
 
 /**
- * A rubber stamp that comes down once with a small thud. [date] is the second line. Its colour is
- * a hint; the words carry the state.
+ * A rubber stamp. [date] is the second line. Its colour is a hint; the words carry the state.
+ *
+ * @param fresh true when this has just happened in front of the user: the stamp then comes down
+ *   with a small thud. A record that was finished before simply shows it.
  */
 @Composable
-fun Stamp(text: String, modifier: Modifier = Modifier, date: String? = null, color: Color = HandoverTheme.statusColors.success) {
+fun Stamp(text: String, modifier: Modifier = Modifier, date: String? = null, color: Color = HandoverTheme.statusColors.success, fresh: Boolean = false) {
     val motion = HandoverTheme.motion
     val haptics = LocalHapticFeedback.current
     var stamped by rememberSaveable { mutableStateOf(false) }
-    val drop = remember { Animatable(if (stamped || motion.reduced) 1f else 0f) }
+    val drop = remember { Animatable(if (stamped || !fresh || motion.reduced) 1f else 0f) }
     LaunchedEffect(motion) {
         if (drop.value == 1f) return@LaunchedEffect
         stamped = true

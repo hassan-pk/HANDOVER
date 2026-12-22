@@ -34,8 +34,9 @@ data class RespondHandoverRoute(val handoverKey: String)
 @Serializable
 data class HandoverSuccessRoute(val handoverKey: String, val isResponse: Boolean = false)
 
-fun NavGraphBuilder.createHandoverScreen(onClose: () -> Unit, onSubmitted: (handoverKey: String) -> Unit) {
-    composable<CreateHandoverRoute> { CreateHandoverRoute(onClose = onClose, onSubmitted = onSubmitted) }
+/** [onAddAsset] replaces the wizard by the "Add asset" form when there is nothing to hand over yet. */
+fun NavGraphBuilder.createHandoverScreen(onClose: () -> Unit, onSubmitted: (handoverKey: String) -> Unit, onAddAsset: (() -> Unit)? = null) {
+    composable<CreateHandoverRoute> { CreateHandoverRoute(onClose = onClose, onSubmitted = onSubmitted, onAddAsset = onAddAsset) }
 }
 
 fun NavGraphBuilder.handoverDetailsScreen(

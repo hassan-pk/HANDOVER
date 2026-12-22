@@ -4,7 +4,9 @@ import androidx.lifecycle.SavedStateHandle
 import com.handover.core.common.result.AppError
 import com.handover.core.common.result.Outcome
 import com.handover.core.common.result.RuleCode
+import com.handover.core.data.handover.HandoverRepository
 import com.handover.core.model.AssetCondition
+import com.handover.core.model.AssetStatus
 import com.handover.core.model.DraftAccessory
 import com.handover.core.model.HandoverAccessory
 import com.handover.core.model.HandoverBlock
@@ -15,17 +17,21 @@ import com.handover.core.model.HandoverType
 import com.handover.core.model.LastInspection
 import com.handover.core.model.MemberRole
 import com.handover.core.model.TeamMember
+import com.handover.core.model.UserProfile
 import com.handover.core.testing.MainDispatcherRule
 import com.handover.core.testing.SequentialIdGenerator
 import com.handover.core.testing.data.FakeAssetRepository
 import com.handover.core.testing.data.FakeHandoverRepository
+import com.handover.core.testing.data.FakeOrganizationRepository
 import com.handover.core.testing.data.asset
 import com.handover.core.testing.data.handoverSettings
+import com.handover.feature.handover.create.CreateHandoverUiState
 import com.handover.feature.handover.create.CreateHandoverViewModel
 import com.handover.feature.handover.create.WizardStep
 import java.io.File
 import java.time.Instant
 import kotlinx.coroutines.ExperimentalCoroutinesApi
+import kotlinx.coroutines.flow.MutableSharedFlow
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.test.TestScope
 import kotlinx.coroutines.test.UnconfinedTestDispatcher
@@ -60,8 +66,12 @@ class CreateHandoverViewModelTest {
         )
     }
 
-    private fun TestScope.viewModel(vararg args: Pair<String, Any?>) =
-        CreateHandoverViewModel(SavedStateHandle(mapOf(*args)), handovers, assets, SequentialIdGenerator()).also { vm ->
+    private val organizations = FakeOrganizationRepository()
+
+    private fun TestScope.viewModel(vararg args: Pair<String, Any?>) = viewModel(handovers, *args)
+
+    private fun TestScope.viewModel(repository: HandoverRepository, vararg args: Pair<String, Any?>) =
+        CreateHandoverViewModel(SavedStateHandle(mapOf(*args)), repository, assets, organizations, SequentialIdGenerator()).also { vm ->
             backgroundScope.launch(UnconfinedTestDispatcher(testScheduler)) { vm.uiState.collect {} }
         }
 
@@ -197,5 +207,90 @@ class CreateHandoverViewModelTest {
         vm.discardDraft { left = true }
         assertTrue(left)
         assertEquals(listOf(draftId), handovers.deletedDrafts)
+    }
+
+    @Test
+    fun `the review shows the user's own name`() = runTest {
+        organizations.profile.value = UserProfile("u1", "Omar Said", "omar@example.com")
+        assertEquals("Omar Said", viewModel().uiState.value.myName)
+    }
+
+    @Test
+    fun `assets the user can hand over come first and an empty list is told from a search without a match`() = runTest {
+        val lost = asset("a-lost", id = "srv-lost", status = AssetStatus.Lost)
+        val other = asset("a-other", id = "srv-other", status = AssetStatus.Assigned)
+        val mine = asset("a-mine", id = "srv-mine", status = AssetStatus.Assigned)
+        val free = asset("a-free", id = "srv-free", status = AssetStatus.Available)
+        assets.assets.value = listOf(lost, other, mine, free)
+        handovers.myAssets.value = listOf(mine)
+        val vm = viewModel()
+        assertEquals(listOf("a-mine", "a-free", "a-lost", "a-other"), vm.uiState.value.assetCandidates.map { it.key })
+        assertFalse(vm.uiState.value.hasNoAssets)
+
+        assets.assets.value = emptyList()
+        assertTrue(vm.uiState.value.hasNoAssets)
+        vm.onAssetQueryChange("drill")
+        assertFalse(vm.uiState.value.hasNoAssets)
+    }
+
+    @Test
+    fun `people that are not loaded yet are told from an empty list`() = runTest {
+        val people = MutableSharedFlow<List<TeamMember>>()
+        val slow = object : HandoverRepository by handovers {
+            override fun observeReceivers(type: HandoverType) = people
+        }
+        val states = mutableListOf<CreateHandoverUiState>()
+        val vm = CreateHandoverViewModel(
+            SavedStateHandle(mapOf(CreateHandoverViewModel.ASSET_KEY_ARG to "a1")), slow, assets, organizations, SequentialIdGenerator(),
+        )
+        backgroundScope.launch(UnconfinedTestDispatcher(testScheduler)) { vm.uiState.collect { states += it } }
+        assertEquals(HandoverType.Issue, vm.uiState.value.type)
+        assertTrue(states.filter { it.type != null }.all { it.receiversLoading })
+
+        people.emit(emptyList())
+        assertFalse(vm.uiState.value.receiversLoading)
+        assertTrue(vm.uiState.value.receivers.isEmpty())
+    }
+
+    // ── An unfinished handover from an earlier visit ─────────────────────────
+
+    private fun oldDraft(assetKey: String = "a1") = HandoverDraft(
+        draftId = "old", intent = HandoverIntent.HandOver, assetKey = assetKey, receiverMemberId = "member-2", locationId = null,
+        condition = AssetCondition.Good, accessories = emptyList(), accessoriesPrefilled = true, photoPaths = listOf("/p.jpg"), notes = "Dent", step = 2,
+    )
+
+    private val withOldDraft = object : HandoverRepository by handovers {
+        override suspend fun latestDraft(exceptDraftId: String) = handovers.drafts["old"]
+    }
+
+    @Test
+    fun `an unfinished handover is offered and taken up where it was left`() = runTest {
+        handovers.drafts["old"] = oldDraft()
+        val vm = viewModel(withOldDraft)
+        assertEquals("old", vm.uiState.value.unfinished?.draftId)
+        val empty = vm.uiState.value.form!!.draftId
+
+        vm.resumeUnfinished()
+        val form = vm.uiState.value.form!!
+        assertEquals("old", form.draftId)
+        assertEquals(WizardStep.Inspection, form.step)
+        assertEquals("Dent", form.notes)
+        assertNull(vm.uiState.value.unfinished)
+        assertEquals(listOf(empty), handovers.deletedDrafts)
+
+        // From now on it is this draft that leaving discards.
+        vm.discardDraft {}
+        assertTrue("old" in handovers.deletedDrafts)
+    }
+
+    @Test
+    fun `an unfinished handover can be discarded and is not offered for another asset`() = runTest {
+        handovers.drafts["old"] = oldDraft(assetKey = "a2")
+        assertNull(viewModel(withOldDraft, CreateHandoverViewModel.ASSET_KEY_ARG to "a1").uiState.value.unfinished)
+
+        val vm = viewModel(withOldDraft)
+        vm.discardUnfinished()
+        assertNull(vm.uiState.value.unfinished)
+        assertEquals(listOf("old"), handovers.deletedDrafts)
     }
 }

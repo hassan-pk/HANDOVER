@@ -14,6 +14,7 @@ import androidx.compose.foundation.gestures.awaitEachGesture
 import androidx.compose.foundation.gestures.awaitFirstDown
 import androidx.compose.foundation.gestures.awaitHorizontalTouchSlopOrCancellation
 import androidx.compose.foundation.gestures.horizontalDrag
+import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -64,6 +65,7 @@ import com.handover.core.designsystem.theme.HandoverTheme
 import com.handover.core.designsystem.theme.Spacing
 import com.handover.core.model.AssetCondition
 import com.handover.core.ui.R
+import com.handover.core.ui.accessory.focusOutline
 import com.handover.core.ui.colors
 import com.handover.core.ui.descriptionRes
 import com.handover.core.ui.label
@@ -221,13 +223,14 @@ private fun ConditionScale(selected: AssetCondition?, onSelect: (AssetCondition)
         Row(Modifier.matchParentSize().selectableGroup()) {
             Scale.forEach { condition ->
                 val label = condition.label()
+                val interactions = remember { MutableInteractionSource() }
                 Box(
                     Modifier
                         .weight(1f)
                         .fillMaxHeight()
                         .selectable(
                             selected = condition == selected,
-                            interactionSource = null,
+                            interactionSource = interactions,
                             indication = null,
                             enabled = enabled,
                             role = Role.RadioButton,
@@ -236,6 +239,7 @@ private fun ConditionScale(selected: AssetCondition?, onSelect: (AssetCondition)
                                 onSelect(condition)
                             },
                         )
+                        .focusOutline(interactions, MaterialTheme.shapes.small)
                         .semantics { contentDescription = label },
                 )
             }

@@ -73,12 +73,11 @@
     <string name="wizard_receiver_none_title">Nobody to hand it to</string>
     <string name="wizard_receiver_none_message">Invite people to your organization, or check your search.</string>
     <string name="wizard_receiver_none_return">A return goes to a manager, admin or owner. There is none other than you.</string>
-    <string name="wizard_location">Location</string>
     <string name="wizard_location_none">No location</string>
     <string name="wizard_inspection_heading">How does it look?</string>
     <string name="wizard_going_to">%1$s, going to %2$s</string>
     <string name="wizard_accessories_count">%1$d of %2$d</string>
-    <string name="wizard_sign_first">Your organization asks for a signature. Sign above to continue.</string>
+    <string name="wizard_sign_first">Your organization asks for a signature. Sign or type your name to continue.</string>
     <string name="wizard_condition">Condition</string>
     <string name="wizard_accessories">Comes with</string>
     <string name="wizard_photos">Photos</string>
@@ -94,7 +93,7 @@
     <string name="wizard_review_change">Change</string>
     <string name="wizard_signature_required">Sign here</string>
     <string name="wizard_signature_optional">Sign here (optional)</string>
-    <string name="wizard_review_disclaimer">By confirming you state that this record is accurate. The receiver must accept it before custody changes.</string>
+    <string name="wizard_review_disclaimer">By confirming you state that this record is accurate. The receiver becomes responsible when they accept.</string>
     <plurals name="wizard_review_photos">
         <item quantity="one">%d photo</item>
         <item quantity="other">%d photos</item>
@@ -107,9 +106,9 @@
     <string name="respond_continue">Continue</string>
     <string name="respond_inspect_heading">What did you receive?</string>
     <string name="respond_sender_condition">Sender recorded: %1$s</string>
-    <string name="respond_missing_reported">Missing accessories are reported as discrepancies automatically.</string>
+    <string name="respond_missing_reported">What is missing will be reported.</string>
     <string name="respond_discrepancies">Discrepancies</string>
-    <string name="respond_notes_hint">Required when you reject without a discrepancy.</string>
+    <string name="respond_notes_hint">Optional: anything you want to add.</string>
     <string name="respond_decide_heading">Your answer</string>
     <plurals name="respond_summary_problems">
         <item quantity="one">You recorded it as %1$s, with %2$d problem.</item>
@@ -120,9 +119,8 @@
     <string name="respond_take_back">Check in %1$s?</string>
     <string name="respond_item_from">%1$s, from %2$s</string>
     <string name="respond_sender_notes_label">Sender’s notes</string>
-    <string name="respond_problem_heading">Anything wrong?</string>
     <string name="respond_disclaimer_return">Accepting puts it back in the organization’s stock. Rejecting leaves it with %1$s.</string>
-    <string name="respond_sign_first">Sign above to accept</string>
+    <string name="respond_sign_first">Sign or type your name to accept</string>
     <string name="respond_slide">Slide to accept</string>
     <string name="respond_slide_with_problems">Slide to accept with problems</string>
     <string name="respond_reject_why">Reject and say why</string>
@@ -130,7 +128,6 @@
     <string name="respond_reject_message">It stays with %1$s, who will see your reason.</string>
     <string name="respond_reject_reason">What is wrong?</string>
     <string name="respond_accept">Accept</string>
-    <string name="respond_accept_with_discrepancies">Accept with discrepancies</string>
     <string name="respond_reject">Reject</string>
     <string name="respond_signature_required">Sign here</string>
     <string name="respond_disclaimer">Accepting makes you the holder. Rejecting leaves it with %1$s.</string>
@@ -197,21 +194,15 @@
 
     <!-- Success -->
     <string name="success_title">Handover sent</string>
-    <string name="success_title_response">Answer sent</string>
     <string name="success_title_yours">It’s yours, on record</string>
     <string name="success_title_returned">It’s back, on record</string>
     <string name="success_title_rejected">Rejected, on record</string>
     <string name="success_title_failed">Not recorded</string>
-    <string name="success_line_received">%1$s handed you %2$s.</string>
-    <string name="success_line_returned">%1$s returned %2$s.</string>
-    <string name="success_line_rejected">%1$s stays with %2$s.</string>
-    <string name="success_line_sent">%1$s is on its way to %2$s.</string>
     <string name="success_slip_recorded">Recorded</string>
-    <string name="success_slip_saved">Saved on this device</string>
+    <string name="success_slip_saved">Not sent yet</string>
     <string name="success_when">When</string>
     <string name="success_signature">Signature</string>
     <string name="success_title_gone">Nothing to show</string>
-    <string name="success_pending_detail">It will be sent automatically when you are online. It becomes official once the server records it.</string>
     <string name="success_recorded_detail">The receiver has been asked to confirm.</string>
     <string name="success_recorded_response">Your answer is part of the record.</string>
     <string name="success_view">View</string>
@@ -301,4 +292,42 @@
     <string name="activity_you_to">You → %1$s</string>
     <string name="activity_from_to_you">%1$s → you</string>
     <string name="activity_by">By %1$s</string>
+
+    <!-- Wizard, answer and the page after them (create, respond, success) -->
+    <string name="wizard_location">Location</string>
+    <string name="wizard_location_optional">Location (optional)</string>
+    <string name="wizard_no_assets_title">No assets yet</string>
+    <string name="wizard_no_assets_message">Add something first, then you can hand it over.</string>
+    <string name="wizard_no_assets_message_member">When someone hands you something, you can hand it on from here.</string>
+    <string name="wizard_no_assets_add">Add an asset</string>
+    <string name="wizard_unfinished">You started to hand over %1$s.</string>
+    <string name="wizard_unfinished_continue">Go on</string>
+    <string name="wizard_receiver_no_match_title">No one found</string>
+    <string name="wizard_receiver_no_match_message">Check the spelling, or search by department.</string>
+    <string name="wizard_review_change_what">Change %1$s</string>
+    <string name="respond_accept_with_problems">Accept with problems</string>
+    <string name="respond_tap_again">Tap again to accept</string>
+    <string name="respond_condition_worse">Sent as %1$s, received as %2$s. You can report what happened below.</string>
+    <string name="respond_reject_needs_reason">Write a reason to reject.</string>
+    <string name="respond_reject_has_problems">Optional: the problems you reported are the reason.</string>
+    <string name="success_title_saved">Saved on this phone</string>
+    <string name="success_title_accepted">Accepted, on record</string>
+    <string name="success_title_cancelled">Cancelled</string>
+    <string name="success_title_expired">Expired</string>
+    <!-- 1 is the item, 2 the sender, 3 the receiver -->
+    <string name="success_line_saved_handover">Not sent yet. It will be sent when you are online. %3$s has not been asked.</string>
+    <string name="success_line_saved_accept">You accepted %1$s. Your answer will be sent when you are online.</string>
+    <string name="success_line_saved_reject">You rejected %1$s. Your answer will be sent when you are online.</string>
+    <string name="success_line_sent">%1$s is on its way to %3$s.</string>
+    <string name="success_line_accepted">%1$s is with %3$s now.</string>
+    <string name="success_line_checked_in">%3$s checked in %1$s.</string>
+    <string name="success_line_received">%2$s handed you %1$s.</string>
+    <string name="success_line_returned">%2$s returned %1$s.</string>
+    <string name="success_line_rejected">%1$s stays with %2$s.</string>
+    <string name="success_note_saved">This becomes official once it is sent and recorded.</string>
+    <string name="success_note_accepted">The receiver confirmed it.</string>
+    <string name="success_note_they_rejected">Open it to see the reason.</string>
+    <string name="success_note_closed">Nothing changed hands.</string>
+    <string name="success_sign_again">You will be asked to sign again when you resubmit.</string>
+    <string name="success_discard_new">This handover was never recorded. It will be deleted from this phone, with its photos and signature.</string>
 </resources>

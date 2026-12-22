@@ -63,6 +63,10 @@ object SignatureGeometry {
         }
     }
 
+    /** How far the pen travelled over all [strokes], in pad pixels. A dot has no length. */
+    fun inkLength(strokes: List<SignatureStroke>): Float =
+        strokes.sumOf { stroke -> stroke.points.zipWithNext { a, b -> hypot(b.x - a.x, b.y - a.y).toDouble() }.sum() }.toFloat()
+
     /** Bounds of all points in [strokes], or null when nothing has been drawn. */
     fun bounds(strokes: List<SignatureStroke>): SignatureBounds? {
         var left = Float.POSITIVE_INFINITY

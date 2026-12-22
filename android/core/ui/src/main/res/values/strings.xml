@@ -33,14 +33,20 @@
     <string name="ui_discrepancy_damage">Damage</string>
     <string name="ui_discrepancy_missing_accessory">Missing accessory</string>
     <string name="ui_discrepancy_wrong_item">Wrong item</string>
-    <string name="ui_discrepancy_serial_mismatch">Serial number mismatch</string>
+    <string name="ui_discrepancy_serial_mismatch">Wrong serial number</string>
     <string name="ui_discrepancy_other">Other</string>
     <string name="ui_discrepancy_type_header">What is wrong?</string>
     <string name="ui_discrepancy_accessory_header">Which accessory? (optional)</string>
-    <string name="ui_discrepancy_description_label">Description</string>
-    <string name="ui_discrepancy_description_placeholder">Describe what you see</string>
-    <string name="ui_discrepancy_add">Add discrepancy</string>
-    <string name="ui_discrepancy_remove">Remove discrepancy: %1$s</string>
+    <string name="ui_discrepancy_description_label">Describe what you see</string>
+    <string name="ui_discrepancy_description_error">Write a few words about it.</string>
+    <string name="ui_discrepancy_question">Anything wrong?</string>
+    <string name="ui_discrepancy_open">Report a problem</string>
+    <string name="ui_discrepancy_open_another">Report another problem</string>
+    <string name="ui_discrepancy_choose_type">Choose what is wrong.</string>
+    <string name="ui_discrepancy_cancel">Cancel</string>
+    <string name="ui_discrepancy_automatic">Will be reported</string>
+    <string name="ui_discrepancy_add">Add problem</string>
+    <string name="ui_discrepancy_remove">Remove problem: %1$s</string>
     <string name="ui_discrepancy_title_with_accessory">%1$s · %2$s</string>
 
     <!-- Accessories -->
@@ -55,12 +61,16 @@
     <string name="ui_accessory_add_placeholder">e.g. Charger</string>
     <string name="ui_accessory_remove">Remove %1$s</string>
     <string name="ui_accessory_sent_quantity">Sent: %1$d</string>
-    <string name="ui_accessory_not_included">Not included by sender</string>
+    <string name="ui_accessories_not_sent">Not sent: %1$s</string>
+    <string name="ui_accessory_received">Received</string>
+    <string name="ui_accessory_chip_missing">%1$s, missing</string>
+    <string name="ui_accessory_sent_short">Sent: %1$d, %2$d missing</string>
+    <string name="ui_accessory_sent_none_arrived">Sent: %1$d, all missing</string>
     <string name="ui_accessory_missing">Missing</string>
-    <string name="ui_accessory_short_by">Short by %1$d</string>
     <string name="ui_quantity_decrease">Decrease quantity of %1$s</string>
     <string name="ui_quantity_increase">Increase quantity of %1$s</string>
     <string name="ui_quantity_value">×%1$d</string>
+    <string name="ui_quantity_spoken">%1$s: %2$d</string>
 
     <!-- Photos -->
     <string name="ui_photo_add">Add photo</string>
@@ -77,6 +87,11 @@
     <string name="ui_signature_clear">Clear</string>
     <string name="ui_signature_state_empty">Not signed</string>
     <string name="ui_signature_state_signed">Signed</string>
+    <string name="ui_signature_type_instead">Type your name instead</string>
+    <string name="ui_signature_draw_instead">Draw a signature instead</string>
+    <string name="ui_signature_name">Your full name</string>
+    <string name="ui_signature_name_hint">This counts as your signature. The record will say “Typed name”.</string>
+    <string name="ui_signature_typed_caption">Typed name</string>
 
     <!-- Wizard steps -->
     <string name="ui_step_title">Step %1$d of %2$d · %3$s</string>

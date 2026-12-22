@@ -10,10 +10,12 @@ import com.handover.core.common.result.RuleCode
 import com.handover.core.common.time.IdGenerator
 import com.handover.core.data.asset.AssetRepository
 import com.handover.core.data.handover.HandoverRepository
+import com.handover.core.data.organization.OrganizationRepository
 import com.handover.core.model.AccessoryLine
 import com.handover.core.model.Asset
 import com.handover.core.model.AssetCondition
 import com.handover.core.model.AssetFilter
+import com.handover.core.model.AssetStatus
 import com.handover.core.model.DraftAccessory
 import com.handover.core.model.HandoverDraft
 import com.handover.core.model.HandoverEligibility
@@ -40,6 +42,7 @@ import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.flatMapLatest
 import kotlinx.coroutines.flow.flowOf
 import kotlinx.coroutines.flow.map
+import kotlinx.coroutines.flow.onStart
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
@@ -63,6 +66,9 @@ data class WizardForm(
     val step: WizardStep = WizardStep.Asset,
 )
 
+/** An unfinished handover from an earlier visit, which the user can take up again. */
+data class UnfinishedDraft(val draftId: String, val assetName: String)
+
 data class CreateHandoverUiState(
     val isLoading: Boolean = true,
     val form: WizardForm? = null,
@@ -74,6 +80,11 @@ data class CreateHandoverUiState(
     val eligibility: HandoverEligibility? = null,
     val receiverQuery: String = "",
     val receivers: List<TeamMember> = emptyList(),
+    /** The type is known but the list of people for it is still being read. */
+    val receiversLoading: Boolean = false,
+    /** The user's own full name, for the picture of the handover. */
+    val myName: String? = null,
+    val unfinished: UnfinishedDraft? = null,
     val locations: List<Location> = emptyList(),
     val previousCondition: AssetCondition? = null,
     val settings: HandoverSettings? = null,
@@ -87,6 +98,10 @@ data class CreateHandoverUiState(
     val receiver: TeamMember? get() = receivers.firstOrNull { it.memberId == form?.receiverMemberId }
     val location: Location? get() = locations.firstOrNull { it.id == form?.locationId }
     val requireSignature: Boolean get() = settings?.requireSignature == true
+    val canAddAssets: Boolean get() = settings?.myRole?.canManageAssets == true
+
+    /** There is nothing to choose from, as opposed to a search without a match. */
+    val hasNoAssets: Boolean get() = asset == null && assetQuery.isBlank() && assetCandidates.none { !it.isArchived }
     val notesTooLong: Boolean get() = (form?.notes?.trim()?.length ?: 0) > HandoverLimits.NOTES_MAX
 
     /** The receivers matching the search, as the picker shows them (recent first). */
@@ -110,7 +125,8 @@ data class CreateHandoverUiState(
 class CreateHandoverViewModel @Inject constructor(
     private val savedStateHandle: SavedStateHandle,
     private val handoverRepository: HandoverRepository,
-    assetRepository: AssetRepository,
+    private val assetRepository: AssetRepository,
+    organizationRepository: OrganizationRepository,
     ids: IdGenerator,
 ) : ViewModel() {
 
@@ -119,7 +135,7 @@ class CreateHandoverViewModel @Inject constructor(
         savedStateHandle.get<String>(INTENT_ARG)?.let { name -> HandoverIntent.entries.firstOrNull { it.name == name } } ?: HandoverIntent.HandOver
 
     /** The draft's id survives process death in the saved state; the draft itself is in Room. */
-    private val draftId: String = savedStateHandle.get<String>(DRAFT_ID_ARG) ?: ids.newId().toString().also {
+    private var draftId: String = savedStateHandle.get<String>(DRAFT_ID_ARG) ?: ids.newId().toString().also {
         savedStateHandle[DRAFT_ID_ARG] = it
     }
 
@@ -134,6 +150,7 @@ class CreateHandoverViewModel @Inject constructor(
         val isWorking: Boolean = false,
         val error: AppError? = null,
         val submittedKey: String? = null,
+        val unfinished: UnfinishedDraft? = null,
     )
 
     private val assetKey = form.map { it?.assetKey }.distinctUntilChanged()
@@ -148,11 +165,29 @@ class CreateHandoverViewModel @Inject constructor(
         }
 
     private val receivers = eligibility.map { (it as? HandoverEligibility.Allowed)?.type }.distinctUntilChanged().flatMapLatest { type ->
-        if (type == null) flowOf(emptyList()) else handoverRepository.observeReceivers(type)
+        if (type == null) {
+            // Still loading, not empty: the type can reach the screen a moment before the people do.
+            flowOf(Receivers(emptyList(), isLoading = true))
+        } else {
+            handoverRepository.observeReceivers(type).map { Receivers(it, isLoading = false) }.onStart { emit(Receivers(emptyList(), isLoading = true)) }
+        }
     }
 
-    private val candidates = queries.map { it.asset }.distinctUntilChanged().flatMapLatest { query ->
-        assetRepository.observeAssets(AssetFilter(query = query))
+    private data class Receivers(val members: List<TeamMember>, val isLoading: Boolean)
+
+    private val people = combine(receivers, organizationRepository.observeProfile()) { receivers, profile -> receivers to profile?.fullName }
+
+    /** The assets the user can hand over come first; the others stay in the list and say why not when chosen. */
+    private val candidates = combine(
+        queries.map { it.asset }.distinctUntilChanged().flatMapLatest { query -> assetRepository.observeAssets(AssetFilter(query = query)) },
+        handoverRepository.observeMyAssets(),
+        handoverRepository.observeSettings(),
+    ) { assets, mine, settings ->
+        val held = mine.map { it.key }.toSet()
+        assets.sortedByDescending { asset ->
+            val free = asset.status == AssetStatus.Available && settings?.myRole?.canManageAssets == true
+            asset.id != null && !asset.isArchived && (free || (asset.key in held && asset.status == AssetStatus.Assigned))
+        }
     }
 
     private val inputs = combine(form, queries, candidates, asset, eligibility) { form, queries, candidates, asset, eligibility ->
@@ -169,11 +204,11 @@ class CreateHandoverViewModel @Inject constructor(
 
     val uiState: StateFlow<CreateHandoverUiState> = combine(
         inputs,
-        receivers,
+        people,
         assetRepository.observeLocations(),
         handoverRepository.observeSettings(),
         transient,
-    ) { inputs, receivers, locations, settings, state ->
+    ) { inputs, (receivers, myName), locations, settings, state ->
         CreateHandoverUiState(
             isLoading = inputs.form == null,
             form = inputs.form,
@@ -183,7 +218,10 @@ class CreateHandoverViewModel @Inject constructor(
             asset = inputs.asset,
             eligibility = inputs.eligibility,
             receiverQuery = inputs.queries.receiver,
-            receivers = receivers,
+            receivers = receivers.members,
+            receiversLoading = receivers.isLoading,
+            myName = myName,
+            unfinished = state.unfinished,
             locations = locations,
             previousCondition = state.previousCondition ?: inputs.asset?.condition,
             settings = settings,
@@ -205,11 +243,45 @@ class CreateHandoverViewModel @Inject constructor(
             )
             accessoryIds = form.value?.accessories?.size ?: 0
             form.value?.assetKey?.let { prefillInspection() }
+            if (restored == null) offerUnfinished()
         }
         // Every change is written to Room; a newer change replaces a write still in progress.
         viewModelScope.launch {
             form.filterNotNull().collectLatest { handoverRepository.saveDraft(it.toDraft()) }
         }
+    }
+
+    // ── An earlier, unfinished handover ──────────────────────────────────────
+
+    private suspend fun offerUnfinished() {
+        val draft = handoverRepository.latestDraft(exceptDraftId = draftId) ?: return
+        val key = draft.assetKey ?: return
+        // Opened for one asset: a draft about another one would only distract.
+        if (routeAssetKey != null && routeAssetKey != key) return
+        val asset = assetRepository.observeAssetDetails(key).first()?.asset ?: return
+        transient.update { it.copy(unfinished = UnfinishedDraft(draft.draftId, asset.name)) }
+    }
+
+    /** Goes on with the earlier handover where it was left; the new, empty one is dropped. */
+    fun resumeUnfinished() {
+        val unfinished = transient.value.unfinished ?: return
+        viewModelScope.launch {
+            val restored = handoverRepository.loadDraft(unfinished.draftId)?.toForm() ?: return@launch
+            val replaced = draftId
+            draftId = unfinished.draftId
+            savedStateHandle[DRAFT_ID_ARG] = draftId
+            accessoryIds = restored.accessories.size
+            transient.update { it.copy(unfinished = null, previousCondition = null, error = null) }
+            form.value = restored
+            prefillInspection()
+            handoverRepository.deleteDraft(replaced)
+        }
+    }
+
+    fun discardUnfinished() {
+        val unfinished = transient.value.unfinished ?: return
+        transient.update { it.copy(unfinished = null) }
+        viewModelScope.launch { handoverRepository.deleteDraft(unfinished.draftId) }
     }
 
     // ── Step 1: asset ────────────────────────────────────────────────────────
