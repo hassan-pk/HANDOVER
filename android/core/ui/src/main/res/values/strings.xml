@@ -194,4 +194,10 @@
         <item quantity="one">Sign out and delete it</item>
         <item quantity="other">Sign out and delete them</item>
     </plurals>
+    <!-- The last refresh failed -->
+    <string name="ui_refresh_offline">You are offline. This is what was saved on this device.</string>
+    <string name="ui_refresh_offline_since">You are offline. Showing data from %1$s.</string>
+    <string name="ui_refresh_failed">Could not refresh. This is what was saved on this device.</string>
+    <string name="ui_refresh_failed_since">Could not refresh. Showing data from %1$s.</string>
+    <string name="ui_try_again">Try again</string>
 </resources>
