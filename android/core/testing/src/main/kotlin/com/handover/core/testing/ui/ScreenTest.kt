@@ -12,6 +12,7 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.key
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
+import androidx.compose.runtime.snapshots.Snapshot
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.asAndroidBitmap
 import androidx.compose.ui.platform.LocalDensity
@@ -85,7 +86,13 @@ abstract class ScreenTest {
             // Some animations never end, so with motion the clock is moved by hand.
             compose.mainClock.autoAdvance = it.reduceMotion
             look = it
-            if (it.reduceMotion) compose.waitForIdle() else compose.mainClock.advanceTimeBy(AT_REST_MILLIS)
+            if (it.reduceMotion) {
+                compose.waitForIdle()
+            } else {
+                // Nothing else tells the composition about the new look while the clock stands still.
+                Snapshot.sendApplyNotifications()
+                compose.mainClock.advanceTimeBy(AT_REST_MILLIS)
+            }
             save("$name-${it.suffix}")
             problems += compose.onAllNodes(hasClickAction()).fetchSemanticsNodes().mapNotNull { node -> node.problem()?.let { p -> "${it.suffix}: $p" } }
         }

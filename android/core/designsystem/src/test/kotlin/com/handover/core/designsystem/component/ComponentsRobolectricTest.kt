@@ -50,7 +50,7 @@ class ComponentsRobolectricTest : ScreenTest() {
     )
 
     @Test
-    fun looks() = draw("components", smallPhone = true) {
+    fun looks() = draw("components", smallPhone = true, withMotion = true) {
         Column(Modifier.padding(Spacing.screen), verticalArrangement = Arrangement.spacedBy(Spacing.md)) {
             HoSegmentedControl(segments, 0, {})
             HoSegmentedControl(segments, 1, {})
@@ -59,6 +59,7 @@ class ComponentsRobolectricTest : ScreenTest() {
             FlowRow(horizontalArrangement = Arrangement.spacedBy(Spacing.sm)) {
                 listOf("Damage", "Missing accessory", "Wrong item", "Other").forEach { HoChip(it, it == "Damage", {}) }
             }
+            SlideToConfirm("Slide to accept", "Accept", {})
             Text("Forgot password starts at the margin")
             HoButton("Forgot password?", {}, style = HoButtonStyle.Text, fullWidth = false, edge = HoButtonEdge.Start)
             HoCard {
