@@ -50,6 +50,15 @@ The stored session decides who is signed in (`SessionKeeper`), not the state of 
 when the server refuses the refresh token. Offline with an expired login the user therefore stays signed in and can go
 on working; queued work waits. Calls in the user's name go through a client that never falls back to the public key.
 
+## Whose data it is
+
+The data on a phone belongs to one account (`LocalDataOwner`). Only that person counts as signed in, and only their
+session gets a token for a request, so nobody else sees, changes or sends it. A session can end without a sign-out,
+which keeps the data for its owner. When someone else then signs in, data without unsent work is cleared. If
+unsent records are left, one page (`OtherAccountScreen`) says how many, without saying whose: the person signs out so
+that the other account can send them, or deletes them after a second question. Data of an earlier version without an
+owner is assigned from the accounts stored on the phone.
+
 ## Push (`OutboxProcessor`, `OutboxWorker`)
 
 Commands write the optimistic row and an outbox entry in one transaction. Entries for the same asset are

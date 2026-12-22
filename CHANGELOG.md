@@ -81,6 +81,8 @@ merged; the app is in device testing with optimized preview builds.
 - The asset form asks before it drops unsaved input, and the scanner and the list say when their data is old.
 - Being offline when the login expires no longer signs you out, and nothing is sent without a valid login. Records that
   an earlier version wrongly marked as refused for that reason are sent again automatically.
+- Another account's unsent records on this phone are never shown, changed or sent by the next person who signs in. One
+  page says how many are left: sign in with the other account to send them, or delete them after a second question.
 - An answer that is made again has its own signature file.
 - Saving an asset form changes only what you changed, not what someone else changed in the meantime.
 - Offline work is never stuck: editing a refused change corrects and resends it, changes that do not build on
