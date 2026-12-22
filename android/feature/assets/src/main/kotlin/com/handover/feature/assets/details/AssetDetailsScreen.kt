@@ -147,7 +147,11 @@ internal fun AssetDetailsRoute(
     val exportFailed = stringResource(R.string.asset_qr_export_failed)
     val qrReplaced = stringResource(R.string.asset_qr_replaced)
     val event = uiState.event
-    val failureMessage = (event as? AssetDetailsEvent.Failed)?.error?.message()
+    val failureMessage = when (event) {
+        is AssetDetailsEvent.Failed -> event.error.message()
+        is AssetDetailsEvent.DiscardFailed -> stringResource(R.string.assets_discard_failed, event.error.message())
+        else -> null
+    }
 
     LaunchedEffect(event) {
         when (event) {
@@ -155,7 +159,7 @@ internal fun AssetDetailsRoute(
             is AssetDetailsEvent.Share -> context.startActivity(ShareableFiles.shareIntent(event.file.uri.toUri(), event.file.mimeType, shareTitle))
             AssetDetailsEvent.ExportFailed -> snackbarHostState.showSnackbar(exportFailed)
             AssetDetailsEvent.QrReplaced -> snackbarHostState.showSnackbar(qrReplaced)
-            is AssetDetailsEvent.Failed -> failureMessage?.let { snackbarHostState.showSnackbar(it) }
+            is AssetDetailsEvent.Failed, is AssetDetailsEvent.DiscardFailed -> failureMessage?.let { snackbarHostState.showSnackbar(it) }
             AssetDetailsEvent.Discarded -> onBack()
         }
         viewModel.onEventHandled()
@@ -422,7 +426,10 @@ private fun SyncBanner(asset: Asset, canManage: Boolean, onRetry: () -> Unit, on
         SyncState.Failed -> Column(verticalArrangement = Arrangement.spacedBy(Spacing.xs)) {
             ReceiptStatusBanner(
                 ReceiptSyncState.Failed,
-                detail = stringResource(R.string.assets_sync_failed_detail, stringResource(syncErrorMessageRes(asset.syncErrorCode))),
+                detail = listOfNotNull(
+                    stringResource(R.string.assets_sync_failed_detail, stringResource(syncErrorMessageRes(asset.syncErrorCode))),
+                    if (canManage) stringResource(R.string.assets_sync_failed_hint) else null,
+                ).joinToString(" "),
                 actionLabel = stringResource(R.string.assets_sync_retry),
                 onAction = onRetry,
             )

@@ -16,7 +16,10 @@
     <string name="scanner_hand_over">Hand over</string>
     <string name="scanner_respond">Inspect and respond</string>
     <string name="scanner_for_you">This item is being handed to you.</string>
-    <string name="scanner_may_be_old">Not checked with the server just now. This may be out of date.</string>
+    <string name="scanner_offline_note">Offline.</string>
+    <string name="scanner_unchecked_note">Couldn’t check with the server.</string>
+    <string name="scanner_last_checked">Last checked: %1$s.</string>
+    <string name="scanner_may_be_old">This may be out of date.</string>
     <string name="scanner_missing_title">Couldn’t load this asset</string>
     <string name="scanner_missing_message">The label is known, but the asset’s details did not reach this phone. Check your connection and try again.</string>
     <string name="scanner_with">With %1$s</string>

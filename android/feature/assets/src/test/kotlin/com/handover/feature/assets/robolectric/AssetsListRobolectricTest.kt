@@ -156,5 +156,11 @@ class AssetsListRobolectricTest {
         state = AssetsListUiState(isLoading = false, refreshedAt = Instant.EPOCH)
         compose.waitForIdle()
         compose.onNodeWithText("No assets yet").assertIsDisplayed()
+
+        // Known from an earlier visit, but not confirmed today.
+        state = state.copy(refreshError = AppError.Network)
+        compose.waitForIdle()
+        compose.onNodeWithText("No assets yet").assertIsDisplayed()
+        compose.onNodeWithText("Last updated", substring = true).assertIsDisplayed()
     }
 }

@@ -43,6 +43,8 @@
     <string name="assets_sync_failed">Not saved</string>
     <string name="assets_sync_pending_detail">Your changes are saved on this phone and will be sent when you are online.</string>
     <string name="assets_sync_failed_detail">The server refused the last change: %1$s</string>
+    <string name="assets_sync_failed_hint">Edit the asset to correct it, or discard the change.</string>
+    <string name="assets_discard_failed">Nothing was discarded. %1$s</string>
     <string name="assets_sync_retry">Retry</string>
     <string name="assets_sync_discard">Discard</string>
     <string name="assets_discard_title">Discard unsent changes?</string>

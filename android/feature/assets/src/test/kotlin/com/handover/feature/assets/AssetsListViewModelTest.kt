@@ -8,7 +8,6 @@ import com.handover.core.model.Handover
 import com.handover.core.model.HandoverDetails
 import com.handover.core.model.HandoverStatus
 import com.handover.core.model.MemberRole
-import com.handover.core.testing.FakeClock
 import com.handover.core.testing.MainDispatcherRule
 import com.handover.core.testing.data.FakeAssetRepository
 import com.handover.core.testing.data.FakeHandoverRepository
@@ -18,7 +17,7 @@ import com.handover.core.testing.data.handover
 import com.handover.core.testing.data.membership
 import com.handover.feature.assets.list.AssetsListViewModel
 import com.handover.feature.assets.list.serialMatching
-import java.time.Duration
+import java.time.Instant
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.test.TestScope
@@ -26,7 +25,6 @@ import kotlinx.coroutines.test.UnconfinedTestDispatcher
 import kotlinx.coroutines.test.runTest
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
-import org.junit.Assert.assertNotNull
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Rule
@@ -44,9 +42,8 @@ class AssetsListViewModelTest {
     }
 
     private val handovers = FakeHandoverRepository()
-    private val clock = FakeClock()
 
-    private fun TestScope.viewModel() = AssetsListViewModel(assets, organizations, handovers, clock).also { vm ->
+    private fun TestScope.viewModel() = AssetsListViewModel(assets, organizations, handovers).also { vm ->
         backgroundScope.launch(UnconfinedTestDispatcher(testScheduler)) { vm.uiState.collect {} }
     }
 
@@ -145,9 +142,9 @@ class AssetsListViewModelTest {
     @Test
     fun `any failed refresh is reported, with the time of the last good one`() = runTest {
         assets.assets.value = listOf(asset("a", "MacBook"))
+        val good = Instant.parse("2026-12-20T08:10:00Z")
+        assets.lastSyncedAt.value = good
         val vm = viewModel()
-        val good = clock.now()
-        clock.advance(Duration.ofMinutes(5))
 
         assets.refreshResult = Outcome.Failure(AppError.Unexpected())
         vm.refresh()
@@ -159,14 +156,14 @@ class AssetsListViewModelTest {
     @Test
     fun `another organization is loaded for itself`() = runTest {
         val vm = viewModel()
-        assertNotNull(vm.uiState.value.refreshedAt)
+        assertEquals(1, assets.refreshCount)
 
         assets.refreshResult = Outcome.Failure(AppError.Network)
         organizations.memberships.value = listOf(membership("org-2", role = MemberRole.Manager))
         organizations.selectOrganization("org-2")
 
         assertEquals(2, assets.refreshCount)
-        assertNull(vm.uiState.value.refreshedAt)
+        assertEquals(AppError.Network, vm.uiState.value.refreshError)
     }
 
     @Test

@@ -166,6 +166,19 @@ class AssetDetailsRouteRobolectricTest {
     }
 
     @Test
+    fun aDiscardThatFailsOfflineSaysThatNothingWasLost() {
+        assets.discardResult = Outcome.Failure(AppError.Network)
+        show(MemberRole.Manager, SyncState.Failed, "ASSET_TAG_TAKEN")
+
+        compose.onNodeWithText("Edit the asset to correct it, or discard the change.", substring = true).performScrollTo().assertExists()
+        compose.onNodeWithText("Discard").performScrollTo().performClick()
+        inDialog("Discard").performClick()
+
+        compose.onNodeWithText("Nothing was discarded.", substring = true).assertExists()
+        assertEquals(false, leftScreen)
+    }
+
+    @Test
     fun aPendingHandoverConflictIsExplained() {
         show(MemberRole.Manager, SyncState.Failed, "ASSET_HAS_PENDING_HANDOVER")
 

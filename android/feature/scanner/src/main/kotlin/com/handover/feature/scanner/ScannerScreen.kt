@@ -74,6 +74,7 @@ import com.handover.core.ui.message
 import com.handover.core.ui.system.ProvideScreenScope
 import com.handover.core.ui.system.StatusBarIcons
 import com.handover.core.ui.system.sharedAssetPicture
+import com.handover.core.ui.time.momentLabel
 import java.io.File
 import kotlinx.serialization.Serializable
 
@@ -219,8 +220,8 @@ private fun panelFor(
     is ScanState.Resolved, ScanState.Resolving -> {
         val found = uiState.found
         when {
-            found != null -> Panel(listOf(found.asset.name, found.summary()).joinToString(". ")) {
-                Found(found, uiState.isUpToDate, onScanAgain, onOpenAsset, onHandOver, onRespond)
+            found != null -> Panel(listOfNotNull(found.asset.name, found.summary(), uiState.ageNote()).joinToString(". ")) {
+                Found(found, uiState, onScanAgain, onOpenAsset, onHandOver, onRespond)
             }
             uiState.isMissing -> messagePanel(
                 stringResource(R.string.scanner_missing_title), stringResource(R.string.scanner_missing_message), onScanAgain, onRetry,
@@ -238,6 +239,15 @@ private fun panelFor(
 private fun messagePanel(title: String, message: String, onScanAgain: (() -> Unit)? = null, onRetry: (() -> Unit)? = null) =
     Panel("$title. $message") { Message(title, message, onScanAgain, onRetry) }
 
+/** That the card shows what the phone knew last, and since when; null while it is up to date. */
+@Composable
+private fun ScannerUiState.ageNote(): String? {
+    if (isUpToDate != false) return null
+    val why = stringResource(if (isOffline) R.string.scanner_offline_note else R.string.scanner_unchecked_note)
+    val since = lastCheckedAt?.let { stringResource(R.string.scanner_last_checked, momentLabel(it)) } ?: stringResource(R.string.scanner_may_be_old)
+    return "$why $since"
+}
+
 /** Who has it and how it is. */
 @Composable
 private fun FoundAsset.summary(): String {
@@ -249,7 +259,7 @@ private fun FoundAsset.summary(): String {
 @Composable
 private fun Found(
     found: FoundAsset,
-    isUpToDate: Boolean?,
+    uiState: ScannerUiState,
     onScanAgain: () -> Unit,
     onOpenAsset: (String) -> Unit,
     onHandOver: (String) -> Unit,
@@ -266,7 +276,7 @@ private fun Found(
                     modifier = Modifier.sharedAssetPicture(asset.key),
                 )
                 // The tick says "the server confirmed this just now".
-                if (isUpToDate == true) {
+                if (uiState.isUpToDate == true) {
                     Box(
                         Modifier.align(Alignment.BottomEnd).offset(6.dp, 6.dp).size(28.dp)
                             .background(HandoverTheme.brand.raised, CircleShape).padding(3.dp)
@@ -283,12 +293,12 @@ private fun Found(
             }
             HoIconButton(HoIcons.Close, stringResource(R.string.scanner_scan_again), onScanAgain)
         }
-        val note = if (found.respondTo != null) stringResource(R.string.scanner_for_you) else found.block?.explanation(found.managers)
-        note?.let { Text(it, style = MaterialTheme.typography.bodyMedium) }
-        if (isUpToDate == false) {
+        val hint = if (found.respondTo != null) stringResource(R.string.scanner_for_you) else found.block?.explanation(found.managers)
+        hint?.let { Text(it, style = MaterialTheme.typography.bodyMedium) }
+        uiState.ageNote()?.let { note ->
             Row(horizontalArrangement = Arrangement.spacedBy(Spacing.sm), verticalAlignment = Alignment.CenterVertically) {
                 Icon(Icons.Outlined.CloudOff, contentDescription = null, tint = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.size(20.dp))
-                Text(stringResource(R.string.scanner_may_be_old), style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                Text(note, style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
             }
         }
         FoundActions(found, onOpenAsset, onHandOver, onRespond)

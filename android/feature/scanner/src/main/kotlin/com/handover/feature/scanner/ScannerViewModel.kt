@@ -17,6 +17,7 @@ import com.handover.core.model.HandoverEligibility
 import com.handover.core.model.HandoverIntent
 import com.handover.core.model.HandoverType
 import dagger.hilt.android.lifecycle.HiltViewModel
+import java.time.Instant
 import javax.inject.Inject
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.cancel
@@ -71,6 +72,9 @@ data class ScannerUiState(
      * is what the phone knew last. Null while asking.
      */
     val isUpToDate: Boolean? = null,
+    val isOffline: Boolean = false,
+    /** When this phone last read everything from the server. */
+    val lastCheckedAt: Instant? = null,
     /** Opened from a `handover://a/<token>` link rather than to scan: the camera is not needed. */
     val fromLink: Boolean = false,
 )
@@ -94,6 +98,7 @@ class ScannerViewModel @Inject constructor(
     private var refreshing: Job? = null
 
     init {
+        viewModelScope.launch { assetRepository.observeLastSyncedAt().collect { at -> _uiState.update { it.copy(lastCheckedAt = at) } } }
         if (linkToken != null) {
             if (QrPayload.isValidToken(linkToken)) resolve(linkToken) else setState(ScanState.NotAnAssetCode)
         }
@@ -114,7 +119,7 @@ class ScannerViewModel @Inject constructor(
         lastToken = null
         watching?.cancel()
         refreshing?.cancel()
-        _uiState.update { ScannerUiState(state = ScanState.Scanning, fromLink = false) }
+        _uiState.update { ScannerUiState(state = ScanState.Scanning, fromLink = false, lastCheckedAt = it.lastCheckedAt) }
     }
 
     /** The screen navigated to the resolved asset. */
@@ -151,7 +156,7 @@ class ScannerViewModel @Inject constructor(
         refreshing?.cancel()
         refreshing = viewModelScope.launch {
             val result = assetRepository.refresh()
-            _uiState.update { it.copy(isUpToDate = result is Outcome.Success) }
+            _uiState.update { it.copy(isUpToDate = result is Outcome.Success, isOffline = (result as? Outcome.Failure)?.error == AppError.Network) }
         }
     }
 
@@ -159,7 +164,7 @@ class ScannerViewModel @Inject constructor(
         lastToken = token
         watching?.cancel()
         refreshing?.cancel()
-        _uiState.update { it.copy(state = ScanState.Resolving, found = null, isMissing = false, isUpToDate = null) }
+        _uiState.update { it.copy(state = ScanState.Resolving, found = null, isMissing = false, isUpToDate = null, isOffline = false) }
         viewModelScope.launch {
             val result = assetRepository.resolveQr(token)
             val state =
@@ -172,7 +177,7 @@ class ScannerViewModel @Inject constructor(
                     }
                 }
             val isOffline = ((result as? Outcome.Success)?.value as? QrResolution.Found)?.isOffline == true
-            _uiState.update { it.copy(state = state, isUpToDate = if (isOffline) false else null) }
+            _uiState.update { it.copy(state = state, isUpToDate = if (isOffline) false else null, isOffline = isOffline) }
             if (state is ScanState.Resolved && !_uiState.value.fromLink) {
                 watch(state.assetKey)
                 if (!isOffline) refresh()

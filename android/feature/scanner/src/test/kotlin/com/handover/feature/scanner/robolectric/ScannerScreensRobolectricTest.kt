@@ -8,6 +8,7 @@ import com.handover.feature.scanner.FoundAsset
 import com.handover.feature.scanner.ScanState
 import com.handover.feature.scanner.ScannerScreen
 import com.handover.feature.scanner.ScannerUiState
+import java.time.Instant
 import org.junit.Test
 import org.junit.runner.RunWith
 import org.robolectric.annotation.Config
@@ -30,7 +31,7 @@ class ScannerScreensRobolectricTest : ScreenTest() {
         name,
         ScannerUiState(
             ScanState.Resolved("a"), FoundAsset(asset("a", name = "Hilti TE 30", category = "Power tool"), canHandOver = false).change(),
-            isUpToDate = isUpToDate, fromLink = true,
+            isUpToDate = isUpToDate, isOffline = !isUpToDate, lastCheckedAt = Instant.parse("2026-12-20T08:10:00Z"), fromLink = true,
         ),
     )
 

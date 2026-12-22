@@ -4,7 +4,6 @@ import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.handover.core.common.result.AppError
 import com.handover.core.common.result.Outcome
-import com.handover.core.common.time.Clock
 import com.handover.core.data.asset.AssetFiltering
 import com.handover.core.data.asset.AssetRepository
 import com.handover.core.data.handover.HandoverRepository
@@ -50,7 +49,7 @@ data class AssetsListUiState(
     val isRefreshing: Boolean = false,
     /** The last refresh failed; the list shows what is stored on the device. */
     val refreshError: AppError? = null,
-    /** When the list was last brought up to date while the app was open. Null: not yet. */
+    /** When this organization's data was last read from the server. Null: never on this phone. */
     val refreshedAt: Instant? = null,
 ) {
     val isOffline: Boolean get() = refreshError == AppError.Network
@@ -62,22 +61,27 @@ class AssetsListViewModel @Inject constructor(
     private val assetRepository: AssetRepository,
     organizationRepository: OrganizationRepository,
     handoverRepository: HandoverRepository,
-    private val clock: Clock,
 ) : ViewModel() {
 
     private val filter = MutableStateFlow(AssetFilter())
     private val refreshState = MutableStateFlow(RefreshState())
 
-    private data class RefreshState(val isRefreshing: Boolean = false, val error: AppError? = null, val at: Instant? = null)
+    private data class RefreshState(val isRefreshing: Boolean = false, val error: AppError? = null)
 
     /** What is stored, before any filter. */
-    private data class Stored(val assets: List<Asset>, val locations: List<Location>, val pendingAssetIds: Set<String>)
+    private data class Stored(
+        val assets: List<Asset>,
+        val locations: List<Location>,
+        val pendingAssetIds: Set<String>,
+        val readAt: Instant?,
+    )
 
     private val stored = combine(
         assetRepository.observeAssets(AssetFilter(includeArchived = true)),
         assetRepository.observeLocations(),
         handoverRepository.observeOpenHandovers(),
-    ) { assets, locations, open -> Stored(assets, locations, open.keys) }
+        assetRepository.observeLastSyncedAt(),
+    ) { assets, locations, open, readAt -> Stored(assets, locations, open.keys, readAt) }
     private val membership = organizationRepository.observeActiveMembership()
 
     val uiState: StateFlow<AssetsListUiState> = combine(
@@ -85,7 +89,7 @@ class AssetsListViewModel @Inject constructor(
         stored,
         membership,
         refreshState,
-    ) { (current, assets), (all, locations, pendingAssetIds), membership, refresh ->
+    ) { (current, assets), (all, locations, pendingAssetIds, readAt), membership, refresh ->
         // Each chip tells how many rows a tap on it would show.
         val inAnyStatus = AssetFiltering.apply(all, current.copy(status = null))
         AssetsListUiState(
@@ -102,7 +106,7 @@ class AssetsListViewModel @Inject constructor(
             pendingAssetIds = pendingAssetIds,
             isRefreshing = refresh.isRefreshing,
             refreshError = refresh.error,
-            refreshedAt = refresh.at,
+            refreshedAt = readAt,
         )
     }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), AssetsListUiState())
 
@@ -124,12 +128,7 @@ class AssetsListViewModel @Inject constructor(
 
     private suspend fun load() {
         val result = assetRepository.refresh()
-        refreshState.update {
-            when (result) {
-                is Outcome.Success -> RefreshState(at = clock.now())
-                is Outcome.Failure -> RefreshState(error = result.error, at = it.at)
-            }
-        }
+        refreshState.value = RefreshState(error = (result as? Outcome.Failure)?.error)
     }
 
     fun onQueryChange(query: String) = filter.update { it.copy(query = query) }

@@ -43,6 +43,8 @@ sealed interface AssetDetailsEvent {
     data object ExportFailed : AssetDetailsEvent
     data object QrReplaced : AssetDetailsEvent
     data class Failed(val error: AppError) : AssetDetailsEvent
+    /** The unsent changes could not be dropped; they are all still there. */
+    data class DiscardFailed(val error: AppError) : AssetDetailsEvent
     /** The asset was discarded (it never reached the server): leave the screen. */
     data object Discarded : AssetDetailsEvent
 }
@@ -185,7 +187,9 @@ class AssetDetailsViewModel @Inject constructor(
 
     fun discardLocalChanges() {
         val neverRecorded = uiState.value.details?.asset?.id == null
-        perform(successEvent = if (neverRecorded) AssetDetailsEvent.Discarded else null) { assetRepository.discardLocalChanges(assetKey) }
+        perform(successEvent = if (neverRecorded) AssetDetailsEvent.Discarded else null, failureEvent = AssetDetailsEvent::DiscardFailed) {
+            assetRepository.discardLocalChanges(assetKey)
+        }
     }
 
     fun exportLabel(format: LabelFormat) {
@@ -207,13 +211,17 @@ class AssetDetailsViewModel @Inject constructor(
 
     fun onEventHandled() = transient.update { it.copy(event = null) }
 
-    private fun <T> perform(successEvent: AssetDetailsEvent? = null, block: suspend () -> Outcome<T>) {
+    private fun <T> perform(
+        successEvent: AssetDetailsEvent? = null,
+        failureEvent: (AppError) -> AssetDetailsEvent = AssetDetailsEvent::Failed,
+        block: suspend () -> Outcome<T>,
+    ) {
         if (transient.value.isWorking) return
         transient.update { it.copy(isWorking = true) }
         viewModelScope.launch {
             val event = when (val result = block()) {
                 is Outcome.Success -> successEvent
-                is Outcome.Failure -> AssetDetailsEvent.Failed(result.error)
+                is Outcome.Failure -> failureEvent(result.error)
             }
             transient.value = Transient(isWorking = false, event = event)
         }

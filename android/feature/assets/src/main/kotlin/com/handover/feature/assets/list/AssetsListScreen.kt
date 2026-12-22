@@ -157,7 +157,7 @@ internal fun AssetsListScreen(uiState: AssetsListUiState, actions: AssetsListAct
         if (uiState.hasAnyAsset) FilterRow(uiState, actions)
         FilterSummary(uiState, onClear)
         val error = uiState.refreshError
-        if (error != null && uiState.hasAnyAsset) RefreshNotice(uiState, actions.onRefresh)
+        if (error != null && (uiState.hasAnyAsset || uiState.refreshedAt != null)) RefreshNotice(uiState, actions.onRefresh)
         PullToRefreshBox(isRefreshing = uiState.isRefreshing, onRefresh = actions.onRefresh, modifier = Modifier.fillMaxSize()) {
             AssetsContent(uiState, actions, onClear)
         }
@@ -169,10 +169,10 @@ private enum class AssetsContentState { Loading, LoadFailed, Empty, NoMatches, L
 
 private fun AssetsListUiState.contentState(): AssetsContentState = when {
     isLoading -> AssetsContentState.Loading
-    !hasAnyAsset && refreshError != null -> AssetsContentState.LoadFailed
     // "No assets yet" is only true once the server has said so.
-    !hasAnyAsset && refreshedAt == null -> AssetsContentState.Loading
-    !hasAnyAsset -> AssetsContentState.Empty
+    !hasAnyAsset && refreshedAt != null -> AssetsContentState.Empty
+    !hasAnyAsset && refreshError != null -> AssetsContentState.LoadFailed
+    !hasAnyAsset -> AssetsContentState.Loading
     assets.isEmpty() -> AssetsContentState.NoMatches
     else -> AssetsContentState.List
 }

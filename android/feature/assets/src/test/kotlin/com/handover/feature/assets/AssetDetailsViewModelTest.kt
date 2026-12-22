@@ -165,6 +165,16 @@ class AssetDetailsViewModelTest {
     }
 
     @Test
+    fun `a discard that fails keeps the changes and says so`() = runTest {
+        assets.assets.value = listOf(asset("a1", id = null))
+        assets.discardResult = Outcome.Failure(AppError.Network)
+        val vm = viewModel()
+        vm.discardLocalChanges()
+        assertEquals(AssetDetailsEvent.DiscardFailed(AppError.Network), vm.uiState.value.event)
+        assertFalse(vm.uiState.value.isWorking)
+    }
+
+    @Test
     fun `hand over and return are offered only when allowed`() = runTest {
         assets.assets.value = listOf(asset("a1"))
         val vm = viewModel()

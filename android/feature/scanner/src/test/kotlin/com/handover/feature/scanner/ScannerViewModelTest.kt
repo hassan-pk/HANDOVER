@@ -13,6 +13,7 @@ import com.handover.core.testing.data.FakeAssetRepository
 import com.handover.core.testing.data.FakeHandoverRepository
 import com.handover.core.testing.data.asset
 import com.handover.core.testing.data.handover
+import java.time.Instant
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
@@ -128,7 +129,11 @@ class ScannerViewModelTest {
         assertEquals(1, assets.refreshCount)
 
         assets.refreshResult = Outcome.Failure(AppError.Network)
-        assertEquals(false, scan().uiState.value.isUpToDate)
+        assets.lastSyncedAt.value = Instant.parse("2026-12-20T08:10:00Z")
+        val unchecked = scan().uiState.value
+        assertEquals(false, unchecked.isUpToDate)
+        assertTrue(unchecked.isOffline)
+        assertEquals(assets.lastSyncedAt.value, unchecked.lastCheckedAt)
 
         assertEquals(false, scan(isOffline = true).uiState.value.isUpToDate)
         assertEquals(2, assets.refreshCount)
