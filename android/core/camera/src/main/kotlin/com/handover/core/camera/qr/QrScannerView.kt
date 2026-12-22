@@ -1,6 +1,7 @@
 package com.handover.core.camera.qr
 
 import android.os.SystemClock
+import androidx.annotation.OptIn
 import androidx.camera.core.Camera
 import androidx.camera.core.ExperimentalGetImage
 import androidx.camera.core.ImageAnalysis
@@ -54,6 +55,7 @@ import com.google.mlkit.vision.barcode.common.Barcode
 import com.google.mlkit.vision.common.InputImage
 import com.handover.core.camera.R
 import com.handover.core.camera.preview.CameraPreview
+import com.handover.core.camera.preview.topShade
 import com.handover.core.designsystem.component.HoIconButton
 import com.handover.core.designsystem.component.HoIconButtonStyle
 import com.handover.core.designsystem.icon.HoIcons
@@ -127,7 +129,7 @@ fun QrScannerView(
     Box(modifier.semantics { contentDescription = description }) {
         CameraPreview(
             useCases = useCases,
-            modifier = Modifier.fillMaxSize(),
+            modifier = Modifier.fillMaxSize().topShade(),
             onCameraBound = {
                 camera = it
                 torchOn = false
@@ -146,7 +148,7 @@ fun QrScannerView(
                 color = Color.White,
                 style = MaterialTheme.typography.titleSmall,
                 textAlign = TextAlign.Center,
-                modifier = Modifier.background(Color.Black.copy(alpha = 0.45f), CircleShape).padding(horizontal = 18.dp, vertical = 10.dp),
+                modifier = Modifier.background(Color.Black.copy(alpha = 0.6f), CircleShape).padding(horizontal = 18.dp, vertical = 10.dp),
             )
         }
         val bound = camera

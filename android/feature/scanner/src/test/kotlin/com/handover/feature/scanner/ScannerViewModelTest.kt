@@ -4,6 +4,7 @@ import androidx.lifecycle.SavedStateHandle
 import com.handover.core.common.result.AppError
 import com.handover.core.common.result.Outcome
 import com.handover.core.data.asset.QrResolution
+import com.handover.core.model.HandoverDetails
 import com.handover.core.model.HandoverEligibility
 import com.handover.core.model.HandoverIntent
 import com.handover.core.model.HandoverType
@@ -11,6 +12,8 @@ import com.handover.core.testing.MainDispatcherRule
 import com.handover.core.testing.data.FakeAssetRepository
 import com.handover.core.testing.data.FakeHandoverRepository
 import com.handover.core.testing.data.asset
+import com.handover.core.testing.data.handover
+import java.time.Instant
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
@@ -100,6 +103,50 @@ class ScannerViewModelTest {
         vm.scanAgain()
         assertEquals(null, vm.uiState.value.found)
         assertEquals(ScanState.Scanning, vm.uiState.value.state)
+    }
+
+    private fun offer() = handover("h1").copy(assetId = "srv-a1")
+    private fun scan(isOffline: Boolean = false): ScannerViewModel {
+        assets.resolveResult = Outcome.Success(QrResolution.Found("a1", "org-1", isOffline))
+        return viewModel().apply { onScanned("handover://a/$token") }
+    }
+
+    @Test
+    fun `an item that is being handed to the user can be answered from the scan`() {
+        assets.assets.value = listOf(asset("a1"))
+        handovers.handovers.value = listOf(HandoverDetails(offer(), emptyList(), emptyList(), emptyList(), emptyList()))
+        assertEquals("h1", scan().uiState.value.found?.respondTo)
+
+        val toSomeoneElse = offer().copy(receiverMemberId = "member-other")
+        handovers.handovers.value = listOf(HandoverDetails(toSomeoneElse, emptyList(), emptyList(), emptyList(), emptyList()))
+        assertEquals(null, scan().uiState.value.found?.respondTo)
+    }
+
+    @Test
+    fun `a stored asset is refreshed, and what could not be checked is marked`() {
+        assets.assets.value = listOf(asset("a1"))
+        assertEquals(true, scan().uiState.value.isUpToDate)
+        assertEquals(1, assets.refreshCount)
+
+        assets.refreshResult = Outcome.Failure(AppError.Network)
+        assets.lastSyncedAt.value = Instant.parse("2026-12-20T08:10:00Z")
+        val unchecked = scan().uiState.value
+        assertEquals(false, unchecked.isUpToDate)
+        assertTrue(unchecked.isOffline)
+        assertEquals(assets.lastSyncedAt.value, unchecked.lastCheckedAt)
+
+        assertEquals(false, scan(isOffline = true).uiState.value.isUpToDate)
+        assertEquals(2, assets.refreshCount)
+    }
+
+    @Test
+    fun `an asset that did not arrive ends the wait, and shows when it comes after all`() {
+        val vm = scan()
+        assertTrue(vm.uiState.value.isMissing)
+
+        assets.assets.value = listOf(asset("a1"))
+        assertFalse(vm.uiState.value.isMissing)
+        assertEquals("a1", vm.uiState.value.found?.asset?.key)
     }
 
     @Test

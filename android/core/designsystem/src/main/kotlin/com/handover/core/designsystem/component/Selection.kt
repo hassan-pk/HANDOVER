@@ -215,7 +215,8 @@ fun CountBadge(count: Int, modifier: Modifier = Modifier, onFill: Boolean = fals
 
 /**
  * A choice or filter. Selected chips are solid ink with a tick when [showTick], so the state never
- * depends on colour alone.
+ * depends on colour alone. With [opensMenu] the chip is a button: its label says what is chosen,
+ * and a screen reader does not call it "selected".
  */
 @Composable
 fun HoChip(
@@ -229,6 +230,7 @@ fun HoChip(
     leadingIcon: ImageVector? = null,
     trailingIcon: ImageVector? = null,
     trailingIconDescription: String? = null,
+    opensMenu: Boolean = false,
 ) {
     val scheme = MaterialTheme.colorScheme
     val motion = HandoverTheme.motion
@@ -243,7 +245,11 @@ fun HoChip(
         trailingIcon = trailingIcon,
         trailingIconDescription = trailingIconDescription,
     ) { interactions, touch ->
-        touch.selectable(selected = selected, interactionSource = interactions, indication = null, enabled = enabled, role = role, onClick = onClick)
+        if (opensMenu) {
+            touch.clickable(interactions, indication = null, enabled = enabled, role = Role.DropdownList, onClick = onClick)
+        } else {
+            touch.selectable(selected = selected, interactionSource = interactions, indication = null, enabled = enabled, role = role, onClick = onClick)
+        }
     }
 }
 

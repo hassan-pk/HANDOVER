@@ -4,7 +4,10 @@ import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.handover.core.common.result.AppError
 import com.handover.core.common.result.Outcome
+import com.handover.core.data.asset.AssetFiltering
 import com.handover.core.data.asset.AssetRepository
+import com.handover.core.data.handover.HandoverRepository
+import com.handover.core.data.handover.observeOpenHandovers
 import com.handover.core.data.organization.OrganizationRepository
 import com.handover.core.model.Asset
 import com.handover.core.model.AssetFilter
@@ -12,12 +15,15 @@ import com.handover.core.model.AssetSort
 import com.handover.core.model.AssetStatus
 import com.handover.core.model.Location
 import dagger.hilt.android.lifecycle.HiltViewModel
+import java.time.Instant
 import javax.inject.Inject
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.collectLatest
 import kotlinx.coroutines.flow.combine
+import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.flatMapLatest
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.stateIn
@@ -29,16 +35,22 @@ data class AssetsListUiState(
     val assets: List<Asset> = emptyList(),
     /** Whether the organization has any asset at all (to tell "empty" from "no matches"). */
     val hasAnyAsset: Boolean = false,
-    /** How many assets are not archived, and how many of those have each status. */
+    /** How many assets there are without any filter but "Show archived". */
+    val registered: Int = 0,
+    /** How many match every filter but the status, and how many of those have each status. */
     val total: Int = 0,
     val statusCounts: Map<AssetStatus, Int> = emptyMap(),
     val filter: AssetFilter = AssetFilter(),
     val categories: List<String> = emptyList(),
     val locations: List<Location> = emptyList(),
     val canManage: Boolean = false,
+    /** Server ids of assets with a handover that waits for an answer. */
+    val pendingAssetIds: Set<String> = emptySet(),
     val isRefreshing: Boolean = false,
     /** The last refresh failed; the list shows what is stored on the device. */
     val refreshError: AppError? = null,
+    /** When this organization's data was last read from the server. Null: never on this phone. */
+    val refreshedAt: Instant? = null,
 ) {
     val isOffline: Boolean get() = refreshError == AppError.Network
 }
@@ -48,6 +60,7 @@ data class AssetsListUiState(
 class AssetsListViewModel @Inject constructor(
     private val assetRepository: AssetRepository,
     organizationRepository: OrganizationRepository,
+    handoverRepository: HandoverRepository,
 ) : ViewModel() {
 
     private val filter = MutableStateFlow(AssetFilter())
@@ -55,41 +68,67 @@ class AssetsListViewModel @Inject constructor(
 
     private data class RefreshState(val isRefreshing: Boolean = false, val error: AppError? = null)
 
-    private val allAssets = assetRepository.observeAssets(AssetFilter(includeArchived = true))
+    /** What is stored, before any filter. */
+    private data class Stored(
+        val assets: List<Asset>,
+        val locations: List<Location>,
+        val pendingAssetIds: Set<String>,
+        val readAt: Instant?,
+    )
+
+    private val stored = combine(
+        assetRepository.observeAssets(AssetFilter(includeArchived = true)),
+        assetRepository.observeLocations(),
+        handoverRepository.observeOpenHandovers(),
+        assetRepository.observeLastSyncedAt(),
+    ) { assets, locations, open, readAt -> Stored(assets, locations, open.keys, readAt) }
+    private val membership = organizationRepository.observeActiveMembership()
 
     val uiState: StateFlow<AssetsListUiState> = combine(
         filter.flatMapLatest { current -> assetRepository.observeAssets(current).map { current to it } },
-        allAssets,
-        assetRepository.observeLocations(),
-        organizationRepository.observeActiveMembership(),
+        stored,
+        membership,
         refreshState,
-    ) { (current, assets), all, locations, membership, refresh ->
+    ) { (current, assets), (all, locations, pendingAssetIds, readAt), membership, refresh ->
+        // Each chip tells how many rows a tap on it would show.
+        val inAnyStatus = AssetFiltering.apply(all, current.copy(status = null))
         AssetsListUiState(
             isLoading = false,
             assets = assets,
             hasAnyAsset = all.isNotEmpty(),
-            total = all.count { !it.isArchived },
-            statusCounts = all.filterNot { it.isArchived }.groupingBy { it.status }.eachCount(),
+            registered = all.count { current.includeArchived || !it.isArchived },
+            total = inAnyStatus.size,
+            statusCounts = inAnyStatus.groupingBy { it.status }.eachCount(),
             filter = current,
             categories = all.filterNot { it.isArchived }.map { it.category }.distinctBy { it.lowercase() }.sortedBy { it.lowercase() },
             locations = locations,
             canManage = membership?.role?.canManageAssets == true,
+            pendingAssetIds = pendingAssetIds,
             isRefreshing = refresh.isRefreshing,
             refreshError = refresh.error,
+            refreshedAt = readAt,
         )
     }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), AssetsListUiState())
 
     init {
-        refresh()
+        viewModelScope.launch {
+            // Another organization's list has to be loaded for itself.
+            membership.map { it?.organizationId }.distinctUntilChanged().collectLatest {
+                refreshState.value = RefreshState(isRefreshing = true)
+                load()
+            }
+        }
     }
 
     fun refresh() {
         if (refreshState.value.isRefreshing) return
         refreshState.update { it.copy(isRefreshing = true) }
-        viewModelScope.launch {
-            val result = assetRepository.refresh()
-            refreshState.value = RefreshState(isRefreshing = false, error = (result as? Outcome.Failure)?.error)
-        }
+        viewModelScope.launch { load() }
+    }
+
+    private suspend fun load() {
+        val result = assetRepository.refresh()
+        refreshState.value = RefreshState(error = (result as? Outcome.Failure)?.error)
     }
 
     fun onQueryChange(query: String) = filter.update { it.copy(query = query) }

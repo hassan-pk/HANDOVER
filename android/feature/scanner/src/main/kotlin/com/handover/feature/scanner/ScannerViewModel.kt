@@ -9,10 +9,15 @@ import com.handover.core.common.result.Outcome
 import com.handover.core.data.asset.AssetRepository
 import com.handover.core.data.asset.QrResolution
 import com.handover.core.data.handover.HandoverRepository
+import com.handover.core.data.handover.observeOpenHandovers
+import com.handover.core.data.handover.waitsFor
 import com.handover.core.model.Asset
+import com.handover.core.model.HandoverBlock
 import com.handover.core.model.HandoverEligibility
 import com.handover.core.model.HandoverIntent
+import com.handover.core.model.HandoverType
 import dagger.hilt.android.lifecycle.HiltViewModel
+import java.time.Instant
 import javax.inject.Inject
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.cancel
@@ -45,12 +50,31 @@ sealed interface ScanState {
 }
 
 /** The asset a camera scan led to, shown over the camera before opening anything. */
-data class FoundAsset(val asset: Asset, val canHandOver: Boolean)
+data class FoundAsset(
+    val asset: Asset,
+    val canHandOver: Boolean,
+    /** Why not, if [canHandOver] is false. */
+    val block: HandoverBlock? = null,
+    /** The key of a handover of this asset that the user can answer now. */
+    val respondTo: String? = null,
+    /** People who may give it out, for a member who may not. */
+    val managers: List<String> = emptyList(),
+)
 
 data class ScannerUiState(
     val state: ScanState = ScanState.Scanning,
     /** Set shortly after a camera scan is [ScanState.Resolved]. */
     val found: FoundAsset? = null,
+    /** The code is known, but the asset could not be brought onto this phone. */
+    val isMissing: Boolean = false,
+    /**
+     * Whether what is shown was just checked with the server. False: it could not be asked, and this
+     * is what the phone knew last. Null while asking.
+     */
+    val isUpToDate: Boolean? = null,
+    val isOffline: Boolean = false,
+    /** When this phone last read everything from the server. */
+    val lastCheckedAt: Instant? = null,
     /** Opened from a `handover://a/<token>` link rather than to scan: the camera is not needed. */
     val fromLink: Boolean = false,
 )
@@ -71,8 +95,10 @@ class ScannerViewModel @Inject constructor(
     /** The token being resolved, kept to retry after a failure. */
     private var lastToken: String? = null
     private var watching: Job? = null
+    private var refreshing: Job? = null
 
     init {
+        viewModelScope.launch { assetRepository.observeLastSyncedAt().collect { at -> _uiState.update { it.copy(lastCheckedAt = at) } } }
         if (linkToken != null) {
             if (QrPayload.isValidToken(linkToken)) resolve(linkToken) else setState(ScanState.NotAnAssetCode)
         }
@@ -92,7 +118,8 @@ class ScannerViewModel @Inject constructor(
     fun scanAgain() {
         lastToken = null
         watching?.cancel()
-        _uiState.update { ScannerUiState(state = ScanState.Scanning, fromLink = false) }
+        refreshing?.cancel()
+        _uiState.update { ScannerUiState(state = ScanState.Scanning, fromLink = false, lastCheckedAt = it.lastCheckedAt) }
     }
 
     /** The screen navigated to the resolved asset. */
@@ -106,18 +133,42 @@ class ScannerViewModel @Inject constructor(
             combine(
                 assetRepository.observeAssetDetails(assetKey),
                 handoverRepository.observeEligibility(assetKey, HandoverIntent.HandOver),
-            ) { details, eligibility ->
-                details?.asset?.let { FoundAsset(it, canHandOver = eligibility is HandoverEligibility.Allowed) }
-            }.collect { found -> _uiState.update { it.copy(found = found) } }
+                handoverRepository.observeOpenHandovers(),
+                handoverRepository.observeSettings(),
+                // Only managers can receive a return.
+                handoverRepository.observeReceivers(HandoverType.Return),
+            ) { details, eligibility, open, settings, managers ->
+                details?.asset?.let { asset ->
+                    FoundAsset(
+                        asset,
+                        canHandOver = eligibility is HandoverEligibility.Allowed,
+                        block = (eligibility as? HandoverEligibility.Blocked)?.reason,
+                        respondTo = open[asset.id]?.takeIf { handover -> settings?.myMemberId?.let(handover::waitsFor) == true }?.key,
+                        managers = managers.map { it.fullName },
+                    )
+                }
+            }.collect { found -> _uiState.update { it.copy(found = found, isMissing = found == null) } }
+        }
+    }
+
+    /** The stored asset can be days old even when the phone is online: bring it up to date while it is shown. */
+    private fun refresh() {
+        refreshing?.cancel()
+        refreshing = viewModelScope.launch {
+            val result = assetRepository.refresh()
+            _uiState.update { it.copy(isUpToDate = result is Outcome.Success, isOffline = (result as? Outcome.Failure)?.error == AppError.Network) }
         }
     }
 
     private fun resolve(token: String) {
         lastToken = token
-        setState(ScanState.Resolving)
+        watching?.cancel()
+        refreshing?.cancel()
+        _uiState.update { it.copy(state = ScanState.Resolving, found = null, isMissing = false, isUpToDate = null, isOffline = false) }
         viewModelScope.launch {
+            val result = assetRepository.resolveQr(token)
             val state =
-                when (val result = assetRepository.resolveQr(token)) {
+                when (result) {
                     is Outcome.Failure -> ScanState.Failed(result.error)
                     is Outcome.Success -> when (val resolution = result.value) {
                         is QrResolution.Found -> ScanState.Resolved(resolution.assetKey)
@@ -125,8 +176,12 @@ class ScannerViewModel @Inject constructor(
                         QrResolution.OfflineUnknown -> ScanState.OfflineUnknown
                     }
                 }
-            setState(state)
-            if (state is ScanState.Resolved && !_uiState.value.fromLink) watch(state.assetKey)
+            val isOffline = ((result as? Outcome.Success)?.value as? QrResolution.Found)?.isOffline == true
+            _uiState.update { it.copy(state = state, isUpToDate = if (isOffline) false else null, isOffline = isOffline) }
+            if (state is ScanState.Resolved && !_uiState.value.fromLink) {
+                watch(state.assetKey)
+                if (!isOffline) refresh()
+            }
         }
     }
 

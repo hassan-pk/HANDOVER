@@ -2,7 +2,6 @@
     <!-- List -->
     <string name="assets_title">Assets</string>
     <string name="assets_search">Name, tag, serial or holder</string>
-    <string name="assets_search_clear">Clear search</string>
     <string name="assets_add">Add asset</string>
     <string name="assets_filter_all">All</string>
     <string name="assets_filter_count">%1$s %2$d</string>
@@ -26,12 +25,25 @@
     <string name="assets_archived">Archived</string>
     <string name="assets_new_tag">New</string>
     <string name="assets_try_again">Try again</string>
+    <string name="assets_clear">Clear</string>
+    <plurals name="assets_result_count">
+        <item quantity="one">%1$d of %2$d asset</item>
+        <item quantity="other">%1$d of %2$d assets</item>
+    </plurals>
+    <string name="assets_filter_query">“%1$s”</string>
+    <string name="assets_filter_with_archived">with archived</string>
+    <string name="assets_serial">Serial %1$s</string>
+    <string name="assets_load_offline">You’re offline, and no assets are saved on this phone yet. Connect and try again.</string>
+    <string name="assets_refresh_failed">Couldn’t refresh. This list may be out of date.</string>
+    <string name="assets_refreshed_at">Last updated: %1$s.</string>
 
     <!-- Sync state -->
     <string name="assets_sync_pending">Not yet recorded</string>
     <string name="assets_sync_failed">Not saved</string>
     <string name="assets_sync_pending_detail">Your changes are saved on this phone and will be sent when you are online.</string>
     <string name="assets_sync_failed_detail">The server refused the last change: %1$s</string>
+    <string name="assets_sync_failed_hint">Edit the asset to correct it, or discard the change.</string>
+    <string name="assets_discard_failed">Nothing was discarded. %1$s</string>
     <string name="assets_sync_retry">Retry</string>
     <string name="assets_sync_discard">Discard</string>
     <string name="assets_discard_title">Discard unsent changes?</string>
@@ -66,6 +78,11 @@
     <string name="asset_photo_gallery">Choose from gallery</string>
     <string name="asset_photo_failed">Couldn’t use that photo. Try another one.</string>
     <string name="asset_photo_close_camera">Close camera</string>
+    <string name="asset_leave_title">Leave without saving?</string>
+    <string name="asset_leave_message">What you entered and the photos you added will be deleted.</string>
+    <string name="asset_leave_message_edit">Your changes to this asset will be lost.</string>
+    <string name="asset_leave_discard">Discard</string>
+    <string name="asset_leave_keep_editing">Keep editing</string>
     <string name="asset_suggestions">Suggestions</string>
     <string name="asset_error_required">Required</string>
     <string name="asset_error_fix_fields">Check the highlighted fields.</string>
@@ -88,7 +105,20 @@
     <string name="asset_tag_pending">Tag assigned when recorded</string>
     <string name="asset_custody">Who has had it</string>
     <string name="asset_custody_now">Has it now</string>
+    <string name="asset_custody_hidden">You can’t see who has it</string>
+    <string name="asset_custody_nobody">With nobody now</string>
+    <string name="asset_custody_nobody_at">With nobody now, %1$s</string>
+    <string name="asset_custody_partial">This list shows only the handovers you took part in.</string>
     <string name="asset_custody_since">Since %1$s</string>
+    <string name="asset_custody_received">Received %1$s</string>
+    <string name="asset_custody_condition">in %1$s condition</string>
+    <string name="asset_custody_received_condition">received in %1$s condition</string>
+    <string name="asset_custody_returned_condition">Returned in %1$s condition</string>
+    <plurals name="asset_custody_days">
+        <item quantity="one">%1$d day</item>
+        <item quantity="other">%1$d days</item>
+    </plurals>
+    <string name="asset_moment">%1$s, %2$s</string>
     <string name="asset_custody_between">%1$s to %2$s</string>
     <string name="asset_custody_returned">Returned to stock</string>
     <string name="asset_custody_checked_in">%1$s, checked in by %2$s</string>
@@ -138,7 +168,9 @@
     <string name="asset_column_department_id">department</string>
     <string name="asset_hand_over">Hand over</string>
     <string name="asset_return">Return</string>
-    <string name="asset_hand_over_pending">A handover of this asset is waiting for a response.</string>
-    <string name="asset_hand_over_held_by_other">Only the person who holds this asset can hand it over or return it.</string>
-    <string name="asset_hand_over_not_recorded">It can be handed over once the asset is recorded.</string>
+    <string name="asset_respond">Inspect and respond</string>
+    <string name="asset_offered">This item is being handed to you.</string>
+    <string name="asset_offered_by">%1$s is handing you this item.</string>
+    <string name="asset_waiting_for">Waiting for %1$s.</string>
+    <string name="asset_open_handover">Open the handover</string>
 </resources>

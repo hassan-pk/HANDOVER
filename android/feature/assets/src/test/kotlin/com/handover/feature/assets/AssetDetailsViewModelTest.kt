@@ -4,16 +4,21 @@ import androidx.lifecycle.SavedStateHandle
 import com.handover.core.common.result.AppError
 import com.handover.core.common.result.Outcome
 import com.handover.core.model.AssetStatus
+import com.handover.core.model.Handover
 import com.handover.core.model.HandoverBlock
+import com.handover.core.model.HandoverDetails
 import com.handover.core.model.HandoverEligibility
 import com.handover.core.model.HandoverIntent
 import com.handover.core.model.HandoverType
 import com.handover.core.model.MemberRole
+import com.handover.core.model.SyncState
+import com.handover.core.model.TeamMember
 import com.handover.core.testing.MainDispatcherRule
 import com.handover.core.testing.data.FakeAssetRepository
 import com.handover.core.testing.data.FakeHandoverRepository
 import com.handover.core.testing.data.FakeOrganizationRepository
 import com.handover.core.testing.data.asset
+import com.handover.core.testing.data.handover
 import com.handover.core.testing.data.membership
 import com.handover.feature.assets.details.AssetDetailsEvent
 import com.handover.feature.assets.details.AssetDetailsViewModel
@@ -122,6 +127,51 @@ class AssetDetailsViewModelTest {
         vm.discardLocalChanges()
         assertEquals(listOf("a1"), assets.discardCalls)
         assertEquals(AssetDetailsEvent.Discarded, vm.uiState.value.event)
+    }
+
+    private fun record(handover: Handover) = HandoverDetails(handover, emptyList(), emptyList(), emptyList(), emptyList())
+
+    @Test
+    fun `a handover waiting for the user can be answered from the asset`() = runTest {
+        assets.assets.value = listOf(asset("a1"))
+        handovers.handovers.value = listOf(record(handover("h1").copy(assetId = "srv-a1")))
+        val vm = viewModel()
+        assertEquals("h1", vm.uiState.value.respondTo?.key)
+
+        // Someone else has to answer it: it can only be looked at.
+        handovers.handovers.value = listOf(record(handover("h2", receiver = "member-other").copy(assetId = "srv-a1")))
+        assertNull(vm.uiState.value.respondTo)
+        assertEquals("h2", vm.uiState.value.openHandover?.key)
+
+        // My answer is saved but not sent yet.
+        handovers.handovers.value = listOf(record(handover("h1", syncState = SyncState.Pending).copy(assetId = "srv-a1")))
+        assertNull(vm.uiState.value.respondTo)
+
+        handovers.handovers.value = listOf(record(handover("h3").copy(assetId = "srv-other")))
+        assertNull(vm.uiState.value.openHandover)
+    }
+
+    @Test
+    fun `a member learns who can give the item out`() = runTest {
+        assets.assets.value = listOf(asset("a1"))
+        handovers.members.value = listOf(
+            TeamMember("m1", "Sara Haddad", MemberRole.Manager, null, null, null),
+            TeamMember("m2", "Bob Hart", MemberRole.Member, null, null, null),
+        )
+        handovers.eligibility.value = mapOf(("a1" to HandoverIntent.HandOver) to HandoverEligibility.Blocked(HandoverBlock.IssueNeedsManager))
+        val state = viewModel().uiState.value
+        assertEquals(HandoverBlock.IssueNeedsManager, state.handOverBlock)
+        assertEquals(listOf("Sara Haddad"), state.managers)
+    }
+
+    @Test
+    fun `a discard that fails keeps the changes and says so`() = runTest {
+        assets.assets.value = listOf(asset("a1", id = null))
+        assets.discardResult = Outcome.Failure(AppError.Network)
+        val vm = viewModel()
+        vm.discardLocalChanges()
+        assertEquals(AssetDetailsEvent.DiscardFailed(AppError.Network), vm.uiState.value.event)
+        assertFalse(vm.uiState.value.isWorking)
     }
 
     @Test

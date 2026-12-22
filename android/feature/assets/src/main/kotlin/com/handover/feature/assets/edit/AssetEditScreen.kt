@@ -1,6 +1,7 @@
 package com.handover.feature.assets.edit
 
 import android.net.Uri
+import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -14,14 +15,14 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.text.input.TextFieldLineLimits
 import androidx.compose.foundation.text.input.TextFieldState
-import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.outlined.Close
 import androidx.compose.material.icons.outlined.Lock
-import androidx.compose.material.icons.outlined.PhotoLibrary
 import androidx.compose.material.icons.outlined.SearchOff
+import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.SnackbarHostState
 import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
@@ -51,6 +52,7 @@ import com.handover.core.camera.photo.rememberGalleryPhotoPicker
 import com.handover.core.designsystem.component.EmptyState
 import com.handover.core.designsystem.component.HoActionChip
 import com.handover.core.designsystem.component.HoButton
+import com.handover.core.designsystem.component.HoButtonEdge
 import com.handover.core.designsystem.component.HoButtonStyle
 import com.handover.core.designsystem.component.HoChip
 import com.handover.core.designsystem.component.HoIconButton
@@ -88,6 +90,10 @@ internal fun AssetEditRoute(
 ) {
     val uiState by viewModel.uiState.collectAsStateWithLifecycle()
     LaunchedEffect(uiState.savedKey) { uiState.savedKey?.let { onSaved(it, uiState.isNew) } }
+    var confirmLeave by rememberSaveable { mutableStateOf(false) }
+    // Nothing to lose once it is saved.
+    val asksFirst = uiState.hasChanges && uiState.savedKey == null
+    BackHandler(enabled = asksFirst) { confirmLeave = true }
     AssetEditScreen(
         uiState = uiState,
         fields = AssetFields(
@@ -95,7 +101,7 @@ internal fun AssetEditRoute(
             viewModel.serialNumber, viewModel.description,
         ),
         actions = AssetEditActions(
-            onBack = onBack,
+            onBack = { if (asksFirst) confirmLeave = true else onBack() },
             onSave = viewModel::save,
             onConditionChange = viewModel::onConditionChange,
             onStatusChange = viewModel::onStatusChange,
@@ -108,6 +114,20 @@ internal fun AssetEditRoute(
             onCoverSelected = viewModel::onCoverSelected,
         ),
     )
+    if (confirmLeave) {
+        AlertDialog(
+            onDismissRequest = { confirmLeave = false },
+            title = { Text(stringResource(R.string.asset_leave_title)) },
+            text = { Text(stringResource(if (uiState.isNew) R.string.asset_leave_message else R.string.asset_leave_message_edit)) },
+            confirmButton = {
+                TextButton(onClick = {
+                    confirmLeave = false
+                    onBack()
+                }) { Text(stringResource(R.string.asset_leave_discard)) }
+            },
+            dismissButton = { TextButton(onClick = { confirmLeave = false }) { Text(stringResource(R.string.asset_leave_keep_editing)) } },
+        )
+    }
 }
 
 internal data class AssetFields(
@@ -140,10 +160,10 @@ internal fun AssetEditScreen(uiState: AssetEditUiState, fields: AssetFields, act
     when {
         uiState.isLoading -> Placeholder(title, actions.onBack) { LoadingState() }
         uiState.notFound -> Placeholder(title, actions.onBack) {
-            EmptyState(Icons.Outlined.SearchOff, stringResource(R.string.asset_not_found_title), stringResource(R.string.asset_not_found_message))
+            EmptyState(HoIcons.SearchOff, stringResource(R.string.asset_not_found_title), stringResource(R.string.asset_not_found_message))
         }
         !uiState.canManage -> Placeholder(title, actions.onBack) {
-            EmptyState(Icons.Outlined.Lock, stringResource(R.string.asset_not_allowed_title), stringResource(R.string.asset_not_allowed_message))
+            EmptyState(HoIcons.Lock, stringResource(R.string.asset_not_allowed_title), stringResource(R.string.asset_not_allowed_message))
         }
         else -> AssetForm(title, uiState, fields, actions)
     }
@@ -274,8 +294,9 @@ private fun PhotosSection(
             text = stringResource(R.string.asset_photo_gallery),
             onClick = onPickFromGallery,
             style = HoButtonStyle.Text,
-            leadingIcon = Icons.Outlined.PhotoLibrary,
+            leadingIcon = HoIcons.Photos,
             fullWidth = false,
+            edge = HoButtonEdge.Start,
         )
     }
     if (uiState.photos.size > 1) {

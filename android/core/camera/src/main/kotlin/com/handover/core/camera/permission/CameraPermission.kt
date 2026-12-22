@@ -34,6 +34,8 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.heading
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.core.app.ActivityCompat
@@ -183,7 +185,7 @@ private fun PermissionMessage(
         Box(Modifier.size(104.dp).background(ItemArt.Camera.ground, RoundedCornerShape(32.dp)), contentAlignment = Alignment.Center) {
             Image(ItemArt.Camera.vector, contentDescription = null, modifier = Modifier.size(76.dp))
         }
-        Text(title, style = MaterialTheme.typography.titleLarge, textAlign = TextAlign.Center, modifier = Modifier.padding(top = Spacing.sm))
+        Text(title, style = MaterialTheme.typography.titleLarge, textAlign = TextAlign.Center, modifier = Modifier.padding(top = Spacing.sm).semantics { heading() })
         Text(
             message,
             style = MaterialTheme.typography.bodyLarge,

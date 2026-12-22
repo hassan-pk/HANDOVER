@@ -7,10 +7,14 @@ import com.handover.core.common.result.AppError
 import com.handover.core.common.result.Outcome
 import com.handover.core.data.asset.AssetRepository
 import com.handover.core.data.handover.HandoverRepository
+import com.handover.core.data.handover.observeOpenHandovers
+import com.handover.core.data.handover.waitsFor
 import com.handover.core.data.organization.OrganizationRepository
 import com.handover.core.model.AssetDetails
 import com.handover.core.model.AssetStatus
+import com.handover.core.model.Handover
 import com.handover.core.model.HandoverBlock
+import com.handover.core.model.HandoverDetails
 import com.handover.core.model.HandoverEligibility
 import com.handover.core.model.HandoverIntent
 import com.handover.core.model.HandoverType
@@ -20,10 +24,15 @@ import com.handover.feature.assets.label.SharedFile
 import dagger.hilt.android.lifecycle.HiltViewModel
 import javax.inject.Inject
 import kotlin.coroutines.cancellation.CancellationException
+import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.combine
+import kotlinx.coroutines.flow.distinctUntilChanged
+import kotlinx.coroutines.flow.flatMapLatest
+import kotlinx.coroutines.flow.flowOf
+import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
@@ -34,6 +43,8 @@ sealed interface AssetDetailsEvent {
     data object ExportFailed : AssetDetailsEvent
     data object QrReplaced : AssetDetailsEvent
     data class Failed(val error: AppError) : AssetDetailsEvent
+    /** The unsent changes could not be dropped; they are all still there. */
+    data class DiscardFailed(val error: AppError) : AssetDetailsEvent
     /** The asset was discarded (it never reached the server): leave the screen. */
     data object Discarded : AssetDetailsEvent
 }
@@ -48,7 +59,19 @@ data class AssetDetailsUiState(
     val handOver: HandoverEligibility? = null,
     /** Whether "Return" is possible (the user holds the asset). */
     val returnEligibility: HandoverEligibility? = null,
+    /** The handover of this asset that waits for an answer. */
+    val openHandover: Handover? = null,
+    /** The stored handovers behind the custody history, by server id. */
+    val records: Map<String, HandoverDetails> = emptyMap(),
+    val myMemberId: String? = null,
+    /** The signed-in member holds the asset. */
+    val isMine: Boolean = false,
+    /** People who may give it out, for a member who may not. */
+    val managers: List<String> = emptyList(),
 ) {
+    /** The handover the user can answer now. */
+    val respondTo: Handover? get() = openHandover?.takeIf { handover -> myMemberId?.let(handover::waitsFor) == true }
+
     val canHandOver: Boolean get() = handOver is HandoverEligibility.Allowed
 
     /** "Return" is offered on its own only when "Hand over" is not already a return. */
@@ -60,8 +83,13 @@ data class AssetDetailsUiState(
     val handOverBlock: HandoverBlock?
         get() = (handOver as? HandoverEligibility.Blocked)?.reason?.takeIf { it in EXPLAINED_BLOCKS }
 
+    /** There is something to do with the asset now, or a reason why not, at the bottom of the screen. */
+    val hasActions: Boolean get() = openHandover != null || canHandOver || canReturn || handOverBlock != null
+
     private companion object {
-        val EXPLAINED_BLOCKS = setOf(HandoverBlock.PendingHandover, HandoverBlock.HeldBySomeoneElse, HandoverBlock.AssetNotRecorded)
+        val EXPLAINED_BLOCKS = setOf(
+            HandoverBlock.PendingHandover, HandoverBlock.HeldBySomeoneElse, HandoverBlock.AssetNotRecorded, HandoverBlock.IssueNeedsManager,
+        )
     }
 
     val notFound: Boolean get() = !isLoading && details == null
@@ -70,6 +98,7 @@ data class AssetDetailsUiState(
     val canReplaceQr: Boolean get() = canManage && details?.asset?.qrToken != null
 }
 
+@OptIn(ExperimentalCoroutinesApi::class)
 @HiltViewModel
 class AssetDetailsViewModel @Inject constructor(
     savedStateHandle: SavedStateHandle,
@@ -89,12 +118,42 @@ class AssetDetailsViewModel @Inject constructor(
         handoverRepository.observeEligibility(assetKey, HandoverIntent.Return),
     ) { handOver, giveBack -> handOver to giveBack }
 
+    private val details = assetRepository.observeAssetDetails(assetKey)
+
+    /** What the user's handovers add to the picture of this asset. */
+    private data class Involvement(
+        val myMemberId: String?,
+        val open: Map<String, Handover>,
+        val records: Map<String, HandoverDetails>,
+        val mine: Set<String>,
+        val managers: List<String>,
+    )
+
+    private val involvement = combine(
+        handoverRepository.observeSettings(),
+        handoverRepository.observeOpenHandovers(),
+        details.map { found -> found?.history.orEmpty().filter { it.isCustody }.mapNotNull { it.handoverId }.distinct() }
+            .distinctUntilChanged()
+            .flatMapLatest { ids ->
+                if (ids.isEmpty()) {
+                    flowOf(emptyMap())
+                } else {
+                    combine(ids.map(handoverRepository::observeDetails)) { all -> all.filterNotNull().associateBy { it.handover.id.orEmpty() } }
+                }
+            },
+        handoverRepository.observeMyAssets(),
+        // Only managers can receive a return.
+        handoverRepository.observeReceivers(HandoverType.Return),
+    ) { settings, open, records, mine, managers ->
+        Involvement(settings?.myMemberId, open, records, mine.mapTo(mutableSetOf()) { it.key }, managers.map { it.fullName })
+    }
+
     val uiState: StateFlow<AssetDetailsUiState> = combine(
-        assetRepository.observeAssetDetails(assetKey),
+        combine(details, involvement, ::Pair),
         organizationRepository.observeActiveMembership(),
         transient,
         eligibility,
-    ) { details, membership, state, (handOver, giveBack) ->
+    ) { (details, involvement), membership, state, (handOver, giveBack) ->
         AssetDetailsUiState(
             isLoading = false,
             details = details,
@@ -104,6 +163,11 @@ class AssetDetailsViewModel @Inject constructor(
             event = state.event,
             handOver = handOver,
             returnEligibility = giveBack,
+            openHandover = involvement.open[details?.asset?.id],
+            records = involvement.records,
+            myMemberId = involvement.myMemberId,
+            isMine = details?.asset?.key in involvement.mine,
+            managers = involvement.managers,
         )
     }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), AssetDetailsUiState())
 
@@ -123,7 +187,9 @@ class AssetDetailsViewModel @Inject constructor(
 
     fun discardLocalChanges() {
         val neverRecorded = uiState.value.details?.asset?.id == null
-        perform(successEvent = if (neverRecorded) AssetDetailsEvent.Discarded else null) { assetRepository.discardLocalChanges(assetKey) }
+        perform(successEvent = if (neverRecorded) AssetDetailsEvent.Discarded else null, failureEvent = AssetDetailsEvent::DiscardFailed) {
+            assetRepository.discardLocalChanges(assetKey)
+        }
     }
 
     fun exportLabel(format: LabelFormat) {
@@ -145,13 +211,17 @@ class AssetDetailsViewModel @Inject constructor(
 
     fun onEventHandled() = transient.update { it.copy(event = null) }
 
-    private fun <T> perform(successEvent: AssetDetailsEvent? = null, block: suspend () -> Outcome<T>) {
+    private fun <T> perform(
+        successEvent: AssetDetailsEvent? = null,
+        failureEvent: (AppError) -> AssetDetailsEvent = AssetDetailsEvent::Failed,
+        block: suspend () -> Outcome<T>,
+    ) {
         if (transient.value.isWorking) return
         transient.update { it.copy(isWorking = true) }
         viewModelScope.launch {
             val event = when (val result = block()) {
                 is Outcome.Success -> successEvent
-                is Outcome.Failure -> AssetDetailsEvent.Failed(result.error)
+                is Outcome.Failure -> failureEvent(result.error)
             }
             transient.value = Transient(isWorking = false, event = event)
         }

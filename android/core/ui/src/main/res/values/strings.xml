@@ -26,6 +26,15 @@
 
     <!-- Asset summary -->
     <string name="ui_asset_not_assigned">Not assigned</string>
+    <string name="ui_chain_open">Open the receipt</string>
+    <string name="ui_asset_pending">Pending</string>
+    <string name="ui_asset_handover_pending">A handover of this asset is waiting for a response.</string>
+    <string name="ui_asset_handover_unsent">A handover of this asset is not recorded yet.</string>
+    <string name="ui_asset_held_by_other">Only the person who holds this asset can hand it over or return it.</string>
+    <string name="ui_asset_not_recorded">It can be handed over once the asset is recorded.</string>
+    <string name="ui_asset_ask_manager">Ask a manager to give you this item.</string>
+    <string name="ui_asset_ask_person">Ask %1$s to give you this item.</string>
+    <string name="ui_asset_ask_either">Ask %1$s or %2$s to give you this item.</string>
 
     <!-- Discrepancy types and editor -->
     <string name="ui_discrepancy_damage">Damage</string>

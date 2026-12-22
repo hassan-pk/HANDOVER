@@ -3,9 +3,9 @@ package com.handover.core.camera.photo
 import android.content.Context
 import android.net.Uri
 import androidx.activity.compose.rememberLauncherForActivityResult
-import androidx.annotation.StringRes
 import androidx.activity.result.PickVisualMediaRequest
 import androidx.activity.result.contract.ActivityResultContracts
+import androidx.annotation.StringRes
 import androidx.camera.core.ImageCapture
 import androidx.camera.core.ImageCaptureException
 import androidx.compose.foundation.BorderStroke
@@ -14,10 +14,8 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.shape.CircleShape
-import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.outlined.FlashAuto
 import androidx.compose.material.icons.outlined.FlashOff
-import androidx.compose.material.icons.outlined.FlashOn
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.FilledTonalIconButton
 import androidx.compose.material3.Icon
@@ -47,11 +45,13 @@ import androidx.core.content.ContextCompat
 import androidx.core.net.toUri
 import com.handover.core.camera.R
 import com.handover.core.camera.preview.CameraPreview
+import com.handover.core.camera.preview.topShade
+import com.handover.core.designsystem.icon.HoIcons
 import com.handover.core.designsystem.theme.Spacing
+import java.io.IOException
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
-import java.io.IOException
 
 /** Creates an [ImageProcessor] outside Hilt, for composables. ViewModels should inject one instead. */
 @Composable
@@ -88,7 +88,7 @@ fun PhotoCaptureView(
     val useCases = remember(imageCapture) { listOf(imageCapture) }
 
     Box(modifier) {
-        CameraPreview(useCases = useCases, modifier = Modifier.fillMaxSize(), onError = onError)
+        CameraPreview(useCases = useCases, modifier = Modifier.fillMaxSize().topShade(), onError = onError)
 
         FilledTonalIconButton(
             onClick = { flashModeIndex = (flashModeIndex + 1) % FlashModes.size },
@@ -155,9 +155,9 @@ private fun capture(context: Context, imageCapture: ImageCapture, onResult: (Res
 private class FlashModeOption(val mode: Int, val icon: ImageVector, @param:StringRes val label: Int)
 
 private val FlashModes = listOf(
-    FlashModeOption(ImageCapture.FLASH_MODE_AUTO, Icons.Outlined.FlashAuto, R.string.camera_flash_auto),
-    FlashModeOption(ImageCapture.FLASH_MODE_ON, Icons.Outlined.FlashOn, R.string.camera_flash_on),
-    FlashModeOption(ImageCapture.FLASH_MODE_OFF, Icons.Outlined.FlashOff, R.string.camera_flash_off),
+    FlashModeOption(ImageCapture.FLASH_MODE_AUTO, HoIcons.FlashAuto, R.string.camera_flash_auto),
+    FlashModeOption(ImageCapture.FLASH_MODE_ON, HoIcons.Flash, R.string.camera_flash_on),
+    FlashModeOption(ImageCapture.FLASH_MODE_OFF, HoIcons.FlashOff, R.string.camera_flash_off),
 )
 
 /**

@@ -20,6 +20,7 @@ import com.handover.feature.assets.edit.AssetEditViewModel
 import com.handover.feature.assets.edit.FieldError
 import java.io.File
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Rule
@@ -156,6 +157,45 @@ class AssetEditViewModelTest {
     private fun androidx.compose.foundation.text.input.TextFieldState.type(text: String) {
         setTextAndPlaceCursorAtEnd(text)
         Snapshot.sendApplyNotifications()
+    }
+
+    @Test
+    fun `an unfinished form survives when Android ends the app`() {
+        val photo = File.createTempFile("photo", ".jpg").apply { deleteOnExit() }
+        val saved = SavedStateHandle()
+        val before = AssetEditViewModel(saved, assets, organizations)
+        assertFalse(before.uiState.value.hasChanges)
+        before.name.type("Hilti TE 30")
+        before.onConditionChange(AssetCondition.Fair)
+        before.onLocationChange("loc-1")
+        before.onPhotoAdded(photo.path)
+        before.onPhotoAdded("/cache/cleared-by-the-system.jpg")
+        assertTrue(before.uiState.value.hasChanges)
+
+        val after = AssetEditViewModel(SavedStateHandle(saved.keys().associateWith { saved.get<Any?>(it) }), assets, organizations)
+
+        assertEquals("Hilti TE 30", after.name.text.toString())
+        val state = after.uiState.value
+        assertEquals(AssetCondition.Fair, state.condition)
+        assertEquals("loc-1", state.locationId)
+        assertEquals(listOf(photo.path), state.photos.map { it.path })
+        assertTrue(state.hasChanges)
+    }
+
+    @Test
+    fun `an edited asset keeps the changes too, and undoing them leaves nothing to lose`() {
+        assets.assets.value = listOf(asset("a1", "MacBook"))
+        val saved = SavedStateHandle(mapOf(AssetEditViewModel.ASSET_KEY_ARG to "a1"))
+        val before = AssetEditViewModel(saved, assets, organizations)
+        assertFalse(before.uiState.value.hasChanges)
+        before.name.type("MacBook Air")
+
+        val after = AssetEditViewModel(SavedStateHandle(saved.keys().associateWith { saved.get<Any?>(it) }), assets, organizations)
+        assertEquals("MacBook Air", after.name.text.toString())
+        assertTrue(after.uiState.value.hasChanges)
+
+        after.name.type("MacBook")
+        assertFalse(after.uiState.value.hasChanges)
     }
 
     @Test

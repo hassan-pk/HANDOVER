@@ -4,13 +4,20 @@ import com.handover.core.common.result.AppError
 import com.handover.core.common.result.Outcome
 import com.handover.core.model.AssetSort
 import com.handover.core.model.AssetStatus
+import com.handover.core.model.Handover
+import com.handover.core.model.HandoverDetails
+import com.handover.core.model.HandoverStatus
 import com.handover.core.model.MemberRole
 import com.handover.core.testing.MainDispatcherRule
 import com.handover.core.testing.data.FakeAssetRepository
+import com.handover.core.testing.data.FakeHandoverRepository
 import com.handover.core.testing.data.FakeOrganizationRepository
 import com.handover.core.testing.data.asset
+import com.handover.core.testing.data.handover
 import com.handover.core.testing.data.membership
 import com.handover.feature.assets.list.AssetsListViewModel
+import com.handover.feature.assets.list.serialMatching
+import java.time.Instant
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.test.TestScope
@@ -18,6 +25,7 @@ import kotlinx.coroutines.test.UnconfinedTestDispatcher
 import kotlinx.coroutines.test.runTest
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
+import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Rule
 import org.junit.Test
@@ -33,7 +41,9 @@ class AssetsListViewModelTest {
         memberships.value = listOf(membership(role = MemberRole.Manager))
     }
 
-    private fun TestScope.viewModel() = AssetsListViewModel(assets, organizations).also { vm ->
+    private val handovers = FakeHandoverRepository()
+
+    private fun TestScope.viewModel() = AssetsListViewModel(assets, organizations, handovers).also { vm ->
         backgroundScope.launch(UnconfinedTestDispatcher(testScheduler)) { vm.uiState.collect {} }
     }
 
@@ -99,6 +109,83 @@ class AssetsListViewModelTest {
         vm.refresh()
         assertFalse(vm.uiState.value.isOffline)
         assertFalse(vm.uiState.value.isRefreshing)
+    }
+
+    @Test
+    fun `counts follow the search and the other filters, not the status`() = runTest {
+        assets.assets.value = listOf(
+            asset("a", "MacBook", category = "Laptop", status = AssetStatus.Assigned),
+            asset("b", "ThinkPad", category = "Laptop"),
+            asset("c", "Drill", category = "Tools"),
+            asset("d", "Old MacBook", category = "Laptop", archived = true),
+        )
+        val vm = viewModel()
+        assertEquals(3, vm.uiState.value.total)
+
+        vm.onCategoryFilter("Laptop")
+        vm.onStatusFilter(AssetStatus.Assigned)
+        var state = vm.uiState.value
+        assertEquals(2, state.total)
+        assertEquals(mapOf(AssetStatus.Assigned to 1, AssetStatus.Available to 1), state.statusCounts)
+        assertEquals(1, state.assets.size)
+        assertEquals(3, state.registered)
+
+        vm.onShowArchived(true)
+        vm.onStatusFilter(null)
+        vm.onQueryChange("macbook")
+        state = vm.uiState.value
+        assertEquals(2, state.total)
+        assertEquals(state.assets.size, state.total)
+        assertEquals(4, state.registered)
+    }
+
+    @Test
+    fun `any failed refresh is reported, with the time of the last good one`() = runTest {
+        assets.assets.value = listOf(asset("a", "MacBook"))
+        val good = Instant.parse("2026-12-20T08:10:00Z")
+        assets.lastSyncedAt.value = good
+        val vm = viewModel()
+
+        assets.refreshResult = Outcome.Failure(AppError.Unexpected())
+        vm.refresh()
+
+        assertEquals(AppError.Unexpected(), vm.uiState.value.refreshError)
+        assertEquals(good, vm.uiState.value.refreshedAt)
+    }
+
+    @Test
+    fun `another organization is loaded for itself`() = runTest {
+        val vm = viewModel()
+        assertEquals(1, assets.refreshCount)
+
+        assets.refreshResult = Outcome.Failure(AppError.Network)
+        organizations.memberships.value = listOf(membership("org-2", role = MemberRole.Manager))
+        organizations.selectOrganization("org-2")
+
+        assertEquals(2, assets.refreshCount)
+        assertEquals(AppError.Network, vm.uiState.value.refreshError)
+    }
+
+    @Test
+    fun `an asset with a handover under way is marked`() = runTest {
+        assets.assets.value = listOf(asset("a"), asset("b"))
+        handovers.handovers.value = listOf(
+            details(handover("h1").copy(assetId = "srv-a")),
+            details(handover("h2", status = HandoverStatus.Completed).copy(assetId = "srv-b")),
+        )
+        assertEquals(setOf("srv-a"), viewModel().uiState.value.pendingAssetIds)
+    }
+
+    private fun details(handover: Handover) = HandoverDetails(handover, emptyList(), emptyList(), emptyList(), emptyList())
+
+    @Test
+    fun `the serial number is shown only when it is why the asset was found`() {
+        val laptop = asset("a", "MacBook", assetTag = "LAP-7").copy(serialNumber = "C02ZK7", holderName = "Omar Said")
+        assertEquals("C02ZK7", laptop.serialMatching("c02"))
+        assertEquals("C02ZK7", laptop.serialMatching("macbook zk"))
+        assertNull(laptop.serialMatching("7")) // The tag has it too.
+        assertNull(laptop.serialMatching("omar"))
+        assertNull(laptop.serialMatching(" "))
     }
 
     @Test
