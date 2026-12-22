@@ -2,7 +2,6 @@
     <!-- List -->
     <string name="assets_title">Assets</string>
     <string name="assets_search">Name, tag, serial or holder</string>
-    <string name="assets_search_clear">Clear search</string>
     <string name="assets_add">Add asset</string>
     <string name="assets_filter_all">All</string>
     <string name="assets_filter_count">%1$s %2$d</string>

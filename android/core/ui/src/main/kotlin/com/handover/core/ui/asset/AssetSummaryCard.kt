@@ -1,11 +1,10 @@
 package com.handover.core.ui.asset
 
-import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.animation.animateContentSize
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.Arrangement
-import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Row
@@ -32,8 +31,6 @@ import com.handover.core.designsystem.component.StatusTone
 import com.handover.core.designsystem.illustration.ItemArt
 import com.handover.core.designsystem.motion.PRESSED_SCALE_LARGE
 import com.handover.core.designsystem.motion.pressScale
-import com.handover.core.designsystem.motion.revealEnter
-import com.handover.core.designsystem.motion.revealExit
 import com.handover.core.designsystem.theme.HandoverTheme
 import com.handover.core.designsystem.theme.Spacing
 import com.handover.core.designsystem.theme.isLargeText
@@ -47,7 +44,7 @@ import com.handover.core.ui.tone
  * One asset in a list or at the top of a handover: picture, name, tag with who has it (or where it
  * is), and its status at the end. [badges] are extra facts such as "Not yet recorded".
  *
- * With large text the status goes under the text, and nothing is cut.
+ * With large text or [badges] the status goes under the text, so that nothing is cut on a small phone.
  *
  * @param holderName current holder; null reads as [placeName]. Without either, "Not assigned", but
  *   only when it is available: members may not see who holds an assigned asset.
@@ -75,6 +72,7 @@ fun AssetSummaryCard(
 ) {
     val large = isLargeText()
     val lines = if (large) Int.MAX_VALUE else 2
+    val statusBelow = large || badges.isNotEmpty()
     val statusChip: @Composable () -> Unit = {
         if (isPending) {
             StatusChip(stringResource(R.string.ui_asset_pending), StatusTone.Warning)
@@ -100,7 +98,8 @@ fun AssetSummaryCard(
         verticalAlignment = if (large) Alignment.Top else Alignment.CenterVertically,
     ) {
         AssetPicture(ItemArt.forAsset(category, name), Modifier.sharedAssetPicture(assetKey), photo = thumbnail)
-        Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(Spacing.xxs)) {
+        // "Not yet recorded" folds away once the server has the asset.
+        Column(Modifier.weight(1f).animateContentSize(motion.size), verticalArrangement = Arrangement.spacedBy(Spacing.xxs)) {
             Text(name, style = MaterialTheme.typography.titleSmall, maxLines = lines, overflow = TextOverflow.Ellipsis)
             listOfNotNull(facts.takeIf { it.isNotEmpty() }, detail).forEach {
                 Text(
@@ -111,19 +110,18 @@ fun AssetSummaryCard(
                     overflow = TextOverflow.Ellipsis,
                 )
             }
-            if (large) Box(Modifier.padding(top = Spacing.xs)) { statusChip() }
-            // "Not yet recorded" folds away once the server has the asset.
-            AnimatedVisibility(visible = badges.isNotEmpty(), enter = motion.revealEnter(), exit = motion.revealExit()) {
+            if (statusBelow) {
                 FlowRow(
                     Modifier.padding(top = Spacing.xs),
                     horizontalArrangement = Arrangement.spacedBy(Spacing.xs),
                     verticalArrangement = Arrangement.spacedBy(Spacing.xs),
                 ) {
+                    statusChip()
                     badges.forEach { (text, tone) -> StatusChip(text, tone) }
                 }
             }
         }
-        if (!large) statusChip()
+        if (!statusBelow) statusChip()
     }
 }
 

@@ -57,7 +57,7 @@ class AssetScreensRobolectricTest : ScreenTest() {
         statusCounts = mapOf(AssetStatus.Available to 30, AssetStatus.Assigned to 14, AssetStatus.Maintenance to 4),
     )
 
-    @Test fun list() = draw("assets") { AssetsListScreen(listState, AssetsListActions()) }
+    @Test fun list() = draw("assets", smallPhone = true, withMotion = true) { AssetsListScreen(listState, AssetsListActions()) }
 
     @Test
     fun listNoMatches() = draw("assets-no-matches") {
@@ -102,14 +102,14 @@ class AssetScreensRobolectricTest : ScreenTest() {
     )
     private val allowed = HandoverEligibility.Allowed(HandoverType.Transfer)
 
-    private fun details(name: String, asset: Asset, state: AssetDetailsUiState.() -> AssetDetailsUiState = { this }) = draw(name) {
+    private fun details(name: String, asset: Asset, withMotion: Boolean = false, state: AssetDetailsUiState.() -> AssetDetailsUiState = { this }) = draw(name, smallPhone = true, withMotion = withMotion) {
         AssetDetailsScreen(
             AssetDetailsUiState(isLoading = false, details = AssetDetails(asset, emptyList(), history), canManage = true, handOver = allowed, returnEligibility = HandoverEligibility.Allowed(HandoverType.Return)).state(),
             AssetDetailsActions(),
         )
     }
 
-    @Test fun details() = details("asset", macBook)
+    @Test fun details() = details("asset", macBook, withMotion = true)
 
     @Test
     @Config(qualifiers = "w412dp-h2300dp-xhdpi")

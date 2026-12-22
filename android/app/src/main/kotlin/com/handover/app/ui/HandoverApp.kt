@@ -176,12 +176,15 @@ fun HandoverApp(
                 onHandOver = { key ->
                     navigator.replace<ScannerRoute>(CreateHandoverRoute(assetKey = key))
                 },
+                onRespond = { key -> navigator.replace<ScannerRoute>(RespondHandoverRoute(key)) },
             )
             assetDetailsScreen(
                 onBack = navigator::back,
                 onEdit = { key -> navigator.open(AssetEditRoute(key)) },
                 onHandOver = { key -> navigator.open(CreateHandoverRoute(assetKey = key)) },
                 onReturn = { key -> navigator.open(CreateHandoverRoute(assetKey = key, intent = HandoverIntent.Return.name)) },
+                onRespond = { key -> navigator.open(RespondHandoverRoute(key)) },
+                onOpenHandover = { key -> navigator.open(HandoverDetailsRoute(key)) },
             )
             createHandoverScreen(
                 onClose = navigator::back,

@@ -15,10 +15,8 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.text.input.TextFieldLineLimits
 import androidx.compose.foundation.text.input.TextFieldState
-import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.outlined.Close
 import androidx.compose.material.icons.outlined.Lock
-import androidx.compose.material.icons.outlined.PhotoLibrary
 import androidx.compose.material.icons.outlined.SearchOff
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.MaterialTheme
@@ -54,6 +52,7 @@ import com.handover.core.camera.photo.rememberGalleryPhotoPicker
 import com.handover.core.designsystem.component.EmptyState
 import com.handover.core.designsystem.component.HoActionChip
 import com.handover.core.designsystem.component.HoButton
+import com.handover.core.designsystem.component.HoButtonEdge
 import com.handover.core.designsystem.component.HoButtonStyle
 import com.handover.core.designsystem.component.HoChip
 import com.handover.core.designsystem.component.HoIconButton
@@ -78,7 +77,6 @@ import com.handover.core.ui.label
 import com.handover.core.ui.message
 import com.handover.core.ui.photo.PhotoStrip
 import com.handover.feature.assets.R
-import com.handover.feature.assets.sideInsetsPadding
 import java.io.File
 import kotlin.math.max
 import kotlinx.coroutines.flow.first
@@ -162,10 +160,10 @@ internal fun AssetEditScreen(uiState: AssetEditUiState, fields: AssetFields, act
     when {
         uiState.isLoading -> Placeholder(title, actions.onBack) { LoadingState() }
         uiState.notFound -> Placeholder(title, actions.onBack) {
-            EmptyState(Icons.Outlined.SearchOff, stringResource(R.string.asset_not_found_title), stringResource(R.string.asset_not_found_message))
+            EmptyState(HoIcons.SearchOff, stringResource(R.string.asset_not_found_title), stringResource(R.string.asset_not_found_message))
         }
         !uiState.canManage -> Placeholder(title, actions.onBack) {
-            EmptyState(Icons.Outlined.Lock, stringResource(R.string.asset_not_allowed_title), stringResource(R.string.asset_not_allowed_message))
+            EmptyState(HoIcons.Lock, stringResource(R.string.asset_not_allowed_title), stringResource(R.string.asset_not_allowed_message))
         }
         else -> AssetForm(title, uiState, fields, actions)
     }
@@ -173,7 +171,7 @@ internal fun AssetEditScreen(uiState: AssetEditUiState, fields: AssetFields, act
 
 @Composable
 private fun Placeholder(title: String, onBack: () -> Unit, content: @Composable () -> Unit) {
-    Column(Modifier.fillMaxSize().background(MaterialTheme.colorScheme.background).sideInsetsPadding()) {
+    Column(Modifier.fillMaxSize().background(MaterialTheme.colorScheme.background)) {
         HoTopAppBar(title, onBack)
         content()
     }
@@ -188,7 +186,7 @@ private fun AssetForm(title: String, uiState: AssetEditUiState, fields: AssetFie
     var showCamera by rememberSaveable { mutableStateOf(false) }
     val pickFromGallery = rememberGalleryPhotoPicker(onPhotoPicked = { uri -> uri.path?.let(actions.onPhotoAdded) }, onError = onPhotoError)
 
-    FormScreen(heading = "", topBarTitle = title, onBack = actions.onBack, snackbarHostState = snackbarHostState, modifier = Modifier.sideInsetsPadding()) {
+    FormScreen(heading = "", topBarTitle = title, onBack = actions.onBack, snackbarHostState = snackbarHostState) {
         PhotosSection(uiState, actions, onTakePhoto = { showCamera = true }, onPickFromGallery = pickFromGallery)
 
         SectionHeader(stringResource(R.string.asset_details_section))
@@ -296,8 +294,9 @@ private fun PhotosSection(
             text = stringResource(R.string.asset_photo_gallery),
             onClick = onPickFromGallery,
             style = HoButtonStyle.Text,
-            leadingIcon = Icons.Outlined.PhotoLibrary,
+            leadingIcon = HoIcons.Photos,
             fullWidth = false,
+            edge = HoButtonEdge.Start,
         )
     }
     if (uiState.photos.size > 1) {

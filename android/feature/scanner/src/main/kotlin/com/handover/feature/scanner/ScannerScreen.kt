@@ -18,7 +18,6 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.safeDrawingPadding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.shape.CircleShape
-import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.outlined.Close
 import androidx.compose.material.icons.outlined.CloudOff
 import androidx.compose.material3.CircularProgressIndicator
@@ -73,6 +72,7 @@ import com.handover.core.ui.label
 import com.handover.core.ui.message
 import com.handover.core.ui.system.ProvideScreenScope
 import com.handover.core.ui.system.StatusBarIcons
+import com.handover.core.ui.system.announced
 import com.handover.core.ui.system.sharedAssetPicture
 import com.handover.core.ui.time.momentLabel
 import java.io.File
@@ -150,7 +150,7 @@ internal fun ScannerScreen(
     val permission = rememberCameraPermissionState()
     // On the page that asks for the camera; everything else is on the picture or on black.
     val onPage = !uiState.fromLink && !permission.isGranted
-    StatusBarIcons(light = !onPage || MaterialTheme.colorScheme.background.luminance() < 0.5f)
+    StatusBarIcons(light = !onPage || MaterialTheme.colorScheme.background.luminance() < 0.5f, wholeScreen = true)
     Box(Modifier.fillMaxSize().background(Color.Black).semantics { paneTitle = title; isTraversalGroup = true }) {
         if (!uiState.fromLink) {
             CameraPermissionGate(
@@ -189,14 +189,9 @@ internal fun ScannerScreen(
                     .background(HandoverTheme.brand.raised, MaterialTheme.shapes.extraLarge)
                     .animateContentSize(motion.size)
                     .padding(18.dp)
-                    // A pane is announced by its title when it appears and whenever the title changes.
-                    .semantics { shown?.let { paneTitle = it.spoken } },
+                    .announced(shown?.spoken.orEmpty()),
             ) {
-                val scheme = MaterialTheme.colorScheme
-                // Quiet buttons have the colour of a raised surface in the dark theme; here they need to stand out from one.
-                MaterialTheme(colorScheme = scheme.copy(surfaceVariant = scheme.surfaceContainerHighest)) {
-                    CompositionLocalProvider(LocalContentColor provides scheme.onSurface) { shown?.content?.invoke() }
-                }
+                CompositionLocalProvider(LocalContentColor provides MaterialTheme.colorScheme.onSurface) { shown?.content?.invoke() }
             }
         }
     }
@@ -297,7 +292,7 @@ private fun Found(
         hint?.let { Text(it, style = MaterialTheme.typography.bodyMedium) }
         uiState.ageNote()?.let { note ->
             Row(horizontalArrangement = Arrangement.spacedBy(Spacing.sm), verticalAlignment = Alignment.CenterVertically) {
-                Icon(Icons.Outlined.CloudOff, contentDescription = null, tint = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.size(20.dp))
+                Icon(HoIcons.CloudOff, contentDescription = null, tint = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.size(20.dp))
                 Text(note, style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
             }
         }

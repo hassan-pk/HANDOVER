@@ -18,7 +18,7 @@ import org.robolectric.annotation.Config
 @Config(qualifiers = "w412dp-h915dp-xhdpi")
 class ScannerScreensRobolectricTest : ScreenTest() {
 
-    private fun scanner(name: String, state: ScannerUiState) = draw(name) { ScannerScreen(state, {}, {}, {}, {}, {}, {}) }
+    private fun scanner(name: String, state: ScannerUiState) = draw(name, smallPhone = true) { ScannerScreen(state, {}, {}, {}, {}, {}, {}) }
 
     // fromLink keeps the camera (and its permission page) out of the picture.
     @Test

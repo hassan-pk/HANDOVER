@@ -14,10 +14,8 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.shape.CircleShape
-import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.outlined.FlashAuto
 import androidx.compose.material.icons.outlined.FlashOff
-import androidx.compose.material.icons.outlined.FlashOn
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.FilledTonalIconButton
 import androidx.compose.material3.Icon
@@ -48,6 +46,7 @@ import androidx.core.net.toUri
 import com.handover.core.camera.R
 import com.handover.core.camera.preview.CameraPreview
 import com.handover.core.camera.preview.topShade
+import com.handover.core.designsystem.icon.HoIcons
 import com.handover.core.designsystem.theme.Spacing
 import java.io.IOException
 import kotlinx.coroutines.CancellationException
@@ -156,9 +155,9 @@ private fun capture(context: Context, imageCapture: ImageCapture, onResult: (Res
 private class FlashModeOption(val mode: Int, val icon: ImageVector, @param:StringRes val label: Int)
 
 private val FlashModes = listOf(
-    FlashModeOption(ImageCapture.FLASH_MODE_AUTO, Icons.Outlined.FlashAuto, R.string.camera_flash_auto),
-    FlashModeOption(ImageCapture.FLASH_MODE_ON, Icons.Outlined.FlashOn, R.string.camera_flash_on),
-    FlashModeOption(ImageCapture.FLASH_MODE_OFF, Icons.Outlined.FlashOff, R.string.camera_flash_off),
+    FlashModeOption(ImageCapture.FLASH_MODE_AUTO, HoIcons.FlashAuto, R.string.camera_flash_auto),
+    FlashModeOption(ImageCapture.FLASH_MODE_ON, HoIcons.Flash, R.string.camera_flash_on),
+    FlashModeOption(ImageCapture.FLASH_MODE_OFF, HoIcons.FlashOff, R.string.camera_flash_off),
 )
 
 /**

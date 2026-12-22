@@ -16,20 +16,13 @@ import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.lazy.itemsIndexed
-import androidx.compose.foundation.text.KeyboardOptions
-import androidx.compose.foundation.text.input.TextFieldState
 import androidx.compose.foundation.text.input.clearText
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.outlined.Close
-import androidx.compose.material.icons.outlined.Inventory2
-import androidx.compose.material.icons.outlined.Search
 import androidx.compose.material.icons.outlined.SearchOff
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
-import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
@@ -50,18 +43,18 @@ import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.liveRegion
 import androidx.compose.ui.semantics.selected
 import androidx.compose.ui.semantics.semantics
-import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
 import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.handover.core.designsystem.component.EmptyState
 import com.handover.core.designsystem.component.HoButton
+import com.handover.core.designsystem.component.HoButtonEdge
 import com.handover.core.designsystem.component.HoButtonStyle
 import com.handover.core.designsystem.component.HoChip
 import com.handover.core.designsystem.component.HoIconButton
 import com.handover.core.designsystem.component.HoIconButtonStyle
-import com.handover.core.designsystem.component.HoTextField
+import com.handover.core.designsystem.component.HoSearchField
 import com.handover.core.designsystem.component.ListSkeleton
 import com.handover.core.designsystem.component.StatusTone
 import com.handover.core.designsystem.component.colors
@@ -86,10 +79,11 @@ import com.handover.core.ui.asset.AssetSummaryCard
 import com.handover.core.ui.label
 import com.handover.core.ui.message
 import com.handover.core.ui.rememberSyncedTextFieldState
+import com.handover.core.ui.system.announced
 import com.handover.core.ui.system.dockClearance
+import com.handover.core.ui.system.sideInsets
 import com.handover.core.ui.time.momentLabel
 import com.handover.feature.assets.R
-import com.handover.feature.assets.sideInsetsPadding
 import java.io.File
 import java.time.Instant
 import kotlinx.serialization.json.add
@@ -146,13 +140,17 @@ internal fun AssetsListScreen(uiState: AssetsListUiState, actions: AssetsListAct
         search.clearText()
         actions.onClearFilters()
     }
-    Column(Modifier.fillMaxSize().background(MaterialTheme.colorScheme.background).sideInsetsPadding()) {
+    Column(Modifier.fillMaxSize().background(MaterialTheme.colorScheme.background).sideInsets()) {
         TabHeader(stringResource(R.string.assets_title)) {
             if (uiState.canManage) {
                 HoIconButton(HoIcons.Plus, stringResource(R.string.assets_add), actions.onAddAsset, style = HoIconButtonStyle.Filled)
             }
         }
-        SearchField(search)
+        HoSearchField(
+            search,
+            label = stringResource(R.string.assets_search),
+            modifier = Modifier.padding(horizontal = Spacing.screen, vertical = Spacing.xs),
+        )
         // Without any asset on the phone there is nothing to filter, and "All 0" would be a guess.
         if (uiState.hasAnyAsset) FilterRow(uiState, actions)
         FilterSummary(uiState, onClear)
@@ -189,7 +187,7 @@ private fun AssetsContent(uiState: AssetsListUiState, actions: AssetsListActions
             AssetsContentState.Loading -> ListSkeleton()
             AssetsContentState.LoadFailed -> ScrollableState {
                 EmptyState(
-                    icon = Icons.Outlined.Inventory2,
+                    icon = HoIcons.Box,
                     title = stringResource(R.string.assets_load_failed_title),
                     message = if (uiState.isOffline) stringResource(R.string.assets_load_offline) else uiState.refreshError?.message().orEmpty(),
                     actionLabel = stringResource(R.string.assets_try_again),
@@ -198,7 +196,7 @@ private fun AssetsContent(uiState: AssetsListUiState, actions: AssetsListActions
             }
             AssetsContentState.Empty -> ScrollableState {
                 EmptyState(
-                    icon = Icons.Outlined.Inventory2,
+                    icon = HoIcons.Box,
                     title = stringResource(R.string.assets_empty_title),
                     message = stringResource(if (uiState.canManage) R.string.assets_empty_message_manager else R.string.assets_empty_message_member),
                     art = ItemArt.Tool,
@@ -208,7 +206,7 @@ private fun AssetsContent(uiState: AssetsListUiState, actions: AssetsListActions
             }
             AssetsContentState.NoMatches -> ScrollableState {
                 EmptyState(
-                    icon = Icons.Outlined.SearchOff,
+                    icon = HoIcons.SearchOff,
                     title = stringResource(R.string.assets_no_matches_title),
                     message = stringResource(R.string.assets_no_matches_message),
                     actionLabel = stringResource(R.string.assets_filter_clear),
@@ -282,26 +280,6 @@ internal fun Asset.serialMatching(query: String): String? {
     }
 }
 
-@Composable
-private fun SearchField(state: TextFieldState) {
-    HoTextField(
-        state = state,
-        label = stringResource(R.string.assets_search),
-        modifier = Modifier.padding(horizontal = Spacing.screen, vertical = Spacing.xs),
-        leadingIcon = { Icon(HoIcons.Search, contentDescription = null) },
-        trailingIcon = if (state.text.isEmpty()) {
-            null
-        } else {
-            {
-                IconButton(onClick = { state.clearText() }) {
-                    Icon(HoIcons.Close, contentDescription = stringResource(R.string.assets_search_clear), modifier = Modifier.size(20.dp))
-                }
-            }
-        },
-        keyboardOptions = KeyboardOptions(imeAction = ImeAction.Search),
-    )
-}
-
 /** How many assets are shown and because of which filters, wherever the chips are scrolled to. */
 @Composable
 private fun FilterSummary(uiState: AssetsListUiState, onClear: () -> Unit) {
@@ -316,7 +294,7 @@ private fun FilterSummary(uiState: AssetsListUiState, onClear: () -> Unit) {
             if (filter.includeArchived) stringResource(R.string.assets_filter_with_archived) else null,
         )
         Row(
-            Modifier.fillMaxWidth().padding(start = Spacing.screen, end = Spacing.screen - Spacing.lg),
+            Modifier.fillMaxWidth().padding(horizontal = Spacing.screen),
             verticalAlignment = Alignment.CenterVertically,
             horizontalArrangement = Arrangement.spacedBy(Spacing.sm),
         ) {
@@ -335,7 +313,7 @@ private fun FilterSummary(uiState: AssetsListUiState, onClear: () -> Unit) {
                     )
                 }
             }
-            HoButton(stringResource(R.string.assets_clear), onClear, style = HoButtonStyle.Text, fullWidth = false)
+            HoButton(stringResource(R.string.assets_clear), onClear, style = HoButtonStyle.Text, fullWidth = false, edge = HoButtonEdge.End)
         }
     }
 }
@@ -353,7 +331,7 @@ private fun RefreshNotice(uiState: AssetsListUiState, onRefresh: () -> Unit) {
             text,
             style = MaterialTheme.typography.bodyMedium,
             color = colors.onContainer,
-            modifier = modifier.semantics { liveRegion = LiveRegionMode.Polite },
+            modifier = modifier.announced(text),
         )
     }
     val again: @Composable () -> Unit = {

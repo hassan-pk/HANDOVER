@@ -24,12 +24,9 @@ import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
-import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.outlined.Archive
 import androidx.compose.material.icons.outlined.Edit
-import androidx.compose.material.icons.outlined.MoreVert
 import androidx.compose.material.icons.outlined.Print
-import androidx.compose.material.icons.outlined.QrCode2
 import androidx.compose.material.icons.outlined.SearchOff
 import androidx.compose.material.icons.outlined.Share
 import androidx.compose.material.icons.outlined.Unarchive
@@ -83,6 +80,7 @@ import com.handover.core.camera.qr.QrPayload
 import com.handover.core.camera.share.ShareableFiles
 import com.handover.core.designsystem.component.EmptyState
 import com.handover.core.designsystem.component.HoButton
+import com.handover.core.designsystem.component.HoButtonEdge
 import com.handover.core.designsystem.component.HoButtonStyle
 import com.handover.core.designsystem.component.HoCard
 import com.handover.core.designsystem.component.HoIconButton
@@ -118,6 +116,7 @@ import com.handover.core.ui.receipt.ReceiptSyncState
 import com.handover.core.ui.syncErrorMessageRes
 import com.handover.core.ui.system.StatusBarIcons
 import com.handover.core.ui.system.sharedAssetPicture
+import com.handover.core.ui.system.sideInsets
 import com.handover.core.ui.thread.ChainLink
 import com.handover.core.ui.thread.CustodyChain
 import com.handover.core.ui.time.Moments
@@ -125,7 +124,6 @@ import com.handover.core.ui.tone
 import com.handover.feature.assets.R
 import com.handover.feature.assets.formatDateTime
 import com.handover.feature.assets.label.LabelFormat
-import com.handover.feature.assets.sideInsetsPadding
 import java.io.File
 import java.time.Instant
 import kotlinx.coroutines.flow.mapNotNull
@@ -212,7 +210,7 @@ internal fun AssetDetailsScreen(
 ) {
     var confirm by rememberSaveable { mutableStateOf<Confirm?>(null) }
     val details = uiState.details
-    Column(Modifier.fillMaxSize().background(MaterialTheme.colorScheme.background).sideInsetsPadding()) {
+    Column(Modifier.fillMaxSize().background(MaterialTheme.colorScheme.background)) {
         Box(Modifier.weight(1f).fillMaxWidth()) {
             when {
                 uiState.isLoading -> Column {
@@ -222,7 +220,7 @@ internal fun AssetDetailsScreen(
                 details == null -> Column {
                     HoTopAppBar(stringResource(R.string.asset_details_title), actions.onBack)
                     EmptyState(
-                        Icons.Outlined.SearchOff,
+                        HoIcons.SearchOff,
                         stringResource(R.string.asset_not_found_title),
                         stringResource(R.string.asset_not_found_message),
                     )
@@ -267,7 +265,7 @@ private fun TopBarActions(uiState: AssetDetailsUiState, actions: AssetDetailsAct
     HoIconButton(HoIcons.Edit, stringResource(R.string.asset_edit), actions.onEdit, style = HoIconButtonStyle.Raised)
     var menu by rememberSaveable { mutableStateOf(false) }
     Box {
-        HoIconButton(Icons.Outlined.MoreVert, stringResource(R.string.asset_more_actions), { menu = true }, style = HoIconButtonStyle.Raised)
+        HoIconButton(HoIcons.More, stringResource(R.string.asset_more_actions), { menu = true }, style = HoIconButtonStyle.Raised)
         DropdownMenu(
             expanded = menu,
             onDismissRequest = { menu = false },
@@ -277,7 +275,7 @@ private fun TopBarActions(uiState: AssetDetailsUiState, actions: AssetDetailsAct
             if (uiState.canArchive) {
                 DropdownMenuItem(
                     text = { Text(stringResource(R.string.asset_archive)) },
-                    leadingIcon = { Icon(Icons.Outlined.Archive, contentDescription = null) },
+                    leadingIcon = { Icon(HoIcons.Archive, contentDescription = null) },
                     onClick = {
                         menu = false
                         onConfirm(Confirm.Archive)
@@ -287,7 +285,7 @@ private fun TopBarActions(uiState: AssetDetailsUiState, actions: AssetDetailsAct
             if (uiState.canRestore) {
                 DropdownMenuItem(
                     text = { Text(stringResource(R.string.asset_restore)) },
-                    leadingIcon = { Icon(Icons.Outlined.Unarchive, contentDescription = null) },
+                    leadingIcon = { Icon(HoIcons.Unarchive, contentDescription = null) },
                     onClick = {
                         menu = false
                         actions.onRestore()
@@ -297,7 +295,7 @@ private fun TopBarActions(uiState: AssetDetailsUiState, actions: AssetDetailsAct
             if (uiState.canReplaceQr) {
                 DropdownMenuItem(
                     text = { Text(stringResource(R.string.asset_qr_replace)) },
-                    leadingIcon = { Icon(Icons.Outlined.QrCode2, contentDescription = null) },
+                    leadingIcon = { Icon(HoIcons.QrCode, contentDescription = null) },
                     onClick = {
                         menu = false
                         onConfirm(Confirm.ReplaceQr)
@@ -345,6 +343,7 @@ private fun DetailsContent(details: AssetDetails, uiState: AssetDetailsUiState, 
                     .fillMaxWidth()
                     .offset(y = -SHEET_OVERLAP)
                     .background(MaterialTheme.colorScheme.background, RoundedCornerShape(topStart = 32.dp, topEnd = 32.dp))
+                    .sideInsets()
                     .padding(horizontal = Spacing.screen).padding(top = 26.dp),
                 verticalArrangement = Arrangement.spacedBy(Spacing.lg),
             ) {
@@ -405,6 +404,7 @@ private fun StageBar(overStage: Boolean, uiState: AssetDetailsUiState, actions: 
             .fillMaxWidth()
             .drawBehind { drawRect(page, alpha = ground) }
             .statusBarsPadding()
+            .sideInsets()
             .padding(horizontal = Spacing.screen - 2.dp, vertical = Spacing.sm),
         horizontalArrangement = Arrangement.spacedBy(Spacing.sm),
     ) {
@@ -434,7 +434,7 @@ private fun SyncBanner(asset: Asset, canManage: Boolean, onRetry: () -> Unit, on
                 onAction = onRetry,
             )
             if (canManage) {
-                HoButton(stringResource(R.string.assets_sync_discard), onDiscard, style = HoButtonStyle.Text, fullWidth = false)
+                HoButton(stringResource(R.string.assets_sync_discard), onDiscard, style = HoButtonStyle.Text, fullWidth = false, edge = HoButtonEdge.Start)
             }
         }
     }
@@ -672,7 +672,7 @@ private fun QrSection(asset: Asset, isWorking: Boolean, onExport: (LabelFormat) 
             stringResource(R.string.asset_qr_print_pdf),
             onClick = { onExport(LabelFormat.Pdf) },
             style = HoButtonStyle.Secondary,
-            leadingIcon = Icons.Outlined.Print,
+            leadingIcon = HoIcons.Print,
             enabled = !isWorking,
             modifier = Modifier.weight(1f),
         )
