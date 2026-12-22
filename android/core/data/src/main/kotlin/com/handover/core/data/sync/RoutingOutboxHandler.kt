@@ -23,6 +23,8 @@ internal class RoutingOutboxHandler @Inject constructor(
 
     override suspend fun onFailed(entry: OutboxEntity, code: String) = handlerFor(entry).onFailed(entry, code)
 
+    override suspend fun onRequeued(entry: OutboxEntity) = handlerFor(entry).onRequeued(entry)
+
     private fun handlerFor(entry: OutboxEntity): OutboxHandler = when (entry.type) {
         OutboxType.SubmitHandover, OutboxType.RespondToHandover, OutboxType.CancelHandover, OutboxType.MarkNotificationsRead -> handovers
         OutboxType.UploadFile -> if (isHandoverFile(entry.payload)) handovers else assets

@@ -8,6 +8,14 @@ import java.time.Instant
  */
 enum class SyncState { Recorded, Pending, Failed }
 
+/** Why something could not be recorded, as far as the app may say. */
+object SyncErrors {
+    private val NOT_REFUSED = setOf(null, "UNEXPECTED", "AUTH", "FILE_MISSING", "UNSUPPORTED")
+
+    /** The server gave a reason. Any other failure (the server was in trouble, a file is gone) is not a refusal. */
+    fun isRefusal(code: String?): Boolean = code !in NOT_REFUSED
+}
+
 /**
  * An asset as stored on the device. [key] is the stable local identity: the device-generated
  * `client_id`, which the server keeps. [id] is the server id and is null until the server has
@@ -43,7 +51,24 @@ data class Asset(
     val syncErrorCode: String?,
 ) {
     val isArchived: Boolean get() = archivedAt != null
+
+    /** The server refused the last change. A [SyncState.Failed] asset without this failed for another reason. */
+    val isRefused: Boolean get() = syncState == SyncState.Failed && SyncErrors.isRefusal(syncErrorCode)
 }
+
+/** What the form for this asset shows before the user changes anything. */
+fun Asset.toDraft() = AssetDraft(
+    name = name,
+    category = category,
+    assetTag = assetTag,
+    brand = brand,
+    model = model,
+    serialNumber = serialNumber,
+    description = description,
+    condition = condition,
+    locationId = locationId,
+    departmentId = departmentId,
+)
 
 /** A photo of an asset. [key] is its file name, which is the same on the device and on the server. */
 data class AssetPhoto(

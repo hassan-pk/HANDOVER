@@ -2,6 +2,7 @@ package com.handover.core.data.sync
 
 import com.handover.core.common.result.AppError
 import com.handover.core.common.result.Outcome
+import com.handover.core.common.result.onSuccess
 import com.handover.core.common.time.Clock
 import com.handover.core.data.asset.PhotoFileStore
 import com.handover.core.data.asset.toEntity
@@ -19,6 +20,8 @@ import com.handover.core.database.sync.SyncCursorEntity
 import com.handover.core.network.remote.AssetRemoteDataSource
 import com.handover.core.network.remote.OrganizationRemoteDataSource
 import com.handover.core.network.remote.SyncKey
+import java.time.Duration
+import java.time.Instant
 import javax.inject.Inject
 import javax.inject.Singleton
 import kotlinx.coroutines.sync.Mutex
@@ -33,7 +36,7 @@ import kotlinx.coroutines.sync.withLock
  * Small tables (departments, member names, current holders) are replaced whole. The handover
  * tables follow ([HandoverPullSyncer]), and then the cover photos.
  *
- * Runs are serialized: a refresh requested while one is running waits for it and then runs.
+ * Runs are serialized: a refresh requested while one is running waits for it and then runs, unless it says how old the data may be.
  */
 @Singleton
 class PullSyncer @Inject internal constructor(
@@ -51,12 +54,31 @@ class PullSyncer @Inject internal constructor(
 
     private val coversMutex = Mutex()
 
-    /** Reads what changed, and then the missing [covers] unless the caller waits for the data only. */
-    suspend fun sync(organizationId: String, covers: Boolean = true): Outcome<Unit> {
-        val result = mutex.withLock { pull(organizationId) }
+    /** When the last successful pull of each organization started. */
+    private val lastPulls = mutableMapOf<String, Instant>()
+
+    /**
+     * Reads what changed, and then the missing [covers] unless the caller waits for the data only.
+     * Several parts of the app ask for this at the same moment, such as when the user comes back to
+     * it: a pull that started no longer than [maxAge] before this call answers it as well.
+     */
+    suspend fun sync(organizationId: String, covers: Boolean = true, maxAge: Duration? = null): Outcome<Unit> {
+        val now = clock.now()
+        val result = mutex.withLock {
+            if (maxAge != null && hasPulledSince(now - maxAge, organizationId)) Outcome.Success(Unit) else pullNow(organizationId)
+        }
         if (covers && result is Outcome.Success) downloadCovers(organizationId)
         return result
     }
+
+    private suspend fun pullNow(organizationId: String): Outcome<Unit> {
+        val start = clock.now()
+        return pull(organizationId).onSuccess { lastPulls[organizationId] = start }
+    }
+
+    /** What was pulled is gone after a sign-out, together with the stored time. */
+    private suspend fun hasPulledSince(time: Instant, organizationId: String): Boolean =
+        lastPulls[organizationId]?.let { it >= time && it <= clock.now() } == true && cursorDao.cursor(TABLE_SYNC, organizationId) != null
 
     private suspend fun pull(organizationId: String): Outcome<Unit> {
         // Names first, so that assets and history resolve them as soon as they appear.
@@ -194,6 +216,12 @@ class PullSyncer @Inject internal constructor(
     }
 
     companion object {
+        /** For a screen that wants fresh data: joins a pull that just started. */
+        val JUST_STARTED: Duration = Duration.ofSeconds(5)
+
+        /** For background work nobody waits for. */
+        val RECENT: Duration = Duration.ofSeconds(30)
+
         const val PAGE_SIZE = 500
         const val TABLE_ASSETS = "assets"
         const val TABLE_LOCATIONS = "locations"

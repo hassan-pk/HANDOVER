@@ -63,6 +63,11 @@ class UnsentWorkRoomTest {
         h.processor.drain()
 
         assertEquals(UnsentWork(refused = 1), unsent.observe().first())
+
+        // The server was in trouble: that needs the user too, but it is not a refusal.
+        val entry = h.outboxDao.observeFailed().first().single()
+        h.outboxDao.markFailed(entry.clientId, "UNEXPECTED", null, 9)
+        assertEquals(UnsentWork(refused = 1, unexplained = 1), unsent.observe().first())
     }
 
     @Test

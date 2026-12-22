@@ -2,6 +2,7 @@ package com.handover.core.network.remote
 
 import com.handover.core.common.dispatchers.IoDispatcher
 import com.handover.core.common.result.Outcome
+import com.handover.core.network.di.SignedInClient
 import com.handover.core.network.error.safeCall
 import com.handover.core.network.model.ActivityEventDto
 import com.handover.core.network.model.AssetAssignmentDto
@@ -39,7 +40,7 @@ import kotlinx.serialization.json.put
 import kotlinx.serialization.json.putJsonArray
 
 internal class SupabaseHandoverRemoteDataSource @Inject constructor(
-    private val client: Lazy<SupabaseClient>,
+    @param:SignedInClient private val client: Lazy<SupabaseClient>,
     private val json: Json,
     @param:IoDispatcher private val ioDispatcher: CoroutineDispatcher,
 ) : HandoverRemoteDataSource {

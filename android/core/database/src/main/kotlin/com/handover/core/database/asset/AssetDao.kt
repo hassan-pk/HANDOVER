@@ -110,6 +110,9 @@ abstract class AssetDao {
     @Query("UPDATE asset_photos SET local_path = :localPath WHERE file_name = :fileName")
     abstract suspend fun setPhotoLocalPath(fileName: String, localPath: String?)
 
+    @Query("UPDATE asset_photos SET storage_path = :storagePath WHERE file_name = :fileName")
+    abstract suspend fun setPhotoStoragePath(fileName: String, storagePath: String)
+
     @Query("UPDATE asset_photos SET sync_state = :state, sync_error = :error WHERE file_name = :fileName")
     abstract suspend fun setPhotoSyncState(fileName: String, state: RowSyncState, error: String?)
 

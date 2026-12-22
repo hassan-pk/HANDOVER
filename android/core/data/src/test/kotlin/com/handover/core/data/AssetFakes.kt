@@ -18,6 +18,7 @@ import com.handover.core.database.asset.RowSyncState
 import com.handover.core.database.outbox.OutboxDao
 import com.handover.core.database.outbox.OutboxEntity
 import com.handover.core.database.outbox.OutboxState
+import com.handover.core.database.outbox.OutboxType
 import com.handover.core.database.outbox.UnsentRecords
 import com.handover.core.database.sync.SyncCursorDao
 import com.handover.core.database.sync.SyncCursorEntity
@@ -31,6 +32,7 @@ import com.handover.core.network.model.RotatedQrTokenDto
 import com.handover.core.network.model.TeamMemberDto
 import com.handover.core.network.remote.AssetRemoteDataSource
 import com.handover.core.network.remote.SyncKey
+import com.handover.core.network.session.SessionGate
 import java.io.File
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -122,6 +124,10 @@ internal class FakeAssetDao : AssetDao() {
         photos.value = photos.value.filterValues { it.assetClientId != assetClientId }
     }
 
+    override suspend fun setPhotoStoragePath(fileName: String, storagePath: String) {
+        photos.value[fileName]?.let { photos.value += fileName to it.copy(storagePath = storagePath) }
+    }
+
     override suspend fun setPhotoLocalPath(fileName: String, localPath: String?) {
         photos.value[fileName]?.let { photos.value += fileName to it.copy(localPath = localPath) }
     }
@@ -205,6 +211,12 @@ internal class FakeOutboxDao : OutboxDao {
     override suspend fun markInFlight(clientId: String, now: Long) = update(clientId) { it.copy(state = OutboxState.InFlight, attempts = it.attempts + 1, updatedAt = now) }
     override suspend fun markRetry(clientId: String, message: String?, now: Long) =
         update(clientId) { it.copy(state = OutboxState.Pending, errorCode = null, errorMessage = message, updatedAt = now) }
+    override suspend fun markNotSent(clientId: String, now: Long) =
+        update(clientId) { it.copy(state = OutboxState.Pending, attempts = maxOf(it.attempts - 1, 0), updatedAt = now) }
+    override suspend fun refusedWithoutSession(): List<OutboxEntity> = entries.values.filter {
+        it.state == OutboxState.Failed && it.errorCode == "NOT_AUTHORIZED" && it.errorMessage in setOf(null, "null") &&
+            it.type in setOf(OutboxType.CreateAsset, OutboxType.SubmitHandover, OutboxType.RespondToHandover, OutboxType.CancelHandover)
+    }
     override suspend fun markFailed(clientId: String, code: String, message: String?, now: Long) =
         update(clientId) { it.copy(state = OutboxState.Failed, errorCode = code, errorMessage = message, updatedAt = now) }
     override suspend fun delete(clientId: String) {
@@ -256,6 +268,7 @@ internal class FakeAssetRemote : AssetRemoteDataSource {
     var onUpdate: ((String, JsonObject) -> Outcome<AssetDto?>)? = null
     var onDownload: (String) -> Outcome<ByteArray> = { Outcome.Success(byteArrayOf(1, 2, 3)) }
     var uploadResult: Outcome<Unit> = Outcome.Success(Unit)
+    var onUpload: suspend () -> Unit = {}
     var resolveResult: Outcome<QrResolutionDto> = Outcome.Failure(AppError.Network)
     var categoriesResult: Outcome<List<String>> = Outcome.Success(emptyList())
 
@@ -317,6 +330,7 @@ internal class FakeAssetRemote : AssetRemoteDataSource {
 
     override suspend fun uploadPhoto(storagePath: String, bytes: ByteArray): Outcome<Unit> {
         uploads += storagePath
+        onUpload()
         return uploadResult
     }
 
@@ -325,6 +339,11 @@ internal class FakeAssetRemote : AssetRemoteDataSource {
     override suspend fun resolveQr(token: String): Outcome<QrResolutionDto> = resolveResult
     override suspend fun rotateQrToken(assetId: String): Outcome<RotatedQrTokenDto> = Outcome.Success(RotatedQrTokenDto("NewToken_0123456789abcd"))
     override suspend fun categories(organizationId: String): Outcome<List<String>> = categoriesResult
+}
+
+/** The user is signed in, unless a test says otherwise. */
+internal class FakeSessionGate(var result: Outcome<Unit> = Outcome.Success(Unit)) : SessionGate {
+    override suspend fun ensureSession(): Outcome<Unit> = result
 }
 
 internal class FakePhotoFileStore : PhotoFileStore {

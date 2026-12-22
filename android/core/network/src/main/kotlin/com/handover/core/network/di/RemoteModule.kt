@@ -10,6 +10,8 @@ import com.handover.core.network.remote.SupabaseAssetRemoteDataSource
 import com.handover.core.network.remote.OrganizationRemoteDataSource
 import com.handover.core.network.remote.SupabaseAuthRemoteDataSource
 import com.handover.core.network.remote.SupabaseOrganizationRemoteDataSource
+import com.handover.core.network.session.SessionGate
+import com.handover.core.network.session.SessionKeeper
 import dagger.Binds
 import dagger.Module
 import dagger.hilt.InstallIn
@@ -18,6 +20,9 @@ import dagger.hilt.components.SingletonComponent
 @Module
 @InstallIn(SingletonComponent::class)
 internal abstract class RemoteModule {
+    @Binds
+    abstract fun bindSessionGate(impl: SessionKeeper): SessionGate
+
     @Binds
     abstract fun bindAuthRemote(impl: SupabaseAuthRemoteDataSource): AuthRemoteDataSource
 

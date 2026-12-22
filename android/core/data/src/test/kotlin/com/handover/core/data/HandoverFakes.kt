@@ -229,6 +229,7 @@ internal class FakeHandoverRemote : HandoverRemoteDataSource {
     var discrepancyChanges: List<HandoverDiscrepancyDto> = emptyList()
     var assignmentChanges: Outcome<List<AssetAssignmentDto>> = Outcome.Success(emptyList())
     var notifications: List<NotificationDto> = emptyList()
+    var beforeSubmit: suspend () -> Unit = {}
     var submitResult: (SubmitHandoverRequest) -> Outcome<HandoverDto> = { error("unexpected submit") }
     var respondResult: (RespondToHandoverRequest) -> Outcome<HandoverDto> = { error("unexpected respond") }
     var cancelResult: (String) -> Outcome<HandoverDto> = { error("unexpected cancel") }
@@ -279,6 +280,7 @@ internal class FakeHandoverRemote : HandoverRemoteDataSource {
 
     override suspend fun submitHandover(request: SubmitHandoverRequest): Outcome<HandoverDto> {
         calls += "submit:${request.clientId}"
+        beforeSubmit()
         return submitResult(request)
     }
 

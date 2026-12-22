@@ -222,7 +222,7 @@ internal class DefaultHandoverRepository @Inject constructor(
         val current = currentSettings() ?: return Outcome.Failure(AppError.Unauthenticated)
         // Queued commands go first, so the pull brings back the server's version of them.
         syncScheduler.requestPush()
-        return pullSyncer.sync(current.organizationId, covers = false)
+        return pullSyncer.sync(current.organizationId, covers = false, maxAge = PullSyncer.JUST_STARTED)
     }
 
     override suspend fun refreshHandover(handoverId: String): Outcome<Unit> =
@@ -450,8 +450,9 @@ internal class DefaultHandoverRepository @Inject constructor(
             EvidenceFile(localPath, HandoverStoragePaths.photo(organizationId, key, File(localPath).nameWithoutExtension), HandoverFiles.JPEG)
         }
         val signature = response.signaturePng?.let { png ->
-            val localPath = files.writeSignature(key, RECEIVER_SIGNATURE_FILE, png)
-            EvidenceFile(localPath, HandoverStoragePaths.signature(organizationId, key, PartyRole.Receiver), HandoverFiles.PNG)
+            // Its own name for each answer: the file of an answer that was removed stays on the server.
+            val storagePath = HandoverStoragePaths.signature(organizationId, key, PartyRole.Receiver, answerId = ackClientId)
+            EvidenceFile(files.writeSignature(key, storagePath.substringAfterLast('/'), png), storagePath, HandoverFiles.PNG)
         }
         val notes = response.notes?.trim()?.takeIf { it.isNotEmpty() }
         val discrepancies = response.discrepancies.map { line ->
@@ -526,7 +527,11 @@ internal class DefaultHandoverRepository @Inject constructor(
         // be looked up, the cancellation waits for the submission, which is sent with the same id.
         if (handover.id == null && entries.none { it.state == OutboxState.InFlight }) {
             when (val found = findOnServer(clientId)) {
-                is Outcome.Success -> return if (found.value) cancel(clientId, reason) else deleteLocal(clientId)
+                is Outcome.Success -> {
+                    if (!found.value && deleteLocal(clientId, entries.submission())) return Outcome.Success(Unit)
+                    // The server has it, or it was sent just now: then it is cancelled there.
+                    return cancel(clientId, reason)
+                }
                 is Outcome.Failure -> Unit
             }
         }
@@ -555,7 +560,7 @@ internal class DefaultHandoverRepository @Inject constructor(
      * server's version replaces the local one and nothing is queued any more.
      */
     private suspend fun findOnServer(clientId: String): Outcome<Boolean> {
-        val submission = outboxDao.entriesForEntity(clientId).firstOrNull { it.type == OutboxType.SubmitHandover }
+        val submission = outboxDao.entriesForEntity(clientId).submission()
         if (submission?.isOutcomeUnknown != true) return Outcome.Success(false)
         return when (val result = remote.fetchHandoverByClientId(clientId)) {
             is Outcome.Failure -> result
@@ -571,14 +576,24 @@ internal class DefaultHandoverRepository @Inject constructor(
         }
     }
 
-    private suspend fun deleteLocal(clientId: String): Outcome<Unit> {
-        transaction.run {
-            outboxDao.discardForEntity(clientId)
-            dao.deleteHandoverAndChildren(clientId)
+    /**
+     * Deletes a handover that the server does not have, unless its submission is not as [seen] any
+     * more when that was found out: the outbox may have begun to send it since. Returns whether it is gone.
+     */
+    private suspend fun deleteLocal(clientId: String, seen: OutboxEntity?): Boolean {
+        val isDeleted = transaction.run {
+            val isUnchanged = outboxDao.entriesForEntity(clientId).submission() == seen && seen?.state != OutboxState.InFlight
+            if (isUnchanged) {
+                outboxDao.discardForEntity(clientId)
+                dao.deleteHandoverAndChildren(clientId)
+            }
+            isUnchanged
         }
-        files.deleteFolder(clientId)
-        return Outcome.Success(Unit)
+        if (isDeleted) files.deleteFolder(clientId)
+        return isDeleted
     }
+
+    private fun List<OutboxEntity>.submission(): OutboxEntity? = firstOrNull { it.type == OutboxType.SubmitHandover }
 
     override suspend fun retry(key: String) {
         val handover = dao.getHandover(key) ?: return
@@ -593,24 +608,31 @@ internal class DefaultHandoverRepository @Inject constructor(
         val clientId = handover.clientId
         val serverId = handover.id
         if (serverId == null) {
-            // Found there after all: the handover stands, and this device shows it as the server has it.
+            val submission = outboxDao.entriesForEntity(clientId).submission()
             return when (val found = findOnServer(clientId)) {
                 is Outcome.Failure -> found
-                is Outcome.Success -> if (found.value) Outcome.Success(Unit) else deleteLocal(clientId)
+                is Outcome.Success -> when {
+                    // Found there after all: the handover stands, and this device shows it as the server has it.
+                    found.value -> Outcome.Success(Unit)
+                    deleteLocal(clientId, submission) -> Outcome.Success(Unit)
+                    // It is being sent right now: all that is left is to cancel it there.
+                    else -> cancel(clientId, reason = null)
+                }
             }
         }
         // Recorded on the server: go back to the server's version, which must be fetched first.
         return when (val result = remote.fetchHandover(serverId)) {
             is Outcome.Failure -> result
             is Outcome.Success -> {
-                val hadAnswer = outboxDao.entriesForEntity(clientId).any { it.type == OutboxType.RespondToHandover }
+                val answer = outboxDao.entriesForEntity(clientId).firstOrNull { it.type == OutboxType.RespondToHandover }
+                val signature = answer?.let { json.decodeFromString(RespondToHandoverPayload.serializer(), it.payload) }?.request?.signaturePath
                 transaction.run {
                     outboxDao.discardForEntity(clientId)
                     val dto = result.value
                     if (dto == null) dao.deleteHandoverAndChildren(clientId) else writer.storeRpcResult(dto, stillPending = false)
                 }
                 // Else a later answer, perhaps from another device, would show this signature.
-                if (hadAnswer) files.delete(files.existing(clientId, RECEIVER_SIGNATURE_FILE))
+                signature?.let { files.delete(files.existing(clientId, it.substringAfterLast('/'))) }
                 Outcome.Success(Unit)
             }
         }
@@ -744,7 +766,6 @@ internal class DefaultHandoverRepository @Inject constructor(
 
     private companion object {
         const val SENDER_SIGNATURE_FILE = "sender.png"
-        const val RECEIVER_SIGNATURE_FILE = "receiver.png"
         const val REVIEW_STEP = 3
         const val DOWNLOADED_PREFIX = "server-"
         val URL_LIFETIME = 10.minutes

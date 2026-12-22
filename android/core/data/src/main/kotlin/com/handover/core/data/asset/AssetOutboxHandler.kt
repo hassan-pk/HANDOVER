@@ -46,6 +46,14 @@ internal class AssetOutboxHandler @Inject constructor(
     override suspend fun onFailed(entry: OutboxEntity, code: String) {
         val assetKey = entry.entityKey ?: return
         outbox.photoOf(entry)?.let { assetDao.setPhotoSyncState(it, RowSyncState.Failed, code) }
+        settle(assetKey)
+    }
+
+    override suspend fun onRequeued(entry: OutboxEntity) {
+        settle(entry.entityKey ?: return)
+    }
+
+    private suspend fun settle(assetKey: String) {
         outbox.settle(assetKey)
         val (state, error) = outbox.stateOf(assetKey)
         assetDao.setAssetSyncState(assetKey, state, error)
@@ -99,17 +107,18 @@ internal class AssetOutboxHandler @Inject constructor(
     private suspend fun uploadPhoto(entry: OutboxEntity, payload: PhotoPayload): HandlerResult {
         val asset = assetDao.getAsset(payload.assetKey) ?: return discardPhotoFile(payload)
         val id = asset.id ?: return HandlerResult.Retry("asset not created yet")
-        val photo = assetDao.getPhoto(payload.fileName) ?: return discardPhotoFile(payload)
+        val photo = assetDao.getPhoto(payload.fileName) ?: return discardPhotoFile(payload).also { updateAssetState(entry) }
         val storagePath = storagePath(payload.organizationId, id, payload.fileName)
         // Already uploaded and moved out of the outbox by an earlier, interrupted attempt.
-        if (photo.serverId != null) return HandlerResult.Done
+        if (photo.serverId != null) return done(entry)
         val localPath = payload.localPath ?: photo.localPath
         val bytes = localPath?.let { photoFiles.read(it) } ?: return HandlerResult.Fail(CODE_FILE_MISSING, payload.fileName)
         return when (val result = remote.uploadPhoto(storagePath, bytes)) {
             is Outcome.Failure -> OutboxErrorPolicy.classify(result.error, entry.attempts)
             is Outcome.Success -> {
-                assetDao.upsertPhoto(photo.copy(storagePath = storagePath))
-                HandlerResult.Done
+                // Only this column: the user may have discarded the photo during the upload, and it must not come back.
+                assetDao.setPhotoStoragePath(payload.fileName, storagePath)
+                done(entry)
             }
         }
     }
@@ -117,11 +126,13 @@ internal class AssetOutboxHandler @Inject constructor(
     private suspend fun addPhoto(entry: OutboxEntity, payload: PhotoPayload): HandlerResult {
         val asset = assetDao.getAsset(payload.assetKey) ?: return discardPhotoFile(payload)
         val id = asset.id ?: return HandlerResult.Retry("asset not created yet")
-        val photo = assetDao.getPhoto(payload.fileName) ?: return HandlerResult.Done
+        val sent = assetDao.getPhoto(payload.fileName) ?: return done(entry)
         val storagePath = storagePath(payload.organizationId, id, payload.fileName)
         return when (val result = remote.insertPhoto(payload.organizationId, id, storagePath, payload.isPrimary)) {
             is Outcome.Failure -> OutboxErrorPolicy.classify(result.error, entry.attempts)
             is Outcome.Success -> {
+                // Discarded in the meantime: the server has it all the same, but its file is gone from here.
+                val photo = assetDao.getPhoto(payload.fileName) ?: sent.copy(localPath = null)
                 // Confirmed: the file leaves the outbox and becomes the cached copy of the server's photo.
                 val cached = photo.localPath?.let { photoFiles.promote(it, storagePath) } ?: photo.localPath
                 assetDao.upsertPhoto(
@@ -135,14 +146,13 @@ internal class AssetOutboxHandler @Inject constructor(
                     ),
                 )
                 if (result.value.isPrimary) assetDao.setPrimaryPhoto(payload.assetKey, payload.fileName)
-                updateAssetState(entry)
-                HandlerResult.Done
+                done(entry)
             }
         }
     }
 
     private suspend fun deletePhoto(entry: OutboxEntity, payload: PhotoPayload): HandlerResult {
-        val photo = assetDao.getPhoto(payload.fileName) ?: return HandlerResult.Done
+        val photo = assetDao.getPhoto(payload.fileName) ?: return done(entry)
         photo.serverId?.let { serverId ->
             when (val result = remote.deletePhoto(serverId)) {
                 is Outcome.Failure -> return OutboxErrorPolicy.classify(result.error, entry.attempts)
@@ -158,25 +168,28 @@ internal class AssetOutboxHandler @Inject constructor(
         }
         assetDao.deletePhoto(photo.fileName)
         photoFiles.delete(photo.localPath)
-        updateAssetState(entry)
-        return HandlerResult.Done
+        return done(entry)
     }
 
     private suspend fun setPrimaryPhoto(entry: OutboxEntity, payload: PhotoPayload): HandlerResult {
-        val photo = assetDao.getPhoto(payload.fileName) ?: return HandlerResult.Done
+        val photo = assetDao.getPhoto(payload.fileName) ?: return done(entry)
         val serverId = photo.serverId ?: return HandlerResult.Retry("photo not uploaded yet")
         return when (val result = remote.setPrimaryPhoto(serverId)) {
             is Outcome.Failure -> OutboxErrorPolicy.classify(result.error, entry.attempts)
             is Outcome.Success -> {
                 assetDao.setPhotoSyncState(photo.fileName, RowSyncState.Recorded, null)
-                updateAssetState(entry)
-                HandlerResult.Done
+                done(entry)
             }
         }
     }
 
     private suspend fun discardPhotoFile(payload: PhotoPayload): HandlerResult {
         photoFiles.delete(payload.localPath)
+        return HandlerResult.Done
+    }
+
+    private suspend fun done(entry: OutboxEntity): HandlerResult {
+        updateAssetState(entry)
         return HandlerResult.Done
     }
 

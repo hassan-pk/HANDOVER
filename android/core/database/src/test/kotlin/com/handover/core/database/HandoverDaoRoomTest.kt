@@ -35,7 +35,7 @@ class HandoverDaoRoomTest {
         db.assetDao().upsertAsset(
             AssetEntity(
                 clientId = "a1", id = "srv-a1", organizationId = "o1", assetTag = "AST-1", name = "Dell XPS 13", category = "Laptop", brand = null, model = null,
-                serialNumber = null, description = null, condition = "good", status = "available", locationId = null, departmentId = null, qrToken = null,
+                serialNumber = "SN-77", description = null, condition = "good", status = "available", locationId = null, departmentId = null, qrToken = null,
                 createdAt = 1, updatedAt = 1, archivedAt = null, syncState = RowSyncState.Recorded, syncError = null,
             ),
         )
@@ -46,6 +46,7 @@ class HandoverDaoRoomTest {
 
         val rows = dao.observeHandovers("o1").first().associateBy { it.handover.clientId }
         assertEquals(Triple("Laptop", 2, 1), rows.getValue("h1").run { Triple(assetCategory, problemCount, openProblemCount) })
+        assertEquals("SN-77", rows.getValue("h1").assetSerialNumber)
         assertEquals(Triple(null, 0, 0), rows.getValue("h2").run { Triple(assetCategory, problemCount, openProblemCount) })
     }
 }

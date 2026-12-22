@@ -8,6 +8,7 @@ import com.handover.core.data.FakeAssetRemote
 import com.handover.core.data.FakeHandoverRemote
 import com.handover.core.data.FakeOrganizationRemote
 import com.handover.core.data.FakePhotoFileStore
+import com.handover.core.data.FakeSessionGate
 import com.handover.core.data.FakeSyncScheduler
 import com.handover.core.data.asset.AssetOutboxHandler
 import com.handover.core.data.asset.DefaultAssetRepository
@@ -22,6 +23,7 @@ import com.handover.core.model.MemberRole
 import com.handover.core.network.model.AssetDto
 import com.handover.core.network.model.AssetPhotoDto
 import com.handover.core.network.remote.AssetRemoteDataSource
+import com.handover.core.network.session.SessionGate
 import com.handover.core.testing.FakeClock
 import com.handover.core.testing.SequentialIdGenerator
 import com.handover.core.testing.data.FakeOrganizationRepository
@@ -36,8 +38,12 @@ import kotlinx.serialization.json.jsonPrimitive
  * The production sync stack — [DefaultAssetRepository], [OutboxProcessor] with the real
  * [AssetOutboxHandler], [PullSyncer] — on a real in-memory Room database. Only the server
  * ([FakeAssetRemote]) and the file store are fakes. Every remote call is logged in [calls].
+ * With a [connection], requests and the session come from there instead.
  */
-internal class RoomSyncHarness(role: MemberRole = MemberRole.Manager) {
+internal class RoomSyncHarness(
+    role: MemberRole = MemberRole.Manager,
+    connection: Pair<AssetRemoteDataSource, SessionGate>? = null,
+) {
     val db: HandoverDatabase = Room.inMemoryDatabaseBuilder(ApplicationProvider.getApplicationContext(), HandoverDatabase::class.java)
         .allowMainThreadQueries()
         .build()
@@ -48,7 +54,7 @@ internal class RoomSyncHarness(role: MemberRole = MemberRole.Manager) {
     }
     val server = FakeAssetRemote()
     val calls = mutableListOf<String>()
-    val remote: AssetRemoteDataSource = RecordingRemote(server, calls)
+    val remote: AssetRemoteDataSource = connection?.first ?: RecordingRemote(server, calls)
     val files = FakePhotoFileStore()
     val scheduler = FakeSyncScheduler()
     val clock = FakeClock(Instant.parse("2026-12-11T10:00:00Z"))
@@ -57,8 +63,15 @@ internal class RoomSyncHarness(role: MemberRole = MemberRole.Manager) {
     val assetDao = db.assetDao()
     val cursorDao = db.syncCursorDao()
     val handoverRemote = FakeHandoverRemote()
+
+    /** Happens once, before the next transaction: what the outbox does while the user does something else. */
+    var beforeTransaction: suspend () -> Unit = {}
     val transaction = object : TransactionRunner {
-        override suspend fun <T> run(block: suspend () -> T): T = db.withTransaction { block() }
+        override suspend fun <T> run(block: suspend () -> T): T {
+            val before = beforeTransaction.also { beforeTransaction = {} }
+            before()
+            return db.withTransaction { block() }
+        }
     }
     val pullSyncer = PullSyncer(
         remote, FakeOrganizationRemote(), assetDao, db.locationDao(), db.organizationDao(), db.syncCursorDao(), files,
@@ -72,7 +85,8 @@ internal class RoomSyncHarness(role: MemberRole = MemberRole.Manager) {
         organizations, assetDao, db.locationDao(), outboxDao, remote, pullSyncer, scheduler, files, transaction, cursorDao, clock,
         SequentialIdGenerator(), json,
     )
-    val processor = OutboxProcessor(outboxDao, AssetOutboxHandler(remote, assetDao, outboxDao, files, json), transaction, clock)
+    val sessions = FakeSessionGate()
+    val processor = OutboxProcessor(outboxDao, AssetOutboxHandler(remote, assetDao, outboxDao, files, json), transaction, connection?.second ?: sessions, clock)
 
     /** The server accepts `create_asset` and answers with its row (id `srv-<n>`), as on a replay. */
     fun serverAcceptsCreates() {

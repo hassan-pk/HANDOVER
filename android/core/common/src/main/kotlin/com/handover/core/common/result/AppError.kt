@@ -17,8 +17,11 @@ sealed interface AppError {
     /** A business rule rejected the request. */
     data class Rule(val code: RuleCode, val detail: String? = null) : AppError
 
-    /** Anything unexpected. [cause] is kept for logging, never shown to the user. */
-    data class Unexpected(val cause: Throwable? = null) : AppError
+    /**
+     * Anything unexpected. [cause] is kept for logging, never shown to the user. With [isTemporary]
+     * the server was down or busy, which says nothing about the request.
+     */
+    data class Unexpected(val cause: Throwable? = null, val isTemporary: Boolean = false) : AppError
 }
 
 /** Error codes raised by the backend RPC functions. Unknown codes map to [Unknown]. */

@@ -10,6 +10,8 @@ import com.handover.core.data.sync.OutboxErrorPolicy
 import com.handover.core.database.asset.RowSyncState
 import com.handover.core.database.outbox.OutboxState
 import com.handover.core.database.outbox.OutboxType
+import com.handover.core.model.AssetCondition
+import com.handover.core.model.toDraft
 import com.handover.core.model.AssetDraft
 import com.handover.core.model.AssetStatus
 import com.handover.core.model.SyncState
@@ -404,5 +406,139 @@ class OutboxRecoveryRoomTest {
 
         assertNotNull(asset(key).id)
         assertFalse(entries(key).any { it.type == OutboxType.CreateAsset })
+    }
+
+    // ── Sent without a session by an earlier version ─────────────────────────
+
+    @Test
+    fun workThatAnEarlierVersionSentWithoutASessionIsSentAgain() = runTest {
+        val key = create(photos = 1)
+        val entry = entries(key).first()
+        h.outboxDao.markInFlight(entry.clientId, 1)
+        h.outboxDao.markFailed(entry.clientId, "NOT_AUTHORIZED", null, 2)
+        h.assetDao.setAssetSyncState(key, RowSyncState.Failed, "NOT_AUTHORIZED")
+        h.serverAcceptsCreates()
+
+        h.processor.drain()
+
+        assertEquals(1, h.server.createCalls.size)
+        assertEquals(1, h.server.insertedPhotos.size)
+        assertTrue(entries(key).isEmpty())
+        assertEquals(SyncState.Recorded, asset(key).syncState)
+    }
+
+    @Test
+    fun aRealRefusalIsNotSentAgainByItself() = runTest {
+        create()
+        // Even when the server gives no reason.
+        h.server.createResult = { Outcome.Failure(AppError.Rule(RuleCode.NotAuthorized)) }
+        repeat(3) { h.processor.drain() }
+        assertEquals(1, h.server.createCalls.size)
+
+        // An edit does not go through a function: there a missing right looks the same.
+        recordedAsset()
+        h.server.updateResult = Outcome.Success(null)
+        h.repository.updateAsset(key, stored.copy(name = "New name"))
+        h.processor.drain()
+        val edit = entries(key).single()
+        h.outboxDao.markFailed(edit.clientId, "NOT_AUTHORIZED", null, 2)
+        h.processor.drain()
+        assertEquals(1, h.server.updateCalls.size)
+    }
+
+    // ── Discard during an upload ─────────────────────────────────────────────
+
+    @Test
+    fun discardingWhileAPhotoIsUploadedLeavesNothingBehind() = runTest {
+        recordedAsset()
+        h.server.updateResult = Outcome.Failure(AppError.Rule(RuleCode.AssetTagTaken))
+        h.repository.updateAsset(key, stored.copy(assetTag = "TAKEN"))
+        h.repository.addPhoto(key, File("/cache/p.jpg"))
+        for (upload in listOf(Outcome.Success(Unit), Outcome.Failure(AppError.Network))) {
+            h.server.uploadResult = upload
+            h.server.onUpload = { h.repository.discardLocalChanges(key) }
+
+            h.processor.drain()
+            h.server.onUpload = {}
+            h.processor.drain()
+
+            assertTrue(entries(key).isEmpty())
+            assertEquals(SyncState.Recorded, asset(key).syncState)
+            assertTrue(h.repository.observeAssetDetails(key).first()!!.photos.isEmpty())
+            // And once more, with an upload that fails.
+            h.repository.addPhoto(key, File("/cache/p.jpg"))
+        }
+    }
+
+    // ── Values that are newer than the form ──────────────────────────────────
+
+    @Test
+    fun aFormThatWasOpenForLongSendsOnlyWhatTheUserChanged() = runTest {
+        recordedAsset()
+        val opened = asset(key).toDraft()
+        h.server.assets = listOf(assetDto("a1", updatedAt = "2026-12-11T09:30:00+00:00").copy(condition = "damaged", brand = "Dell"))
+        h.pullSyncer.sync("org-1")
+
+        h.repository.updateAsset(key, opened.copy(name = "New name"), status = null, openedWith = opened)
+        h.processor.drain()
+
+        assertEquals(setOf("name"), h.server.updateCalls.single().second.keys)
+        assertEquals("New name", asset(key).name)
+        assertEquals(AssetCondition.Damaged, asset(key).condition)
+        assertEquals("Dell", asset(key).brand)
+    }
+
+    @Test
+    fun aValueTheUserClearedIsSent() = runTest {
+        h.server.assets = listOf(assetDto("a1").copy(brand = "Dell"))
+        h.pullSyncer.sync("org-1")
+        val opened = asset(key).toDraft()
+
+        h.repository.updateAsset(key, opened.copy(brand = null, condition = AssetCondition.Poor), status = null, openedWith = opened)
+        h.processor.drain()
+
+        assertEquals(setOf("brand", "condition"), h.server.updateCalls.single().second.keys)
+    }
+
+    // ── Withdrawn at the moment it is sent ───────────────────────────────────
+
+    @Test
+    fun aNewAssetThatBeginsToBeSentWhileItIsDiscardedStays() = runTest {
+        val key = create()
+        h.serverAcceptsCreates()
+        h.beforeTransaction = { h.outboxDao.markInFlight(entries(key).single().clientId, 1) }
+
+        assertTrue(h.repository.discardLocalChanges(key) is Outcome.Failure)
+        assertEquals("nothing is dropped", 1, entries(key).size)
+
+        h.processor.drain()
+        assertEquals(SyncState.Recorded, asset(key).syncState)
+    }
+
+    @Test
+    fun aNewAssetThatWasSentWhileItIsDiscardedStays() = runTest {
+        val key = create()
+        h.serverAcceptsCreates()
+        h.beforeTransaction = { h.processor.drain() }
+
+        assertTrue(h.repository.discardLocalChanges(key) is Outcome.Failure)
+
+        assertEquals("srv-$key", asset(key).id)
+        assertEquals(SyncState.Recorded, asset(key).syncState)
+    }
+
+    @Test
+    fun aPhotoThatBeginsToBeSentWhileItIsRemovedIsDeletedOnTheServer() = runTest {
+        recordedAsset()
+        h.repository.addPhoto(key, File("/cache/p.jpg"))
+        val photo = h.repository.observeAssetDetails(key).first()!!.photos.single()
+        h.beforeTransaction = { h.outboxDao.markInFlight(entries(key).first().clientId, 1) }
+
+        h.repository.removePhoto(key, photo.key)
+        assertEquals(listOf(OutboxType.UploadFile, OutboxType.AddAssetPhoto, OutboxType.DeleteAssetPhoto), entries(key).map { it.type })
+
+        h.processor.drain()
+        assertTrue(entries(key).isEmpty())
+        assertTrue(h.repository.observeAssetDetails(key).first()!!.photos.isEmpty())
     }
 }

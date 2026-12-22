@@ -11,6 +11,7 @@ import com.handover.core.database.asset.RowSyncState
 import com.handover.core.database.handover.HandoverDao
 import com.handover.core.database.outbox.OutboxDao
 import com.handover.core.database.outbox.OutboxEntity
+import com.handover.core.database.outbox.OutboxState
 import com.handover.core.database.outbox.OutboxType
 import com.handover.core.model.HandoverStatus
 import com.handover.core.network.model.HandoverDto
@@ -63,6 +64,12 @@ internal class HandoverOutboxHandler @Inject constructor(
         // A refused answer does not hold back the cancellation made after it.
         if (cancellation != null && queued.none { it.type == OutboxType.SubmitHandover }) outboxDao.update(cancellation.copy(dependsOn = null))
         dao.setSyncState(key, RowSyncState.Failed, code)
+    }
+
+    override suspend fun onRequeued(entry: OutboxEntity) {
+        val key = entry.entityKey ?: return
+        val refused = outboxDao.entriesForEntity(key).firstOrNull { it.state == OutboxState.Failed }
+        dao.setSyncState(key, if (refused == null) RowSyncState.Pending else RowSyncState.Failed, refused?.errorCode)
     }
 
     private suspend fun upload(entry: OutboxEntity, payload: HandoverFilePayload): HandlerResult {

@@ -3,7 +3,9 @@ package com.handover.core.network.remote
 import android.content.Intent
 import com.handover.core.common.result.Outcome
 import com.handover.core.network.NetworkConfig
+import com.handover.core.network.di.PublicClient
 import com.handover.core.network.error.safeCall
+import com.handover.core.network.session.SessionKeeper
 import dagger.Lazy
 import io.github.jan.supabase.SupabaseClient
 import io.github.jan.supabase.auth.Auth
@@ -13,11 +15,9 @@ import io.github.jan.supabase.auth.handleDeeplinks
 import io.github.jan.supabase.auth.providers.Google
 import io.github.jan.supabase.auth.providers.builtin.Email
 import io.github.jan.supabase.auth.providers.builtin.IDToken
-import io.github.jan.supabase.auth.status.SessionStatus
 import javax.inject.Inject
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.flowOf
-import kotlinx.coroutines.flow.mapNotNull
 import kotlinx.serialization.json.buildJsonObject
 import kotlinx.serialization.json.put
 
@@ -27,7 +27,8 @@ import kotlinx.serialization.json.put
  */
 internal class SupabaseAuthRemoteDataSource @Inject constructor(
     private val config: NetworkConfig,
-    private val client: Lazy<SupabaseClient>,
+    @param:PublicClient private val client: Lazy<SupabaseClient>,
+    private val keeper: SessionKeeper,
 ) : AuthRemoteDataSource {
 
     private val auth: Auth get() = client.get().auth
@@ -38,20 +39,7 @@ internal class SupabaseAuthRemoteDataSource @Inject constructor(
         get() = if (!isConfigured) {
             flowOf(RemoteSession.SignedOut)
         } else {
-            auth.sessionStatus.mapNotNull { status ->
-                when (status) {
-                    is SessionStatus.Initializing -> RemoteSession.Initializing
-                    is SessionStatus.NotAuthenticated -> RemoteSession.SignedOut
-                    is SessionStatus.Authenticated -> {
-                        val user = status.session.user ?: auth.currentUserOrNull()
-                        user?.let { RemoteSession.SignedIn(it.id, it.email) }
-                    }
-                    // The refresh failed (usually offline) but the session is kept: stay signed in.
-                    is SessionStatus.RefreshFailure ->
-                        auth.currentUserOrNull()?.let { RemoteSession.SignedIn(it.id, it.email) }
-                            ?: RemoteSession.SignedOut
-                }
-            }
+            keeper.session
         }
 
     override suspend fun signUp(fullName: String, email: String, password: String): Outcome<Boolean> = safeCall {
@@ -87,15 +75,12 @@ internal class SupabaseAuthRemoteDataSource @Inject constructor(
     }
 
     override suspend fun updatePassword(newPassword: String): Outcome<Unit> = safeCall {
+        // The library needs a valid session for this, and refreshes an expired one only in the foreground.
+        keeper.accessToken()
         auth.updateUser { password = newPassword }
     }
 
-    override suspend fun signOut(): Outcome<Unit> {
-        val result = safeCall { auth.signOut() }
-        // signOut() may fail before clearing the local session (e.g. offline): never leave it behind.
-        safeCall { auth.clearSession() }
-        return result
-    }
+    override suspend fun signOut(): Outcome<Unit> = keeper.signOut()
 
     override fun handleDeepLink(intent: Intent) {
         if (isConfigured) client.get().handleDeeplinks(intent)

@@ -182,6 +182,7 @@ internal fun HandoverWithNames.toModel(): Handover = with(handover) {
         syncState = syncState.toModel(),
         syncErrorCode = syncError,
         assetCategory = assetCategory,
+        assetSerialNumber = assetSerialNumber,
         problemCount = problemCount,
         openProblemCount = openProblemCount,
     )

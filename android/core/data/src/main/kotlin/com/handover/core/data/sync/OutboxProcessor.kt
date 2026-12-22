@@ -1,12 +1,13 @@
 package com.handover.core.data.sync
 
 import com.handover.core.common.result.AppError
-import com.handover.core.common.result.RuleCode
+import com.handover.core.common.result.Outcome
 import com.handover.core.common.time.Clock
 import com.handover.core.database.TransactionRunner
 import com.handover.core.database.outbox.OutboxDao
 import com.handover.core.database.outbox.OutboxEntity
 import com.handover.core.database.outbox.OutboxState
+import com.handover.core.network.session.SessionGate
 import javax.inject.Inject
 import javax.inject.Singleton
 import kotlinx.coroutines.sync.Mutex
@@ -17,8 +18,11 @@ sealed interface HandlerResult {
     /** The server confirmed it; the entry is removed. */
     data object Done : HandlerResult
 
-    /** A transient failure: the entry stays queued and the drain stops until the next attempt. */
-    data class Retry(val message: String?) : HandlerResult
+    /**
+     * A transient failure: the entry stays queued and the drain stops until the next attempt. Without
+     * a session ([wasSent] is false) the server cannot have recorded it, and the attempt does not count.
+     */
+    data class Retry(val message: String?, val wasSent: Boolean = true) : HandlerResult
 
     /** The server refused it for good. The entry and everything depending on it wait for the user. */
     data class Fail(val code: String, val message: String?) : HandlerResult
@@ -30,6 +34,9 @@ interface OutboxHandler {
 
     /** Records a permanent failure on the local rows the entry was changing. */
     suspend fun onFailed(entry: OutboxEntity, code: String)
+
+    /** The opposite: the entry was not refused after all and waits to be sent again. */
+    suspend fun onRequeued(entry: OutboxEntity) = Unit
 }
 
 /** How a failed request is treated (proposal §1.7: transient → retry; rule → failed, never dropped). */
@@ -42,11 +49,12 @@ object OutboxErrorPolicy {
 
     fun classify(error: AppError, attempts: Int): HandlerResult = when (error) {
         AppError.Network -> HandlerResult.Retry("network")
-        // The session is refreshed in the background; try again once it is.
-        AppError.Unauthenticated -> HandlerResult.Retry("unauthenticated")
-        is AppError.Rule -> HandlerResult.Fail(error.code.wireValue.takeIf { error.code != RuleCode.Unknown } ?: RuleCode.Unknown.wireValue, error.detail)
+        // No session, or one the server does not know: nothing was recorded. Try again with a new one.
+        AppError.Unauthenticated -> HandlerResult.Retry("unauthenticated", wasSent = false)
+        // Always with a text: a refusal without one is from a version that sent queued work without a session.
+        is AppError.Rule -> HandlerResult.Fail(error.code.wireValue, error.detail?.takeIf { it != "null" } ?: error.code.wireValue)
         is AppError.Auth -> HandlerResult.Fail(CODE_AUTH, null)
-        is AppError.Unexpected -> if (attempts >= MAX_UNEXPECTED_ATTEMPTS) {
+        is AppError.Unexpected -> if (attempts >= MAX_UNEXPECTED_ATTEMPTS && !error.isTemporary) {
             HandlerResult.Fail(CODE_UNEXPECTED, error.cause?.message)
         } else {
             HandlerResult.Retry(error.cause?.message)
@@ -68,44 +76,67 @@ enum class DrainResult {
 
     /** A transient failure stopped the drain; try again later with backoff. */
     RetryLater,
+
+    /** Nobody is signed in, or the session cannot be refreshed now: what is left was not touched. */
+    NoSession,
 }
 
 /**
  * Drains the outbox in order: oldest first, an entry only after the entry it depends on is
- * confirmed. One drain at a time.
+ * confirmed. One drain at a time. Nothing is sent, and no attempt counted, without a valid session.
  */
 @Singleton
 class OutboxProcessor @Inject internal constructor(
     private val outboxDao: OutboxDao,
     private val handler: OutboxHandler,
     private val transaction: TransactionRunner,
+    private val sessions: SessionGate,
     private val clock: Clock,
 ) {
     private val mutex = Mutex()
 
-    suspend fun drain(): DrainResult = mutex.withLock { drainLocked() }
+    /** [onAnswered] is called for each entry the server confirmed or refused. */
+    suspend fun drain(onAnswered: () -> Unit = {}): DrainResult = mutex.withLock { drainLocked(onAnswered) }
 
-    private suspend fun drainLocked(): DrainResult {
+    private suspend fun drainLocked(onAnswered: () -> Unit): DrainResult {
         // Only one drain runs at a time, so anything in flight now was interrupted by process death.
         outboxDao.resetInFlight()
+        requeueRefusedWithoutSession()
         while (true) {
             val batch = outboxDao.nextReady(BATCH_SIZE)
             if (batch.isEmpty()) return DrainResult.Drained
             for (entry in batch) {
+                // For each entry: a drain with photos can outlast the session.
+                if (sessions.ensureSession() is Outcome.Failure) return DrainResult.NoSession
                 outboxDao.markInFlight(entry.clientId, now())
                 // Read again: the user may have dropped or changed it since the batch was read.
                 val attempt = outboxDao.get(entry.clientId) ?: continue
                 when (val result = handler.handle(attempt)) {
-                    HandlerResult.Done -> outboxDao.delete(entry.clientId)
+                    HandlerResult.Done -> outboxDao.delete(entry.clientId).also { onAnswered() }
                     is HandlerResult.Retry -> {
-                        outboxDao.markRetry(entry.clientId, result.message, now())
+                        if (result.wasSent) {
+                            outboxDao.markRetry(entry.clientId, result.message, now())
+                        } else {
+                            outboxDao.markNotSent(entry.clientId, now())
+                        }
                         return DrainResult.RetryLater
                     }
                     is HandlerResult.Fail -> transaction.run {
                         outboxDao.markFailed(entry.clientId, result.code, result.message, now())
                         handler.onFailed(attempt, result.code)
-                    }
+                    }.also { onAnswered() }
                 }
+            }
+        }
+    }
+
+    /** Work of an earlier version, see [OutboxDao.refusedWithoutSession]. It is found once: refusals always have a text now. */
+    private suspend fun requeueRefusedWithoutSession() {
+        for (entry in outboxDao.refusedWithoutSession()) {
+            transaction.run {
+                val again = entry.copy(state = OutboxState.Pending, attempts = 0, errorCode = null, errorMessage = null, updatedAt = now())
+                outboxDao.update(again)
+                handler.onRequeued(again)
             }
         }
     }

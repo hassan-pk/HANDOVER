@@ -63,6 +63,13 @@ interface AssetRepository {
     /** Queues the fields of [draft] that differ from the stored asset. [status] changes too when given. */
     suspend fun updateAsset(key: String, draft: AssetDraft, status: AssetStatus? = null): Outcome<Unit>
 
+    /**
+     * Queues only the fields of [draft] that differ from [openedWith], what the form showed before
+     * the user changed anything: a value that is newer than the form stays as it is.
+     */
+    suspend fun updateAsset(key: String, draft: AssetDraft, status: AssetStatus?, openedWith: AssetDraft): Outcome<Unit> =
+        updateAsset(key, draft, status)
+
     suspend fun archive(key: String): Outcome<Unit>
 
     suspend fun restore(key: String): Outcome<Unit>
@@ -90,7 +97,7 @@ interface AssetRepository {
 
     /**
      * Drops the asset's unsent changes and goes back to the server's version, which is read first:
-     * when that fails, nothing is dropped.
+     * when that fails, or a new asset is being sent at this moment, nothing is dropped.
      */
     suspend fun discardLocalChanges(key: String): Outcome<Unit>
 }

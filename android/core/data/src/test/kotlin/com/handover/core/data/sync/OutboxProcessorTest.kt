@@ -1,9 +1,11 @@
 package com.handover.core.data.sync
 
 import com.handover.core.common.result.AppError
+import com.handover.core.common.result.Outcome
 import com.handover.core.common.result.RuleCode
 import com.handover.core.data.DirectTransactionRunner
 import com.handover.core.data.FakeOutboxDao
+import com.handover.core.data.FakeSessionGate
 import com.handover.core.database.outbox.OutboxEntity
 import com.handover.core.database.outbox.OutboxState
 import com.handover.core.database.outbox.OutboxType
@@ -29,7 +31,8 @@ class OutboxProcessorTest {
             failedReported += entry.clientId to code
         }
     }
-    private val processor = OutboxProcessor(dao, handler, DirectTransactionRunner, FakeClock())
+    private val sessions = FakeSessionGate()
+    private val processor = OutboxProcessor(dao, handler, DirectTransactionRunner, sessions, FakeClock())
 
     private suspend fun enqueue(id: String, createdAt: Long, dependsOn: String? = null) {
         dao.enqueue(OutboxEntity(id, OutboxType.UpdateAsset, "{}", dependsOn, entityKey = "asset", createdAt = createdAt, updatedAt = createdAt))
@@ -99,5 +102,50 @@ class OutboxProcessorTest {
             OutboxErrorPolicy.CODE_UNEXPECTED,
             (OutboxErrorPolicy.classify(AppError.Unexpected(), OutboxErrorPolicy.MAX_UNEXPECTED_ATTEMPTS) as HandlerResult.Fail).code,
         )
+    }
+
+    @Test
+    fun `nothing is sent or counted without a session`() = runTest {
+        enqueue("a", 1)
+        sessions.result = Outcome.Failure(AppError.Network)
+        repeat(9) { assertEquals(DrainResult.NoSession, processor.drain()) }
+        assertTrue(handled.isEmpty())
+        assertEquals(0, dao.entries.getValue("a").attempts)
+
+        sessions.result = Outcome.Success(Unit)
+        assertEquals(DrainResult.Drained, processor.drain())
+        assertEquals(listOf("a"), handled)
+    }
+
+    @Test
+    fun `an attempt the server turned away for its session does not count`() = runTest {
+        enqueue("a", 1)
+        results = mapOf("a" to OutboxErrorPolicy.classify(AppError.Unauthenticated, 1))
+
+        repeat(9) { assertEquals(DrainResult.RetryLater, processor.drain()) }
+
+        val entry = dao.entries.getValue("a")
+        assertEquals(OutboxState.Pending to 0, entry.state to entry.attempts)
+        assertTrue(!entry.isOutcomeUnknown)
+    }
+
+    @Test
+    fun `a server that is down is tried again for as long as it takes`() {
+        val down = AppError.Unexpected(isTemporary = true)
+        assertTrue(OutboxErrorPolicy.classify(down, 100) is HandlerResult.Retry)
+    }
+
+    @Test
+    fun `the caller learns whether the server answered anything`() = runTest {
+        var answers = 0
+        processor.drain { answers++ }
+        assertEquals(0, answers)
+
+        enqueue("a", 1)
+        enqueue("b", 2)
+        enqueue("c", 3)
+        results = mapOf("b" to HandlerResult.Fail("ASSET_TAG_TAKEN", "taken"), "c" to HandlerResult.Retry("offline"))
+        processor.drain { answers++ }
+        assertEquals(2, answers)
     }
 }

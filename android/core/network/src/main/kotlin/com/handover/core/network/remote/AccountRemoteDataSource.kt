@@ -2,6 +2,7 @@ package com.handover.core.network.remote
 
 import com.handover.core.common.result.AppError
 import com.handover.core.common.result.Outcome
+import com.handover.core.network.di.SignedInClient
 import com.handover.core.network.error.ErrorMapper
 import com.handover.core.network.error.safeCall
 import com.handover.core.network.model.DeleteAccountResponse
@@ -30,7 +31,7 @@ interface AccountRemoteDataSource {
 }
 
 internal class SupabaseAccountRemoteDataSource @Inject constructor(
-    private val client: Lazy<SupabaseClient>,
+    @param:SignedInClient private val client: Lazy<SupabaseClient>,
     private val json: Json,
 ) : AccountRemoteDataSource {
 

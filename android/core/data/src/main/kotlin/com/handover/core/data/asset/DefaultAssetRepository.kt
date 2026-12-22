@@ -21,6 +21,7 @@ import com.handover.core.database.outbox.OutboxState
 import com.handover.core.database.outbox.OutboxType
 import com.handover.core.database.sync.SyncCursorDao
 import com.handover.core.model.Asset
+import com.handover.core.model.AssetCondition
 import com.handover.core.model.AssetDetails
 import com.handover.core.model.AssetDraft
 import com.handover.core.model.AssetFilter
@@ -117,7 +118,7 @@ internal class DefaultAssetRepository @Inject constructor(
         val organizationId = activeMembership()?.organizationId ?: return Outcome.Failure(AppError.Unauthenticated)
         // Queued changes go first, so the pull brings back the server's version of them.
         syncScheduler.requestPush()
-        return pullSyncer.sync(organizationId, covers = false)
+        return pullSyncer.sync(organizationId, covers = false, maxAge = PullSyncer.JUST_STARTED)
     }
 
     override suspend fun createAsset(draft: AssetDraft, photos: List<File>): Outcome<String> {
@@ -208,6 +209,27 @@ internal class DefaultAssetRepository @Inject constructor(
         return queueUpdate(updated, changes)
     }
 
+    override suspend fun updateAsset(key: String, draft: AssetDraft, status: AssetStatus?, openedWith: AssetDraft): Outcome<Unit> {
+        val asset = assetDao.getAsset(key) ?: return assetNotFound()
+        fun <T> changed(entered: T, opened: T, stored: T): T = if (entered == opened) stored else entered
+        val merged = AssetDraft(
+            name = changed(draft.name, openedWith.name, asset.name),
+            category = changed(draft.category, openedWith.category, asset.category),
+            assetTag = changed(draft.assetTag, openedWith.assetTag, asset.assetTag),
+            brand = changed(draft.brand, openedWith.brand, asset.brand),
+            model = changed(draft.model, openedWith.model, asset.model),
+            serialNumber = changed(draft.serialNumber, openedWith.serialNumber, asset.serialNumber),
+            description = changed(draft.description, openedWith.description, asset.description),
+            condition = if (draft.condition == openedWith.condition) asset.conditionOr(draft.condition) else draft.condition,
+            locationId = changed(draft.locationId, openedWith.locationId, asset.locationId),
+            departmentId = changed(draft.departmentId, openedWith.departmentId, asset.departmentId),
+        )
+        return updateAsset(key, merged, status)
+    }
+
+    private fun AssetEntity.conditionOr(default: AssetCondition): AssetCondition =
+        AssetCondition.entries.firstOrNull { it.wireValue == condition } ?: default
+
     override suspend fun archive(key: String): Outcome<Unit> = setArchived(key, archive = true)
 
     override suspend fun restore(key: String): Outcome<Unit> = setArchived(key, archive = false)
@@ -293,29 +315,29 @@ internal class DefaultAssetRepository @Inject constructor(
         manager() ?: return notAuthorized()
         val asset = assetDao.getAsset(key) ?: return assetNotFound()
         val photo = assetDao.getPhoto(photoKey)?.takeIf { it.assetClientId == asset.clientId } ?: return Outcome.Success(Unit)
-        val queued = outboxDao.entriesForEntity(asset.clientId).filter { outbox.photoOf(it) == photoKey }
-        if (photo.serverId == null && queued.none { it.state == OutboxState.InFlight }) {
-            // Never reached the server: cancel its queued upload instead of sending a delete.
-            transaction.run {
+        val isGone = transaction.run {
+            // Read here, so that the outbox cannot begin to send the photo in between.
+            val queued = outboxDao.entriesForEntity(asset.clientId).filter { outbox.photoOf(it) == photoKey }
+            val isRecorded = assetDao.getPhoto(photoKey)?.serverId != null
+            // Never reached the server: its queued upload is cancelled instead of sending a delete.
+            val isUnsent = !isRecorded && queued.none { it.state == OutboxState.InFlight }
+            if (isUnsent) {
                 outbox.remove(asset.clientId, queued)
                 assetDao.deletePhoto(photoKey)
-                showQueueState(asset.clientId)
+            } else {
+                // A photo that goes away needs no other change any more.
+                if (isRecorded) outbox.remove(asset.clientId, queued.filter { it.state != OutboxState.InFlight })
+                assetDao.markPhotoPendingDelete(photoKey)
+                enqueue(
+                    OutboxType.DeleteAssetPhoto,
+                    asset.clientId,
+                    json.encodeToString(PhotoPayload.serializer(), PhotoPayload(asset.clientId, asset.organizationId, photoKey)),
+                )
             }
-            photoFiles.delete(photo.localPath)
-            return Outcome.Success(Unit)
-        }
-        transaction.run {
-            // A photo that goes away needs no other change any more.
-            if (photo.serverId != null) outbox.remove(asset.clientId, queued.filter { it.state != OutboxState.InFlight })
-            assetDao.markPhotoPendingDelete(photoKey)
-            enqueue(
-                OutboxType.DeleteAssetPhoto,
-                asset.clientId,
-                json.encodeToString(PhotoPayload.serializer(), PhotoPayload(asset.clientId, asset.organizationId, photoKey)),
-            )
             showQueueState(asset.clientId)
+            isUnsent
         }
-        syncScheduler.requestPush()
+        if (isGone) photoFiles.delete(photo.localPath) else syncScheduler.requestPush()
         return Outcome.Success(Unit)
     }
 
@@ -410,7 +432,8 @@ internal class DefaultAssetRepository @Inject constructor(
     override suspend fun discardLocalChanges(key: String): Outcome<Unit> {
         val asset = assetDao.getAsset(key) ?: return Outcome.Success(Unit)
         // The server's version comes first: without it there is nothing to go back to, and nothing is dropped.
-        val isMaybeRecorded = outboxDao.entriesForEntity(asset.clientId).any { it.type == OutboxType.CreateAsset && it.isOutcomeUnknown }
+        val creation = creationOf(asset.clientId)
+        val isMaybeRecorded = creation?.isOutcomeUnknown == true
         val fetched = when {
             asset.id != null -> remote.fetchAsset(asset.id!!)
             isMaybeRecorded -> remote.fetchAssetByClientId(asset.clientId)
@@ -426,7 +449,9 @@ internal class DefaultAssetRepository @Inject constructor(
             null -> emptyList()
         }
         val localPhotos = assetDao.getPhotos(asset.clientId)
-        transaction.run {
+        val isDiscarded = transaction.run {
+            // A new asset that the outbox began to send since then would come back from the server.
+            if (server == null && (creationOf(asset.clientId) != creation || creation?.state == OutboxState.InFlight)) return@run false
             outboxDao.discardForEntity(asset.clientId)
             assetDao.deletePhotos(asset.clientId)
             if (server == null) {
@@ -438,11 +463,16 @@ internal class DefaultAssetRepository @Inject constructor(
                 assetDao.replaceServerPhotos(asset.clientId, kept)
                 showQueueState(asset.clientId)
             }
+            true
         }
+        if (!isDiscarded) return Outcome.Failure(AppError.Unexpected(isTemporary = true))
         val keptFiles = serverPhotos.map { it.toEntity(asset.clientId).fileName }.toSet()
         localPhotos.filter { it.fileName !in keptFiles }.forEach { photoFiles.delete(it.localPath) }
         return Outcome.Success(Unit)
     }
+
+    private suspend fun creationOf(assetKey: String): OutboxEntity? =
+        outboxDao.entriesForEntity(assetKey).firstOrNull { it.type == OutboxType.CreateAsset }
 
     /** The asset's row says what its queue says: waiting, refused or in step with the server. */
     private suspend fun showQueueState(assetKey: String) {

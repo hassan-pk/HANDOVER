@@ -1,6 +1,8 @@
 package com.handover.core.network.remote
 
 import com.handover.core.common.result.Outcome
+import com.handover.core.network.di.PublicClient
+import com.handover.core.network.di.SignedInClient
 import com.handover.core.network.error.ErrorMapper
 import com.handover.core.network.error.safeCall
 import com.handover.core.network.model.DepartmentDto
@@ -34,7 +36,8 @@ import kotlinx.serialization.json.put
 import kotlinx.serialization.json.putJsonArray
 
 internal class SupabaseOrganizationRemoteDataSource @Inject constructor(
-    private val client: Lazy<SupabaseClient>,
+    @param:SignedInClient private val client: Lazy<SupabaseClient>,
+    @param:PublicClient private val publicClient: Lazy<SupabaseClient>,
     private val json: Json,
 ) : OrganizationRemoteDataSource {
 
@@ -127,14 +130,14 @@ internal class SupabaseOrganizationRemoteDataSource @Inject constructor(
         rpc("resend_invitation") { put("p_invitation_id", invitationId) }
 
     override suspend fun publicInvitationPreview(token: String): Outcome<PublicInvitationDto> =
-        rpc("invitation_public_preview") { put("p_token", token) }
+        rpc("invitation_public_preview", publicClient.get().postgrest) { put("p_token", token) }
 
     override suspend fun signUpWithInvitation(
         token: String,
         fullName: String,
         password: String,
     ): Outcome<InvitationSignupResponse> = try {
-        val response = client.get().functions.invoke(SIGNUP_FUNCTION) {
+        val response = publicClient.get().functions.invoke(SIGNUP_FUNCTION) {
             contentType(ContentType.Application.Json)
             setBody(
                 buildJsonObject {
@@ -155,6 +158,7 @@ internal class SupabaseOrganizationRemoteDataSource @Inject constructor(
 
     private suspend inline fun <reified T> rpc(
         function: String,
+        postgrest: Postgrest = this.postgrest,
         crossinline parameters: kotlinx.serialization.json.JsonObjectBuilder.() -> Unit,
     ): Outcome<T> = safeCall {
         val body: JsonObject = buildJsonObject { parameters() }

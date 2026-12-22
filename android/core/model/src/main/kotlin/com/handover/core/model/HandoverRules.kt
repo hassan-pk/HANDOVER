@@ -161,9 +161,12 @@ object HandoverStoragePaths {
     fun photo(organizationId: String, handoverClientId: String, photoId: String): String =
         "$organizationId/$handoverClientId/$photoId.jpg"
 
-    /** `{org}/{handover client_id}/{sender|receiver}.png` in [SIGNATURES_BUCKET]. */
-    fun signature(organizationId: String, handoverClientId: String, party: PartyRole): String =
-        "$organizationId/$handoverClientId/${party.wireValue}.png"
+    /**
+     * `{org}/{handover client_id}/{sender|receiver}.png` in [SIGNATURES_BUCKET]. Uploaded files are
+     * never replaced, so a signature that may be made again carries the id of its answer.
+     */
+    fun signature(organizationId: String, handoverClientId: String, party: PartyRole, answerId: String? = null): String =
+        "$organizationId/$handoverClientId/${listOfNotNull(party.wireValue, answerId).joinToString("-")}.png"
 
     /** True when [path] is inside the handover's own folder with a name the RPCs accept. */
     fun isValid(path: String, organizationId: String, handoverClientId: String): Boolean {

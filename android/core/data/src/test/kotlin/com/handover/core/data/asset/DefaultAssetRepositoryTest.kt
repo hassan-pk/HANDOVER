@@ -11,6 +11,7 @@ import com.handover.core.data.FakeOrganizationDao
 import com.handover.core.data.FakeOrganizationRemote
 import com.handover.core.data.FakeOutboxDao
 import com.handover.core.data.FakePhotoFileStore
+import com.handover.core.data.FakeSessionGate
 import com.handover.core.data.FakeSyncCursorDao
 import com.handover.core.data.FakeSyncScheduler
 import com.handover.core.data.assetDto
@@ -63,7 +64,7 @@ class DefaultAssetRepositoryTest {
     private val repository = DefaultAssetRepository(
         organizations, assetDao, FakeLocationDao(), outbox, remote, pullSyncer, scheduler, files, DirectTransactionRunner, FakeSyncCursorDao(), clock, SequentialIdGenerator(), json,
     )
-    private val processor = OutboxProcessor(outbox, AssetOutboxHandler(remote, assetDao, outbox, files, json), DirectTransactionRunner, clock)
+    private val processor = OutboxProcessor(outbox, AssetOutboxHandler(remote, assetDao, outbox, files, json), DirectTransactionRunner, FakeSessionGate(), clock)
 
     private val draft = AssetDraft(name = "MacBook Pro", category = "Laptop", serialNumber = "C02", condition = AssetCondition.New)
 

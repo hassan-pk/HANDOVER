@@ -19,4 +19,6 @@ dependencies {
     // Robolectric tests run the real Room database and WorkManager workers.
     testImplementation(libs.androidx.room.runtime)
     testImplementation(libs.androidx.work.testing)
+    // The real Supabase clients against a scripted server.
+    testImplementation(libs.ktor.client.mock)
 }

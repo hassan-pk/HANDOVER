@@ -50,7 +50,7 @@ class SupabaseOrganizationRemoteDataSourceTest {
             install(Postgrest)
             install(Functions)
         }
-        return SupabaseOrganizationRemoteDataSource({ client }, json)
+        return SupabaseOrganizationRemoteDataSource({ client }, { client }, json)
     }
 
     private fun MockRequestHandleScope.jsonResponse(status: HttpStatusCode, body: String) =

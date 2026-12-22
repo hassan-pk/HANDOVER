@@ -8,6 +8,12 @@ import org.junit.Test
 class AssetModelTest {
 
     @Test
+    fun `only a reason given by the server is a refusal`() {
+        assertEquals(listOf(true, true), listOf("ASSET_TAG_TAKEN", "UNKNOWN").map(SyncErrors::isRefusal))
+        assertEquals(List(5) { false }, listOf(null, "UNEXPECTED", "AUTH", "FILE_MISSING", "UNSUPPORTED").map(SyncErrors::isRefusal))
+    }
+
+    @Test
     fun `known history events map to their enum and unknown ones to Other`() {
         assertEquals(AssetEvent.QrRotated, AssetEvent.fromWire("qr_rotated"))
         assertEquals(AssetEvent.PhotoAdded, AssetEvent.fromWire("photo_added"))
