@@ -4,6 +4,7 @@ import androidx.lifecycle.SavedStateHandle
 import com.handover.core.common.result.AppError
 import com.handover.core.common.result.Outcome
 import com.handover.core.common.result.RuleCode
+import com.handover.core.data.handover.HandoverRepository
 import com.handover.core.model.AckDecision
 import com.handover.core.model.AssetCondition
 import com.handover.core.model.HandoverAcknowledgement
@@ -155,5 +156,30 @@ class HandoverDetailsViewModelTest {
         vm.discard()
         assertEquals(null, vm.uiState.value.event)
         assertEquals(SyncState.Recorded, vm.uiState.value.details?.handover?.syncState)
+    }
+
+    @Test
+    fun `a handover that is not sent yet can be cancelled`() = runTest {
+        val unsent = handover(id = null, sender = "me", receiver = "x", syncState = SyncState.Pending)
+        repository.settings.value = handoverSettings(myMemberId = "me", role = MemberRole.Member)
+        repository.handovers.value = listOf(details(unsent))
+        val vm = viewModel()
+        assertTrue(vm.uiState.value.canCancel)
+
+        // It may have reached the server: it stays until the server has cancelled it.
+        vm.cancel(null)
+        assertEquals(DetailsEvent.CancelQueued, vm.uiState.value.event)
+
+        // It never left this phone, so the repository deletes it.
+        val deleting = object : HandoverRepository by repository {
+            override suspend fun cancel(key: String, reason: String?): Outcome<Unit> {
+                repository.handovers.value = emptyList()
+                return Outcome.Success(Unit)
+            }
+        }
+        val other = HandoverDetailsViewModel(SavedStateHandle(mapOf(HandoverDetailsViewModel.HANDOVER_KEY_ARG to "h1")), deleting, activity)
+        backgroundScope.launch(UnconfinedTestDispatcher(testScheduler)) { other.uiState.collect {} }
+        other.cancel(null)
+        assertEquals(DetailsEvent.Discarded, other.uiState.value.event)
     }
 }

@@ -83,6 +83,7 @@ import com.handover.core.model.MemberRole
 import com.handover.core.model.SyncState
 import com.handover.core.model.TeamMember
 import com.handover.core.ui.BottomActions
+import com.handover.core.ui.FadeAboveActions
 import com.handover.core.ui.HoTopAppBar
 import com.handover.core.ui.MessageBanner
 import com.handover.core.ui.OptionField
@@ -206,7 +207,7 @@ internal data class WizardActions(
 
 @Composable
 internal fun CreateHandoverScreen(uiState: CreateHandoverUiState, actions: WizardActions) {
-    val signature = rememberSignaturePadState()
+    val signature = rememberSignaturePadState(uiState.signedContent)
     val newAccessory = rememberTextFieldState()
     val motion = HandoverTheme.motion
     val isReturn = uiState.type == HandoverType.Return || uiState.form?.intent == HandoverIntent.Return
@@ -297,7 +298,7 @@ private fun WizardBottomBar(uiState: CreateHandoverUiState, signature: Signature
         )
     }
     BottomActions(Modifier.animateContentSize(motion.size)) {
-        if (review && signatureMissing) Hint(stringResource(R.string.wizard_sign_first))
+        if (review && signatureMissing) Hint(stringResource(if (signature.isBelowView) R.string.wizard_scroll_to_sign else R.string.wizard_sign_first))
         if (isLargeText()) {
             // Side by side the words would break in the middle.
             forward(Modifier)
@@ -345,7 +346,7 @@ private fun AssetStep(uiState: CreateHandoverUiState, actions: WizardActions) {
     LazyColumn(
         Modifier.fillMaxSize(),
         state = list,
-        contentPadding = PaddingValues(horizontal = Spacing.screen, vertical = Spacing.md),
+        contentPadding = PaddingValues(start = Spacing.screen, top = Spacing.md, end = Spacing.screen, bottom = FadeAboveActions),
         verticalArrangement = Arrangement.spacedBy(Spacing.sm),
     ) {
         item { StepTitle(stringResource(R.string.wizard_asset_heading), announce = true) }
@@ -472,7 +473,7 @@ private fun ReceiverStep(uiState: CreateHandoverUiState, actions: WizardActions)
     val others = receivers.filter { it.lastHandoverAt == null }
     LazyColumn(
         Modifier.fillMaxSize(),
-        contentPadding = PaddingValues(horizontal = Spacing.screen, vertical = Spacing.md),
+        contentPadding = PaddingValues(start = Spacing.screen, top = Spacing.md, end = Spacing.screen, bottom = FadeAboveActions),
         verticalArrangement = Arrangement.spacedBy(Spacing.sm),
     ) {
         item {
@@ -545,7 +546,7 @@ private fun InspectionStep(uiState: CreateHandoverUiState, newAccessory: TextFie
     var showCamera by rememberSaveable { mutableStateOf(false) }
     val notes = rememberSyncedTextFieldState(form.notes, actions.onNotesChange)
     Column(
-        Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(horizontal = Spacing.screen, vertical = Spacing.md),
+        Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(start = Spacing.screen, top = Spacing.md, end = Spacing.screen, bottom = FadeAboveActions),
         verticalArrangement = Arrangement.spacedBy(Spacing.md),
     ) {
         val asset = uiState.asset
@@ -604,7 +605,7 @@ private fun InspectionStep(uiState: CreateHandoverUiState, newAccessory: TextFie
 private fun ReviewStep(uiState: CreateHandoverUiState, signature: SignaturePadState, actions: WizardActions) {
     val form = uiState.form ?: return
     Column(
-        Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(horizontal = Spacing.screen, vertical = Spacing.md),
+        Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(start = Spacing.screen, top = Spacing.md, end = Spacing.screen, bottom = FadeAboveActions),
         verticalArrangement = Arrangement.spacedBy(Spacing.md),
     ) {
         StepTitle(stringResource(R.string.wizard_review_heading), announce = true)

@@ -1,7 +1,11 @@
 package com.handover.feature.handover.robolectric
 
+import androidx.compose.ui.test.assertCountEquals
+import androidx.compose.ui.test.onAllNodesWithText
+import androidx.compose.ui.test.onLast
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
+import androidx.compose.ui.test.performScrollTo
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import com.handover.core.common.result.AppError
 import com.handover.core.data.sync.UnsentWork
@@ -133,8 +137,14 @@ class HandoverScreensRobolectricTest : ScreenTest() {
     fun homeWhole() = draw("home-whole") { HomeScreen(busyHome, homeActions, onRefresh = {}, hour = 14) }
 
     @Test
-    fun homeWithNothingWaiting() = draw("home-clear") {
-        HomeScreen(HomeUiState(isLoading = false, settings = settings, firstName = "Omar", organizationName = "Nordbau GmbH"), homeActions, onRefresh = {}, hour = 20)
+    fun homeWithNothingWaiting() {
+        draw("home-clear") {
+            HomeScreen(
+                busyHome.copy(summary = summary.copy(myPendingActions = 0), knowsHandovers = true, localPendingActions = 0, waiting = emptyList(), waitingCondition = null, unreadNotifications = 0),
+                homeActions, onRefresh = {}, hour = 20,
+            )
+        }
+        compose.onNodeWithText("All clear").assertExists()
     }
 
     private fun list(name: String, segment: HandoverSegment, handovers: List<Handover>, error: AppError? = null) = draw(name) {
@@ -142,6 +152,7 @@ class HandoverScreensRobolectricTest : ScreenTest() {
             HandoversUiState(
                 isLoading = false, segment = segment, handovers = handovers, myMemberId = me, refreshError = error,
                 counts = mapOf(HandoverSegment.NeedsMyAction to 1, HandoverSegment.InProgress to 3, HandoverSegment.Completed to 24),
+                openProblems = handovers.count { it.openProblemCount > 0 }, savedAt = now.minusSeconds(7_200),
             ),
             {}, {}, {}, {}, {},
         )
@@ -350,5 +361,41 @@ class HandoverScreensRobolectricTest : ScreenTest() {
         compose.onNodeWithText("1 refused, needs you").performClick()
         compose.onNodeWithText("Hilti TE 30").performClick()
         assertEquals(listOf("h2"), opened)
+    }
+
+    @Test
+    fun handoversLoading() = draw("handovers-loading") { HandoversScreen(HandoversUiState(), {}, {}, {}, {}, {}) }
+
+    @Test
+    fun handoversUnknown() {
+        draw("handovers-unknown") {
+            HandoversScreen(HandoversUiState(isLoading = false, isUnknown = true, refreshError = AppError.Network), {}, {}, {}, {}, {})
+        }
+        compose.onNodeWithText("Not loaded yet").assertExists()
+        compose.onNodeWithText("Nothing needs your action").assertDoesNotExist()
+    }
+
+    @Test
+    fun aHandoverThatIsNotSentCanBeCancelledWithoutAReason() {
+        val cancelled = mutableListOf<String?>()
+        val unsent = waiting.copy(handover = macBook.copy(id = null, senderMemberId = me, initiatedBy = me, receiverMemberId = "x", syncState = SyncState.Pending))
+        draw("details-not-sent") {
+            HandoverDetailsScreen(HandoverDetailsUiState(isLoading = false, details = unsent, settings = settings), DetailsActions(onCancel = { cancelled += it }))
+        }
+        compose.onNodeWithText("Cancel handover").performScrollTo().performClick()
+        compose.onNodeWithText("Reason (optional)").assertDoesNotExist()
+        compose.onNodeWithText("It is not sent yet", substring = true).assertExists()
+        compose.onAllNodesWithText("Cancel handover").onLast().performClick()
+        assertEquals(listOf<String?>(null), cancelled)
+    }
+
+    @Test
+    fun aTicketNamesItsStateOnce() {
+        val refused = of("h2", "Hilti TE 30", "TL-0007", "Omar Said", "Daniel Meyer", sync = SyncState.Failed).copy(id = null)
+        compose.setContent {
+            HandoverTheme(reduceMotion = true) { HandoversScreen(HandoversUiState(isLoading = false, handovers = listOf(refused), myMemberId = me), {}, {}, {}, {}, {}) }
+        }
+        compose.onAllNodesWithText("Refused", substring = true, useUnmergedTree = true).assertCountEquals(1)
+        compose.onNodeWithText("needs attention", substring = true).assertDoesNotExist()
     }
 }

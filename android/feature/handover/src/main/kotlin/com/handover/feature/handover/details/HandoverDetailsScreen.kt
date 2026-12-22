@@ -4,6 +4,7 @@ import android.content.ActivityNotFoundException
 import android.content.Context
 import android.content.Intent
 import android.net.Uri
+import androidx.annotation.StringRes
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -65,7 +66,6 @@ import com.handover.core.designsystem.component.StatusTone
 import com.handover.core.designsystem.component.Ticket
 import com.handover.core.designsystem.component.colors
 import com.handover.core.designsystem.icon.HoIcons
-import com.handover.core.designsystem.illustration.ItemArt
 import com.handover.core.designsystem.motion.StateCrossfade
 import com.handover.core.designsystem.motion.rememberEntrance
 import com.handover.core.designsystem.motion.riseIn
@@ -80,6 +80,7 @@ import com.handover.core.model.HandoverStatus
 import com.handover.core.model.PartyRole
 import com.handover.core.model.SyncState
 import com.handover.core.ui.BottomActions
+import com.handover.core.ui.FadeAboveActions
 import com.handover.core.ui.HoTopAppBar
 import com.handover.core.ui.asset.AssetPicture
 import com.handover.core.ui.asset.PictureSize
@@ -95,6 +96,7 @@ import com.handover.core.ui.thread.HandoverThread
 import com.handover.core.ui.thread.ThreadStage
 import com.handover.core.ui.time.Moments
 import com.handover.feature.handover.R
+import com.handover.feature.handover.common.art
 import com.handover.feature.handover.common.endedAt
 import com.handover.feature.handover.common.formatDate
 import com.handover.feature.handover.common.formatDateTime
@@ -125,6 +127,7 @@ internal fun HandoverDetailsRoute(
     val snackbarHostState = remember { SnackbarHostState() }
     val event = uiState.event
     val failure = (event as? DetailsEvent.Failed)?.error?.message()
+    val cancelQueued = stringResource(R.string.details_cancel_queued)
     val noViewer = stringResource(R.string.details_receipt_no_viewer)
     val shareTitle = stringResource(R.string.details_receipt_share_title)
 
@@ -136,6 +139,7 @@ internal fun HandoverDetailsRoute(
                 context.startActivity(ShareableFiles.shareIntent(ShareableFiles.uriFor(context, event.file), PDF, shareTitle))
             is DetailsEvent.Resubmit -> onResubmit(event.draftId)
             DetailsEvent.Discarded -> onBack()
+            DetailsEvent.CancelQueued -> snackbarHostState.showSnackbar(cancelQueued)
             is DetailsEvent.Failed -> failure?.let { snackbarHostState.showSnackbar(it) }
         }
         viewModel.onEventHandled()
@@ -229,14 +233,14 @@ internal fun HandoverDetailsScreen(
         }
     }
 
-    if (confirmCancel) CancelDialog(onDismiss = { confirmCancel = false }, onConfirm = { reason ->
+    if (confirmCancel) CancelDialog(isUnsent = details?.handover?.id == null, onDismiss = { confirmCancel = false }, onConfirm = { reason ->
         confirmCancel = false
         actions.onCancel(reason)
     })
     if (confirmDiscard) {
         AlertDialog(
             onDismissRequest = { confirmDiscard = false },
-            title = { Text(stringResource(R.string.details_discard_title)) },
+            title = { Text(stringResource(if (uiState.isAnswerUnrecorded) R.string.details_remove_answer_title else R.string.details_discard_title)) },
             text = {
                 Text(stringResource(if (details?.handover?.id == null) R.string.details_discard_message_new else R.string.details_discard_message))
             },
@@ -244,7 +248,7 @@ internal fun HandoverDetailsScreen(
                 TextButton(onClick = {
                     confirmDiscard = false
                     actions.onDiscard()
-                }) { Text(stringResource(R.string.details_discard)) }
+                }) { Text(stringResource(uiState.removeLabelRes()), color = MaterialTheme.colorScheme.error) }
             },
             dismissButton = { TextButton(onClick = { confirmDiscard = false }) { Text(stringResource(R.string.details_keep)) } },
         )
@@ -252,15 +256,16 @@ internal fun HandoverDetailsScreen(
 }
 
 @Composable
-private fun CancelDialog(onDismiss: () -> Unit, onConfirm: (String?) -> Unit) {
+private fun CancelDialog(isUnsent: Boolean, onDismiss: () -> Unit, onConfirm: (String?) -> Unit) {
     val reason = rememberTextFieldState()
     AlertDialog(
         onDismissRequest = onDismiss,
         title = { Text(stringResource(R.string.details_cancel_title)) },
         text = {
             Column(verticalArrangement = Arrangement.spacedBy(Spacing.sm)) {
-                Text(stringResource(R.string.details_cancel_message))
-                HoTextField(
+                Text(stringResource(if (isUnsent) R.string.details_cancel_message_unsent else R.string.details_cancel_message))
+                // Nobody has been asked yet, so there is nobody to give a reason to.
+                if (!isUnsent) HoTextField(
                     state = reason,
                     label = stringResource(R.string.details_cancel_reason),
                     lineLimits = TextFieldLineLimits.MultiLine(maxHeightInLines = 3),
@@ -293,7 +298,7 @@ private fun DetailsContent(
         Modifier
             .fillMaxSize()
             .verticalScroll(rememberScrollState())
-            .padding(horizontal = Spacing.screen, vertical = Spacing.sm)
+            .padding(start = Spacing.screen, top = Spacing.sm, end = Spacing.screen, bottom = FadeAboveActions)
             // Inside the scrolling part, so the page runs on behind the system's gesture bar.
             .padding(bottom = bottomInset),
         verticalArrangement = Arrangement.spacedBy(Spacing.xl),
@@ -370,7 +375,7 @@ private fun RecordTicket(details: HandoverDetails, uiState: HandoverDetailsUiSta
 @Composable
 private fun TicketHead(handover: Handover, myId: String?, receiver: HandoverAcknowledgement?) {
     val name = handover.assetName ?: stringResource(R.string.handover_unknown_asset)
-    val art = ItemArt.forAsset(handover.assetCategory, name)
+    val art = handover.art
     Column(verticalArrangement = Arrangement.spacedBy(Spacing.md)) {
         Row(horizontalArrangement = Arrangement.spacedBy(Spacing.md)) {
             Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(Spacing.xxs)) {
@@ -450,21 +455,29 @@ private fun TimeStrip(handover: Handover, sender: HandoverAcknowledgement?, rece
     // Times alone are enough only while everything happened on one day.
     val showDays = steps.mapNotNull { it.at }.zipWithNext().any { (a, b) -> Moments.day(a) != Moments.day(b) }
     if (isLargeText()) {
-        Column(verticalArrangement = Arrangement.spacedBy(Spacing.sm)) { steps.forEach { TimeStepText(it, showDays) } }
+        Column(verticalArrangement = Arrangement.spacedBy(Spacing.sm)) { steps.forEach { TimeStepText(it, showDays, handover.noTimeRes()) } }
     } else {
         Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
-            steps.forEach { TimeStepText(it, showDays, Modifier.weight(1f, fill = false).padding(end = Spacing.xs)) }
+            steps.forEach { TimeStepText(it, showDays, handover.noTimeRes(), Modifier.weight(1f, fill = false).padding(end = Spacing.xs)) }
         }
     }
+}
+
+/** In place of a time: the server sets it, and does not have this yet. */
+@StringRes
+private fun Handover.noTimeRes(): Int = when (syncState) {
+    SyncState.Recorded -> R.string.details_time_not_recorded
+    SyncState.Pending -> R.string.state_not_sent
+    SyncState.Failed -> R.string.state_refused
 }
 
 @Composable
 private fun HandoverAcknowledgement.firstName(): String = memberName?.substringBefore(' ') ?: stringResource(party.labelRes())
 
 @Composable
-private fun TimeStepText(step: TimeStep, showDay: Boolean, modifier: Modifier = Modifier) {
+private fun TimeStepText(step: TimeStep, showDay: Boolean, @StringRes noTime: Int, modifier: Modifier = Modifier) {
     Column(modifier.semantics(mergeDescendants = true) {}) {
-        Text(step.at?.let { Moments.time(it) } ?: stringResource(R.string.details_time_not_recorded), style = MaterialTheme.typography.titleMedium)
+        Text(step.at?.let { Moments.time(it) } ?: stringResource(noTime), style = MaterialTheme.typography.titleMedium)
         if (showDay && step.at != null) Text(Moments.day(step.at), style = MaterialTheme.typography.bodySmall)
         Text(step.label, style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
     }
@@ -570,7 +583,14 @@ private fun Section(title: String, content: @Composable ColumnScope.() -> Unit) 
     }
 }
 
-/** Shown until the server has the handover: "Saved on this device" or "Failed", with what the user can do. */
+/** What dropping the unsent part of the handover is called, on the button and in the question after it. */
+private fun HandoverDetailsUiState.removeLabelRes(): Int = when {
+    details?.handover?.id == null -> R.string.details_discard
+    isAnswerUnrecorded -> R.string.details_remove_answer
+    else -> R.string.details_remove_change
+}
+
+/** Shown until the server has the handover: "not sent yet" or "Refused", with what the user can do. */
 @Composable
 private fun RecordBanner(handover: Handover, uiState: HandoverDetailsUiState, actions: DetailsActions, onDiscard: () -> Unit) {
     when (handover.syncState) {
@@ -591,13 +611,6 @@ private fun RecordBanner(handover: Handover, uiState: HandoverDetailsUiState, ac
                 handover.receiptSyncState,
                 detail = stringResource(syncErrorMessageRes(handover.syncErrorCode)),
             )
-            val remove = stringResource(
-                when {
-                    handover.id == null -> R.string.details_discard
-                    uiState.isAnswerUnrecorded -> R.string.details_remove_answer
-                    else -> R.string.details_remove_change
-                },
-            )
             FlowRow(horizontalArrangement = Arrangement.spacedBy(Spacing.sm)) {
                 val sendsAgain = uiState.canResubmit || uiState.canRetry
                 if (uiState.canResubmit) {
@@ -607,8 +620,8 @@ private fun RecordBanner(handover: Handover, uiState: HandoverDetailsUiState, ac
                 }
                 // When sending again cannot help, removing is the one thing left to do.
                 HoButton(
-                    remove, onDiscard,
-                    style = if (sendsAgain) HoButtonStyle.Text else HoButtonStyle.Primary,
+                    stringResource(uiState.removeLabelRes()), onDiscard,
+                    style = if (sendsAgain) HoButtonStyle.TextDestructive else HoButtonStyle.Secondary,
                     fullWidth = false,
                     loading = uiState.isWorking && !sendsAgain,
                 )
@@ -632,7 +645,7 @@ private fun Timeline(details: HandoverDetails) {
                 }
                 receiver?.let { ack ->
                     val label = stringResource(if (ack.decision == AckDecision.Rejected) R.string.details_timeline_rejected else R.string.details_timeline_accepted)
-                    TimelineRow(label, ack.acknowledgedAt?.let(::formatDateTime) ?: stringResource(R.string.details_timeline_not_recorded))
+                    TimelineRow(label, ack.acknowledgedAt?.let(::formatDateTime) ?: stringResource(handover.noTimeRes()))
                 }
                 handover.completedAt?.let { TimelineRow(stringResource(R.string.details_timeline_completed), formatDateTime(it)) }
                 handover.cancelledAt?.let {

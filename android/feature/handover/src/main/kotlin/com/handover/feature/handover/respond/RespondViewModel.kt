@@ -127,6 +127,17 @@ data class RespondUiState(
 
     val requireSignature: Boolean get() = settings?.requireSignature == true
 
+    /** Everything the receiver's answer says. A signature counts for this only; null while it is not loaded. */
+    val signedContent: String?
+        get() {
+            val handover = details?.handover
+            if (isLoading || handover == null) return null
+            return listOf(
+                handover.key, handover.type, handover.assetName, handover.assetTag, handover.senderName,
+                form.condition, form.checks.map { it.sent.id to it.receivedQuantity }, form.discrepancies, form.photoPaths, form.notes.trim(),
+            ).toString()
+        }
+
     val notesTooLong: Boolean get() = form.notes.trim().length > HandoverLimits.NOTES_MAX
 
     /** Accepting is possible once the condition is chosen (the signature is checked at confirm). */

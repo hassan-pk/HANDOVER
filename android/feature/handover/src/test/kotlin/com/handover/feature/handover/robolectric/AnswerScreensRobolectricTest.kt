@@ -1,27 +1,42 @@
 package com.handover.feature.handover.robolectric
 
 import android.graphics.Bitmap
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.Surface
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.key
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
+import androidx.compose.runtime.snapshots.Snapshot
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.asAndroidBitmap
+import androidx.compose.ui.graphics.toArgb
+import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.semantics.SemanticsActions
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.assertIsEnabled
+import androidx.compose.ui.test.assertIsNotEnabled
 import androidx.compose.ui.test.captureToImage
 import androidx.compose.ui.test.click
+import androidx.compose.ui.test.hasAnyAncestor
+import androidx.compose.ui.test.hasScrollAction
 import androidx.compose.ui.test.hasSetTextAction
+import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.onRoot
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performScrollTo
+import androidx.compose.ui.test.performSemanticsAction
 import androidx.compose.ui.test.performTextInput
 import androidx.compose.ui.test.performTouchInput
 import androidx.compose.ui.test.swipe
+import androidx.compose.ui.unit.Density
 import androidx.test.ext.junit.runners.AndroidJUnit4
+import com.handover.core.common.result.AppError
+import com.handover.core.designsystem.illustration.ItemArt
 import com.handover.core.designsystem.motion.HandoverMotion
 import com.handover.core.designsystem.motion.LocalHandoverMotion
 import com.handover.core.designsystem.theme.HandoverTheme
@@ -98,8 +113,12 @@ class AnswerScreensRobolectricTest : ScreenTest() {
 
     /** The page as a test left it, next to the pictures of [draw]. */
     private fun picture(name: String) {
-        val file = File("build/outputs/screens", "$name.png").apply { parentFile?.mkdirs() }
         compose.waitForIdle()
+        save(name)
+    }
+
+    private fun save(name: String) {
+        val file = File("build/outputs/screens", "$name.png").apply { parentFile?.mkdirs() }
         val image = compose.onRoot().captureToImage().asAndroidBitmap()
         file.outputStream().use { image.compress(Bitmap.CompressFormat.PNG, 100, it) }
     }
@@ -375,5 +394,206 @@ class AnswerScreensRobolectricTest : ScreenTest() {
         assertEquals(0, discarded)
         compose.onNodeWithText("Keep").performClick()
         assertEquals(0, discarded)
+    }
+
+    // ── A signature counts only for what was signed ──────────────────────────
+
+    private val removed = "Something changed after you signed, so your signature was removed. Please sign again."
+    private val padName = "Signature pad. Draw your signature with your finger or a stylus."
+
+    private fun typeName() {
+        compose.onNodeWithText("Type your name instead").performScrollTo().performClick()
+        compose.onNode(hasSetTextAction()).performTextInput("Omar Said")
+    }
+
+    @Test
+    fun changingTheHandoverRemovesTheSendersSignature() {
+        var state by mutableStateOf(review.copy(receivers = listOf(daniel, daniel.copy(memberId = "m-lena", fullName = "Lena Fischer"))))
+        compose.setContent { HandoverTheme(reduceMotion = true) { CreateHandoverScreen(state, WizardActions()) } }
+        typeName()
+        compose.onNodeWithText("Confirm handover").assertIsEnabled()
+
+        // Going back to look keeps it.
+        state = state.copy(form = state.form!!.copy(step = WizardStep.Receiver))
+        compose.waitForIdle()
+        state = state.copy(form = state.form!!.copy(step = WizardStep.Review))
+        compose.onNodeWithText("Confirm handover").assertIsEnabled()
+
+        state = state.copy(form = state.form!!.copy(step = WizardStep.Receiver, receiverMemberId = "m-lena"))
+        compose.waitForIdle()
+        state = state.copy(form = state.form!!.copy(step = WizardStep.Review))
+        compose.onNodeWithText("Confirm handover").assertIsNotEnabled()
+        compose.onNodeWithText(removed).performScrollTo().assertIsDisplayed()
+        picture("wizard-review-signature-removed")
+
+        compose.onNode(hasSetTextAction()).performScrollTo().performTextInput("Omar Said")
+        compose.onNodeWithText(removed).assertDoesNotExist()
+        compose.onNodeWithText("Confirm handover").assertIsEnabled()
+    }
+
+    @Test
+    fun changingTheAnswerRemovesTheReceiversSignature() {
+        var state by mutableStateOf(answer(deciding))
+        compose.setContent { HandoverTheme(reduceMotion = true) { RespondScreen(state, RespondActions()) } }
+        compose.onNodeWithContentDescription(padName).performTouchInput { swipe(centerLeft + Offset(20f, 0f), centerRight - Offset(20f, 0f)) }
+        compose.onNodeWithText("Accept").assertIsEnabled()
+
+        state = answer(inspecting.copy(condition = AssetCondition.Poor))
+        compose.waitForIdle()
+        state = answer(deciding.copy(condition = AssetCondition.Poor))
+        compose.onNodeWithText("Accept with problems").assertIsNotEnabled()
+        compose.onNodeWithText(removed).assertIsDisplayed()
+        picture("respond-signature-removed")
+    }
+
+    @Test
+    fun aReasonWrittenAfterSigningIsNotCoveredByTheSignature() {
+        val signatures = mutableListOf<ByteArray?>()
+        var state by mutableStateOf(answer(deciding))
+        compose.setContent {
+            HandoverTheme(reduceMotion = true) {
+                RespondScreen(state, RespondActions(onNotesChange = { state = answer(deciding.copy(notes = it)) }, onReject = { signatures += it }))
+            }
+        }
+        typeName()
+        compose.onNodeWithText("Reject and say why").performClick()
+        compose.onNodeWithText("What is wrong?").performTextInput("Screen is cracked")
+        // The hint has done its work, and the person is told about the signature.
+        compose.onNodeWithText("Write a reason to reject.").assertDoesNotExist()
+        compose.onNodeWithText("You can reject without one.", substring = true).assertExists()
+        compose.onNodeWithText("Reject").performClick()
+        assertEquals(listOf<ByteArray?>(null), signatures)
+    }
+
+    // ── Reaching the pad and seeing what went wrong ──────────────────────────
+
+    @Test
+    @Config(qualifiers = "w360dp-h560dp-xhdpi")
+    fun aPadThatIsCutOffIsShownWhenTheStepOpens() {
+        var state by mutableStateOf(answer(inspecting))
+        compose.setContent { HandoverTheme(reduceMotion = true) { RespondScreen(state, RespondActions()) } }
+        state = answer(deciding)
+        compose.waitForIdle()
+        compose.mainClock.advanceTimeBy(1_500)
+        // The first stroke draws.
+        compose.onNodeWithContentDescription(padName).performTouchInput { swipe(centerLeft + Offset(20f, 0f), centerRight - Offset(20f, 0f)) }
+        picture("respond-decide-360x560-signed")
+        compose.onNodeWithText("Accept").assertIsEnabled()
+    }
+
+    @Test
+    @Config(qualifiers = NARROW)
+    fun aPadFarBelowIsPointedTo() {
+        compose.setContent { HandoverTheme(reduceMotion = true) { CreateHandoverScreen(review, WizardActions()) } }
+        compose.onNodeWithText("Scroll down to sign.").assertIsDisplayed()
+        compose.onNodeWithText("Type your name instead").performScrollTo()
+        compose.onNodeWithText("Sign or type your name to continue.").assertIsDisplayed()
+    }
+
+    @Test
+    @Config(qualifiers = SMALL)
+    fun withLargeTextTheAnswerPointsToThePadToo() {
+        compose.setContent {
+            CompositionLocalProvider(LocalDensity provides Density(LocalDensity.current.density, 2f)) {
+                HandoverTheme(reduceMotion = true) { RespondScreen(answer(deciding), RespondActions()) }
+            }
+        }
+        compose.onNodeWithText("Scroll down to sign").assertIsDisplayed()
+        compose.onNodeWithText("Take over MacBook Pro 14?").assertIsDisplayed()
+    }
+
+    @Test
+    fun aFailedAnswerIsSaidAboveTheScrollingPart() {
+        compose.setContent {
+            HandoverTheme(reduceMotion = true) { RespondScreen(answer(deciding).copy(error = AppError.Unexpected()), RespondActions()) }
+        }
+        compose.onNode(hasText("Something went wrong. Please try again.") and hasAnyAncestor(hasScrollAction())).assertDoesNotExist()
+        compose.onNodeWithText("Something went wrong. Please try again.").assertIsDisplayed()
+    }
+
+    // ── One drawing of the item ──────────────────────────────────────────────
+
+    private val camera = waiting.copy(handover = macBook.copy(assetName = "Canon EOS R6", assetTag = "CAM-0002", assetCategory = "Camera"))
+
+    /** By the colour of the tile behind the drawing, which a box, laptop or key does not share. */
+    private fun assertCameraDrawn() {
+        val image = compose.onRoot().captureToImage().asAndroidBitmap()
+        val pixels = IntArray(image.width * image.height).also { image.getPixels(it, 0, image.width, 0, 0, image.width, image.height) }
+        val tiles = ItemArt.entries.map { it.ground }.distinct().filter { tile -> pixels.count { it == tile.toArgb() } > 500 }
+        assertEquals(listOf(ItemArt.Camera.ground), tiles)
+    }
+
+    @Test
+    fun theReceiverInspectsACamera() {
+        draw("respond-camera-inspect") { RespondScreen(answer(inspecting).copy(details = camera), RespondActions()) }
+        compose.onNodeWithText("Sender recorded: Good").performScrollTo()
+        assertCameraDrawn()
+    }
+
+    @Test
+    fun theReceiverDecidesOnACamera() {
+        draw("respond-camera-decide") { RespondScreen(answer(deciding).copy(details = camera), RespondActions()) }
+        assertCameraDrawn()
+    }
+
+    @Test
+    fun theCameraIsStillACameraOnRecord() {
+        val done = camera.copy(handover = camera.handover.copy(status = HandoverStatus.Completed, receiptNumber = "HO-2026-000214"), acknowledgements = listOf(sent, received))
+        draw("success-camera") { After(done, isResponse = true) }
+        assertCameraDrawn()
+    }
+
+    @Test
+    fun theCameraIsStillACameraWhenRefused() {
+        draw("success-camera-refused") {
+            After(camera.copy(handover = camera.handover.copy(id = null, syncState = SyncState.Failed, syncErrorCode = "ASSET_NOT_AVAILABLE")), isResponse = false)
+        }
+        assertCameraDrawn()
+    }
+
+    // ── The answer step as it moves, for the comparison page ─────────────────
+
+    @Test
+    fun theAnswerStepWithNormalMotion() {
+        compose.mainClock.autoAdvance = false
+        var dark by mutableStateOf(false)
+        var visit by mutableStateOf(0)
+        compose.setContent {
+            key(visit) {
+                HandoverTheme(darkTheme = dark, reduceMotion = false) {
+                    Surface(color = MaterialTheme.colorScheme.background) { RespondScreen(answer(deciding), RespondActions()) }
+                }
+            }
+        }
+        fun rest(millis: Long = 5_000) {
+            Snapshot.sendApplyNotifications()
+            compose.mainClock.advanceTimeBy(millis)
+        }
+        listOf(false to "light", true to "dark").forEach { (isDark, suffix) ->
+            dark = isDark
+            visit++
+            rest()
+            // Not by touch: the ripple of the finger would still be in the picture.
+            compose.onNodeWithText("Type your name instead").performSemanticsAction(SemanticsActions.OnClick)
+            rest()
+            compose.onNode(hasSetTextAction()).performTextInput("Omar Said")
+            rest()
+            save("respond-typed-name-$suffix")
+
+            visit++
+            rest()
+            compose.onNodeWithContentDescription(padName).performTouchInput {
+                down(Offset(width * 0.25f, height * 0.6f))
+                listOf(0.32f to 0.3f, 0.36f to 0.7f, 0.43f to 0.35f, 0.47f to 0.65f, 0.55f to 0.45f, 0.62f to 0.62f, 0.75f to 0.5f)
+                    .forEach { (x, y) -> moveTo(Offset(width * x, height * y)) }
+                up()
+            }
+            rest()
+            save("respond-slide-$suffix")
+            compose.onNodeWithContentDescription("Slide to accept").performTouchInput { click(center) }
+            rest(1_500)
+            compose.onNodeWithContentDescription("Tap again to accept").assertExists()
+            save("respond-slide-tap-again-$suffix")
+        }
     }
 }
