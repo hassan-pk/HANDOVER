@@ -3,10 +3,13 @@ package com.handover.core.ui.system
 import android.view.View
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.width
+import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalView
 import androidx.compose.ui.semantics.LiveRegionMode
 import androidx.compose.ui.semantics.SemanticsProperties
@@ -28,12 +31,15 @@ import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performScrollTo
 import androidx.compose.ui.test.performTouchInput
 import androidx.compose.ui.test.swipeUp
+import androidx.compose.ui.unit.Density
 import androidx.compose.ui.unit.dp
 import androidx.core.graphics.Insets
 import androidx.core.view.ViewCompat
 import androidx.core.view.WindowInsetsCompat
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import com.handover.core.designsystem.component.HoButton
+import com.handover.core.designsystem.component.HoIconButton
+import com.handover.core.designsystem.icon.HoIcons
 import com.handover.core.designsystem.theme.HandoverTheme
 import com.handover.core.ui.BottomActions
 import com.handover.core.ui.FormScreen
@@ -42,6 +48,8 @@ import com.handover.core.ui.MessageBanner
 import com.handover.core.ui.OptionField
 import com.handover.core.ui.StepTitle
 import com.handover.core.ui.TabHeader
+import com.handover.core.ui.receipt.ReceiptStatusBanner
+import com.handover.core.ui.receipt.ReceiptSyncState
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
 import org.junit.Rule
@@ -143,5 +151,41 @@ class SharedPartsRobolectricTest {
         assertEquals(212f, form.getUnclippedBoundsInRoot().bottom.value, 1f)
         form.performTouchInput { swipeUp() }
         assertTrue(last.getUnclippedBoundsInRoot().bottom <= 212.dp)
+    }
+
+    @Test
+    fun aTabIsAsHighWithAButtonAsWithout() {
+        compose.setContent {
+            HandoverTheme {
+                Column {
+                    TabHeader("Assets") { HoIconButton(HoIcons.Plus, "Add asset", {}) }
+                    TabHeader("Profile")
+                    HoButton("End", {})
+                }
+            }
+        }
+        val first = compose.onNodeWithText("Assets").getUnclippedBoundsInRoot().top
+        val second = compose.onNodeWithText("Profile").getUnclippedBoundsInRoot().top
+        // Two equal headers under each other: the same distance to the title and to the end.
+        val end = compose.onNodeWithText("End").getUnclippedBoundsInRoot().top
+        assertEquals((second - first).value, (end - (second - first)).value, 1f)
+    }
+
+    @Test
+    fun atLargeTextTheActionOfABannerIsUnderItsMessage() {
+        var scale by mutableStateOf(1f)
+        compose.setContent {
+            CompositionLocalProvider(LocalDensity provides Density(1f, scale)) {
+                HandoverTheme {
+                    ReceiptStatusBanner(ReceiptSyncState.Failed, Modifier.width(360.dp), "The server refused it.", "Retry", {})
+                }
+            }
+        }
+        val message = compose.onNodeWithText("The server refused it.", useUnmergedTree = true)
+        val retry = compose.onNodeWithText("Retry", useUnmergedTree = true)
+        assertTrue(retry.getUnclippedBoundsInRoot().left >= message.getUnclippedBoundsInRoot().right)
+
+        scale = 2f
+        assertTrue(retry.getUnclippedBoundsInRoot().top >= message.getUnclippedBoundsInRoot().bottom)
     }
 }

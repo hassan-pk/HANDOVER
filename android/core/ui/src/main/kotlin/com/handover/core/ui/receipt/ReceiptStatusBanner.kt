@@ -36,6 +36,7 @@ import com.handover.core.designsystem.icon.HoIcons
 import com.handover.core.designsystem.theme.HandoverTheme
 import com.handover.core.designsystem.theme.Sizes
 import com.handover.core.designsystem.theme.Spacing
+import com.handover.core.designsystem.theme.isLargeText
 import com.handover.core.ui.R
 import com.handover.core.ui.colors
 import com.handover.core.ui.tone
@@ -82,6 +83,15 @@ fun ReceiptStatusBanner(
     val motion = HandoverTheme.motion
     val container by animateColorAsState(colors.container, motion.gentle(), label = "banner-container")
     val onContainer by animateColorAsState(colors.onContainer, motion.gentle(), label = "banner-content")
+    val action: (@Composable () -> Unit)? = if (actionLabel == null || onAction == null) null else {
+        {
+            TextButton(onClick = onAction, modifier = Modifier.heightIn(min = Sizes.minTouchTarget)) {
+                Text(actionLabel, color = onContainer)
+            }
+        }
+    }
+    // Beside large text the button would leave the message a narrow column.
+    val actionBelow = isLargeText()
     Row(
         modifier
             .fillMaxWidth()
@@ -102,12 +112,9 @@ fun ReceiptStatusBanner(
             if (!detail.isNullOrBlank()) {
                 Text(detail, style = MaterialTheme.typography.bodySmall, color = onContainer)
             }
+            if (actionBelow) action?.invoke()
         }
-        if (actionLabel != null && onAction != null) {
-            TextButton(onClick = onAction, modifier = Modifier.heightIn(min = Sizes.minTouchTarget)) {
-                Text(actionLabel, color = onContainer)
-            }
-        }
+        if (!actionBelow) action?.invoke()
     }
 }
 
