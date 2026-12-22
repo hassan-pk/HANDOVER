@@ -2,6 +2,7 @@ package com.handover.core.data.sync
 
 import com.handover.core.common.result.AppError
 import com.handover.core.common.result.RuleCode
+import com.handover.core.data.DirectTransactionRunner
 import com.handover.core.data.FakeOutboxDao
 import com.handover.core.database.outbox.OutboxEntity
 import com.handover.core.database.outbox.OutboxState
@@ -28,7 +29,7 @@ class OutboxProcessorTest {
             failedReported += entry.clientId to code
         }
     }
-    private val processor = OutboxProcessor(dao, handler, FakeClock())
+    private val processor = OutboxProcessor(dao, handler, DirectTransactionRunner, FakeClock())
 
     private suspend fun enqueue(id: String, createdAt: Long, dependsOn: String? = null) {
         dao.enqueue(OutboxEntity(id, OutboxType.UpdateAsset, "{}", dependsOn, entityKey = "asset", createdAt = createdAt, updatedAt = createdAt))

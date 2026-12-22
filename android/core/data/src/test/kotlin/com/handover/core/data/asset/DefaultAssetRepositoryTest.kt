@@ -3,8 +3,8 @@ package com.handover.core.data.asset
 import com.handover.core.common.result.AppError
 import com.handover.core.common.result.Outcome
 import com.handover.core.common.result.RuleCode
+import com.handover.core.data.DirectTransactionRunner
 import com.handover.core.data.FakeAssetDao
-import com.handover.core.data.handoverPullSyncer
 import com.handover.core.data.FakeAssetRemote
 import com.handover.core.data.FakeLocationDao
 import com.handover.core.data.FakeOrganizationDao
@@ -14,6 +14,7 @@ import com.handover.core.data.FakePhotoFileStore
 import com.handover.core.data.FakeSyncCursorDao
 import com.handover.core.data.FakeSyncScheduler
 import com.handover.core.data.assetDto
+import com.handover.core.data.handoverPullSyncer
 import com.handover.core.data.sync.DrainResult
 import com.handover.core.data.sync.OutboxProcessor
 import com.handover.core.data.sync.PullSyncer
@@ -60,9 +61,9 @@ class DefaultAssetRepositoryTest {
         handoverPullSyncer(clock = clock), clock,
     )
     private val repository = DefaultAssetRepository(
-        organizations, assetDao, FakeLocationDao(), outbox, remote, pullSyncer, scheduler, files, clock, SequentialIdGenerator(), json,
+        organizations, assetDao, FakeLocationDao(), outbox, remote, pullSyncer, scheduler, files, DirectTransactionRunner, FakeSyncCursorDao(), clock, SequentialIdGenerator(), json,
     )
-    private val processor = OutboxProcessor(outbox, AssetOutboxHandler(remote, assetDao, outbox, files, json), clock)
+    private val processor = OutboxProcessor(outbox, AssetOutboxHandler(remote, assetDao, outbox, files, json), DirectTransactionRunner, clock)
 
     private val draft = AssetDraft(name = "MacBook Pro", category = "Laptop", serialNumber = "C02", condition = AssetCondition.New)
 
@@ -232,5 +233,33 @@ class DefaultAssetRepositoryTest {
         assertEquals(listOf("Laptop", "tools"), repository.categories())
         remote.categoriesResult = Outcome.Failure(AppError.Network)
         assertEquals(listOf("Tools"), repository.categories())
+    }
+
+    @Test
+    fun `a scan fails when its asset cannot be pulled and works when tried again`() = runTest {
+        remote.resolveResult = Outcome.Success(QrResolutionDto("srv-1", "org-1"))
+        remote.assets = listOf(assetDto("srv-1"))
+        remote.failAssets = AppError.Network
+        assertEquals(Outcome.Failure(AppError.Network), repository.resolveQr("AnyToken_0123456789abc"))
+
+        remote.failAssets = null
+        assertEquals(
+            Outcome.Success(QrResolution.Found("srv-1", "org-1", isOffline = false)),
+            repository.resolveQr("AnyToken_0123456789abc"),
+        )
+    }
+
+    @Test
+    fun `an asset the pull does not bring is a failure, not an endless wait`() = runTest {
+        remote.resolveResult = Outcome.Success(QrResolutionDto("srv-1", "org-1"))
+        assertTrue(repository.resolveQr("AnyToken_0123456789abc") is Outcome.Failure)
+    }
+
+    @Test
+    fun `scanning a stored asset online brings it up to date`() = runTest {
+        assetDao.upsertAsset(assetDto("srv-1").toEntity())
+        remote.resolveResult = Outcome.Success(QrResolutionDto("srv-1", "org-1"))
+        repository.resolveQr("AnyToken_0123456789abc")
+        assertEquals(1, scheduler.pulls)
     }
 }

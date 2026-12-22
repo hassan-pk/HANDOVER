@@ -31,6 +31,9 @@ interface HandoverRemoteDataSource {
     /** One handover with its children; null when it is not visible. */
     suspend fun fetchHandover(handoverId: String): Outcome<HandoverDto?>
 
+    /** One handover by the client id this device submitted it with; null when the server does not have it. */
+    suspend fun fetchHandoverByClientId(clientId: String): Outcome<HandoverDto?>
+
     /** Every child row of the given handovers (server ids). */
     suspend fun fetchChildren(handoverIds: List<String>): Outcome<HandoverChildrenDto>
 

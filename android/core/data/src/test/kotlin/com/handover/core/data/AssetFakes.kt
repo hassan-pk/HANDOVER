@@ -18,6 +18,7 @@ import com.handover.core.database.asset.RowSyncState
 import com.handover.core.database.outbox.OutboxDao
 import com.handover.core.database.outbox.OutboxEntity
 import com.handover.core.database.outbox.OutboxState
+import com.handover.core.database.outbox.UnsentRecords
 import com.handover.core.database.sync.SyncCursorDao
 import com.handover.core.database.sync.SyncCursorEntity
 import com.handover.core.network.model.AssetDto
@@ -98,6 +99,13 @@ internal class FakeAssetDao : AssetDao() {
 
     override suspend fun getPhoto(fileName: String): AssetPhotoEntity? = photos.value[fileName]
 
+    override suspend fun missingCovers(organizationId: String): List<String> = photos.value.values
+        .filter { it.organizationId == organizationId && !it.pendingDelete }
+        .groupBy { it.assetClientId }.values
+        .map { all -> all.sortedWith(compareByDescending<AssetPhotoEntity> { it.isPrimary }.thenBy { it.createdAt }).first() }
+        .filter { it.localPath == null && it.storagePath != null }
+        .map { it.fileName }
+
     override suspend fun upsertPhoto(photo: AssetPhotoEntity) {
         photos.value += photo.fileName to photo
     }
@@ -171,6 +179,8 @@ internal class FakeLocationDao : LocationDao {
 internal class FakeSyncCursorDao : SyncCursorDao {
     val cursors = mutableMapOf<Pair<String, String>, SyncCursorEntity>()
     override suspend fun cursor(remoteTable: String, organizationId: String): String? = cursors[remoteTable to organizationId]?.cursor
+    override fun observeSyncedAt(remoteTable: String, organizationId: String): Flow<Long?> =
+        MutableStateFlow(cursors[remoteTable to organizationId]?.syncedAt)
     override suspend fun upsert(cursor: SyncCursorEntity) {
         cursors[cursor.remoteTable to cursor.organizationId] = cursor
     }
@@ -207,13 +217,17 @@ internal class FakeOutboxDao : OutboxDao {
     }
     override fun observeUnsentCount(): Flow<Int> = MutableStateFlow(entries.values.count { it.state != OutboxState.Failed })
     override fun observeFailed(): Flow<List<OutboxEntity>> = MutableStateFlow(entries.values.filter { it.state == OutboxState.Failed })
+    override fun observeUnsentRecords(organizationId: String?): Flow<UnsentRecords> = error("needs the asset and handover tables: use Room")
+    override suspend fun update(entry: OutboxEntity) {
+        if (entry.clientId in entries) entries[entry.clientId] = entry
+    }
     override suspend fun get(clientId: String): OutboxEntity? = entries[clientId]
     override suspend fun latestForEntity(entityKey: String): OutboxEntity? = entries.values.lastOrNull { it.entityKey == entityKey }
     override suspend fun entriesForEntity(entityKey: String): List<OutboxEntity> = entries.values.filter { it.entityKey == entityKey }
     override suspend fun countForEntity(entityKey: String): Int = entries.values.count { it.entityKey == entityKey }
     override suspend fun retryFailedForEntity(entityKey: String, now: Long): Int {
         val failed = entries.values.filter { it.entityKey == entityKey && it.state == OutboxState.Failed }
-        failed.forEach { update(it.clientId) { e -> e.copy(state = OutboxState.Pending, errorCode = null, errorMessage = null, attempts = 0) } }
+        failed.forEach { update(it.clientId) { e -> e.copy(state = OutboxState.Pending, errorCode = null, errorMessage = null, attempts = if (e.errorCode in setOf("UNEXPECTED", "AUTH")) 1 else 0) } }
         return failed.size
     }
     override suspend fun discardForEntity(entityKey: String): Int {
@@ -239,6 +253,8 @@ internal class FakeAssetRemote : AssetRemoteDataSource {
     var failAssets: AppError? = null
     var createResult: ((JsonObject) -> Outcome<AssetDto>)? = null
     var updateResult: Outcome<AssetDto?>? = null
+    var onUpdate: ((String, JsonObject) -> Outcome<AssetDto?>)? = null
+    var onDownload: (String) -> Outcome<ByteArray> = { Outcome.Success(byteArrayOf(1, 2, 3)) }
     var uploadResult: Outcome<Unit> = Outcome.Success(Unit)
     var resolveResult: Outcome<QrResolutionDto> = Outcome.Failure(AppError.Network)
     var categoriesResult: Outcome<List<String>> = Outcome.Success(emptyList())
@@ -269,7 +285,11 @@ internal class FakeAssetRemote : AssetRemoteDataSource {
         return Outcome.Success(page(history, after, limit) { SyncKey(it.occurredAt, it.id) })
     }
 
-    override suspend fun fetchAsset(assetId: String): Outcome<AssetDto?> = Outcome.Success(assets.firstOrNull { it.id == assetId })
+    override suspend fun fetchAsset(assetId: String): Outcome<AssetDto?> =
+        failAssets?.let { Outcome.Failure(it) } ?: Outcome.Success(assets.firstOrNull { it.id == assetId })
+
+    override suspend fun fetchAssetByClientId(clientId: String): Outcome<AssetDto?> =
+        failAssets?.let { Outcome.Failure(it) } ?: Outcome.Success(assets.firstOrNull { it.clientId == clientId })
 
     override suspend fun fetchPhotos(assetIds: List<String>): Outcome<List<AssetPhotoDto>> = Outcome.Success(photos.filter { it.assetId in assetIds })
 
@@ -284,7 +304,7 @@ internal class FakeAssetRemote : AssetRemoteDataSource {
 
     override suspend fun updateAsset(assetId: String, changes: JsonObject): Outcome<AssetDto?> {
         updateCalls += assetId to changes
-        return updateResult ?: Outcome.Failure(AppError.Network)
+        return onUpdate?.invoke(assetId, changes) ?: updateResult ?: Outcome.Failure(AppError.Network)
     }
 
     override suspend fun insertPhoto(organizationId: String, assetId: String, storagePath: String, isPrimary: Boolean): Outcome<AssetPhotoDto> {
@@ -301,7 +321,7 @@ internal class FakeAssetRemote : AssetRemoteDataSource {
     }
 
     override suspend fun deletePhotoFile(storagePath: String): Outcome<Unit> = Outcome.Success(Unit)
-    override suspend fun downloadPhoto(storagePath: String): Outcome<ByteArray> = Outcome.Success(byteArrayOf(1, 2, 3))
+    override suspend fun downloadPhoto(storagePath: String): Outcome<ByteArray> = onDownload(storagePath)
     override suspend fun resolveQr(token: String): Outcome<QrResolutionDto> = resolveResult
     override suspend fun rotateQrToken(assetId: String): Outcome<RotatedQrTokenDto> = Outcome.Success(RotatedQrTokenDto("NewToken_0123456789abcd"))
     override suspend fun categories(organizationId: String): Outcome<List<String>> = categoriesResult

@@ -81,6 +81,20 @@ abstract class AssetDao {
     @Query("SELECT * FROM asset_photos WHERE file_name = :fileName")
     abstract suspend fun getPhoto(fileName: String): AssetPhotoEntity?
 
+    /** The cover photo (primary, else oldest) of every asset whose cover is not on the device yet. */
+    @Query(
+        """
+        SELECT p.file_name FROM asset_photos p
+        WHERE p.organization_id = :organizationId AND p.local_path IS NULL AND p.storage_path IS NOT NULL AND p.pending_delete = 0
+          AND p.file_name = (
+              SELECT c.file_name FROM asset_photos c
+              WHERE c.asset_client_id = p.asset_client_id AND c.pending_delete = 0
+              ORDER BY c.is_primary DESC, c.created_at ASC, c.file_name ASC LIMIT 1
+          )
+        """,
+    )
+    abstract suspend fun missingCovers(organizationId: String): List<String>
+
     @Upsert
     abstract suspend fun upsertPhoto(photo: AssetPhotoEntity)
 

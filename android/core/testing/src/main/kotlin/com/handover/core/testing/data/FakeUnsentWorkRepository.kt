@@ -9,4 +9,6 @@ class FakeUnsentWorkRepository : UnsentWorkRepository {
     val work = MutableStateFlow(UnsentWork())
 
     override fun observe(): Flow<UnsentWork> = work
+
+    override fun observeAll(): Flow<UnsentWork> = work
 }

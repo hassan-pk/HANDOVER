@@ -3,8 +3,10 @@ package com.handover.core.data.sync
 import com.handover.core.common.result.AppError
 import com.handover.core.common.result.RuleCode
 import com.handover.core.common.time.Clock
+import com.handover.core.database.TransactionRunner
 import com.handover.core.database.outbox.OutboxDao
 import com.handover.core.database.outbox.OutboxEntity
+import com.handover.core.database.outbox.OutboxState
 import javax.inject.Inject
 import javax.inject.Singleton
 import kotlinx.coroutines.sync.Mutex
@@ -52,6 +54,14 @@ object OutboxErrorPolicy {
     }
 }
 
+/**
+ * The entry was sent, but whether the server recorded it is not known: the answer was lost, or the
+ * error was not a refusal. A refusal is certain, because a replay of a recorded entry succeeds.
+ */
+internal val OutboxEntity.isOutcomeUnknown: Boolean
+    get() = attempts > 0 &&
+        (state != OutboxState.Failed || errorCode == OutboxErrorPolicy.CODE_UNEXPECTED || errorCode == OutboxErrorPolicy.CODE_AUTH)
+
 enum class DrainResult {
     /** Nothing ready is left (entries may remain that wait for the user). */
     Drained,
@@ -68,6 +78,7 @@ enum class DrainResult {
 class OutboxProcessor @Inject internal constructor(
     private val outboxDao: OutboxDao,
     private val handler: OutboxHandler,
+    private val transaction: TransactionRunner,
     private val clock: Clock,
 ) {
     private val mutex = Mutex()
@@ -82,14 +93,15 @@ class OutboxProcessor @Inject internal constructor(
             if (batch.isEmpty()) return DrainResult.Drained
             for (entry in batch) {
                 outboxDao.markInFlight(entry.clientId, now())
-                val attempt = entry.copy(attempts = entry.attempts + 1)
+                // Read again: the user may have dropped or changed it since the batch was read.
+                val attempt = outboxDao.get(entry.clientId) ?: continue
                 when (val result = handler.handle(attempt)) {
                     HandlerResult.Done -> outboxDao.delete(entry.clientId)
                     is HandlerResult.Retry -> {
                         outboxDao.markRetry(entry.clientId, result.message, now())
                         return DrainResult.RetryLater
                     }
-                    is HandlerResult.Fail -> {
+                    is HandlerResult.Fail -> transaction.run {
                         outboxDao.markFailed(entry.clientId, result.code, result.message, now())
                         handler.onFailed(attempt, result.code)
                     }
