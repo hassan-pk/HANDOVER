@@ -8,8 +8,11 @@ import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.interaction.collectIsFocusedAsState
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.PaddingValues
+import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.defaultMinSize
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.text.BasicSecureTextField
 import androidx.compose.foundation.text.BasicTextField
@@ -20,33 +23,44 @@ import androidx.compose.foundation.text.input.TextFieldDecorator
 import androidx.compose.foundation.text.input.TextFieldLineLimits
 import androidx.compose.foundation.text.input.TextFieldState
 import androidx.compose.foundation.text.input.TextObfuscationMode
+import androidx.compose.foundation.text.input.clearText
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
+import androidx.compose.material3.LocalContentColor
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextFieldColors
 import androidx.compose.material3.TextFieldDefaults
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.drawWithContent
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.SolidColor
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.error
 import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.semantics.text
+import androidx.compose.ui.text.AnnotatedString
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.input.ImeAction
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import com.handover.core.designsystem.R
 import com.handover.core.designsystem.icon.HoIcons
 import com.handover.core.designsystem.theme.HandoverTheme
 import com.handover.core.designsystem.theme.Spacing
+import com.handover.core.designsystem.theme.isLargeText
 
 /**
  * Labelled text field backed by a [TextFieldState] (owned by the ViewModel or screen state holder):
@@ -132,6 +146,69 @@ fun HoSecureTextField(
         decorator = fieldDecorator(
             state, label, enabled, TextFieldLineLimits.SingleLine, interactions, null, error ?: supportingText, error != null, null, eye,
         ),
+    )
+}
+
+/**
+ * Search over the content below it: a flat bar with a magnifier, lower than a form field and
+ * without a floating label. [label] stands in the empty field ([placeholder] can replace it there)
+ * and always names the field for a screen reader. A cross appears at the end to empty it, unless
+ * [trailingIcon] takes its place.
+ */
+@Composable
+fun HoSearchField(
+    state: TextFieldState,
+    label: String,
+    modifier: Modifier = Modifier,
+    placeholder: String? = null,
+    enabled: Boolean = true,
+    keyboardOptions: KeyboardOptions = KeyboardOptions(imeAction = ImeAction.Search),
+    onKeyboardAction: KeyboardActionHandler? = null,
+    leadingIcon: @Composable () -> Unit = { Icon(HoIcons.Search, contentDescription = null, modifier = Modifier.size(22.dp)) },
+    trailingIcon: (@Composable () -> Unit)? = null,
+) {
+    val interactions = remember { MutableInteractionSource() }
+    val quiet = MaterialTheme.colorScheme.onSurfaceVariant
+    BasicTextField(
+        state = state,
+        modifier = modifier.fillMaxWidth(),
+        enabled = enabled,
+        textStyle = valueStyle(enabled),
+        keyboardOptions = keyboardOptions,
+        onKeyboardAction = onKeyboardAction,
+        lineLimits = TextFieldLineLimits.SingleLine,
+        interactionSource = interactions,
+        cursorBrush = cursor(null),
+        decorator = { innerTextField ->
+            val isEmpty = state.text.isEmpty()
+            Box(Modifier.heightIn(min = 56.dp), propagateMinConstraints = true) {
+                Box(Modifier.matchParentSize(), propagateMinConstraints = true) { FieldContainer(interactions, isError = false) }
+                Row(Modifier.padding(start = 18.dp, end = Spacing.xs), verticalAlignment = Alignment.CenterVertically) {
+                    CompositionLocalProvider(LocalContentColor provides quiet) {
+                        leadingIcon()
+                        Box(Modifier.weight(1f).padding(start = Spacing.md, end = Spacing.sm), contentAlignment = Alignment.CenterStart) {
+                            // Stays in the tree while the field has text, so that the field keeps its name.
+                            Text(
+                                placeholder ?: label,
+                                style = MaterialTheme.typography.bodyLarge,
+                                maxLines = if (isLargeText()) 2 else 1,
+                                overflow = TextOverflow.Ellipsis,
+                                modifier = Modifier
+                                    .drawWithContent { if (isEmpty) drawContent() }
+                                    .clearAndSetSemantics { text = AnnotatedString(label) },
+                            )
+                            innerTextField()
+                        }
+                        when {
+                            trailingIcon != null -> trailingIcon()
+                            !isEmpty && enabled -> IconButton(onClick = { state.clearText() }) {
+                                Icon(HoIcons.Close, contentDescription = stringResource(R.string.ds_clear_search), modifier = Modifier.size(20.dp))
+                            }
+                        }
+                    }
+                }
+            }
+        },
     )
 }
 

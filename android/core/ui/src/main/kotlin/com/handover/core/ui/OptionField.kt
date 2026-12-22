@@ -18,6 +18,8 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.rotate
+import androidx.compose.ui.semantics.selected
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.dp
 import com.handover.core.designsystem.component.HoValueField
 import com.handover.core.designsystem.icon.HoIcons
@@ -51,9 +53,11 @@ fun <T> OptionField(
             containerColor = HandoverTheme.brand.raised,
         ) {
             options.forEach { (value, text) ->
+                val isSelected = text == selected
                 DropdownMenuItem(
+                    modifier = Modifier.semantics { this.selected = isSelected },
                     text = { Text(text, style = MaterialTheme.typography.bodyLarge) },
-                    trailingIcon = if (text == selected) ({ Icon(HoIcons.Check, contentDescription = null, modifier = Modifier.size(20.dp)) }) else null,
+                    trailingIcon = if (isSelected) ({ Icon(HoIcons.Check, contentDescription = null, modifier = Modifier.size(20.dp)) }) else null,
                     onClick = {
                         expanded = false
                         onSelect(value)

@@ -9,13 +9,12 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.safeDrawingPadding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.pager.HorizontalPager
 import androidx.compose.foundation.pager.rememberPagerState
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.outlined.Close
 import androidx.compose.material3.Button
 import androidx.compose.material3.FilledTonalIconButton
 import androidx.compose.material3.Icon
@@ -115,7 +114,7 @@ private fun Thumbnail(uri: Uri, description: String, size: Dp, onClick: () -> Un
                     containerColor = MaterialTheme.colorScheme.surface.copy(alpha = 0.85f),
                 ),
             ) {
-                Icon(Icons.Outlined.Close, contentDescription = stringResource(R.string.ui_photo_remove, description))
+                Icon(HoIcons.Close, contentDescription = stringResource(R.string.ui_photo_remove, description))
             }
         }
     }
@@ -163,14 +162,14 @@ private fun PhotoViewer(photos: List<Uri>, initialIndex: Int, onDismiss: () -> U
                     modifier = Modifier.fillMaxSize(),
                 )
             }
-            IconButton(onClick = onDismiss, modifier = Modifier.align(Alignment.TopEnd).padding(Spacing.sm)) {
-                Icon(Icons.Outlined.Close, contentDescription = stringResource(R.string.ui_photo_close_viewer), tint = Color.White)
+            IconButton(onClick = onDismiss, modifier = Modifier.align(Alignment.TopEnd).safeDrawingPadding().padding(Spacing.sm)) {
+                Icon(HoIcons.Close, contentDescription = stringResource(R.string.ui_photo_close_viewer), tint = Color.White)
             }
             Text(
                 stringResource(R.string.ui_photo_position, pager.currentPage + 1, photos.size),
                 color = Color.White,
                 style = MaterialTheme.typography.labelLarge,
-                modifier = Modifier.align(Alignment.BottomCenter).padding(Spacing.xl),
+                modifier = Modifier.align(Alignment.BottomCenter).safeDrawingPadding().padding(Spacing.xl),
             )
         }
     }

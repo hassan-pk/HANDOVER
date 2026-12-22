@@ -28,7 +28,7 @@ internal val SuccessText = Color(0xFF0F704F)
 internal val Success050 = Color(0xFFD8F3E8)
 internal val AttentionText = Color(0xFFA93408)
 internal val Attention050 = Color(0xFFFFE5DB)
-internal val Red600 = Color(0xFFD3322B)
+internal val Red600 = Color(0xFFC72B25)
 internal val Red700 = Color(0xFFA8221C)
 internal val Red050 = Color(0xFFFDE5E3)
 

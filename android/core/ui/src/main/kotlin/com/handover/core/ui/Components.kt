@@ -8,27 +8,21 @@ import androidx.compose.foundation.layout.ColumnScope
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.RowScope
 import androidx.compose.foundation.layout.Spacer
-import androidx.compose.foundation.layout.WindowInsets
-import androidx.compose.foundation.layout.consumeWindowInsets
+import androidx.compose.foundation.layout.WindowInsetsSides
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.imePadding
-import androidx.compose.foundation.layout.navigationBars
-import androidx.compose.foundation.layout.navigationBarsPadding
+import androidx.compose.foundation.layout.only
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.outlined.ErrorOutline
-import androidx.compose.material.icons.outlined.Info
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Scaffold
-import androidx.compose.material3.ScaffoldDefaults
 import androidx.compose.material3.SnackbarHost
 import androidx.compose.material3.SnackbarHostState
 import androidx.compose.material3.Surface
@@ -39,11 +33,8 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.res.stringResource
-import androidx.compose.ui.semantics.LiveRegionMode
 import androidx.compose.ui.semantics.clearAndSetSemantics
-import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.heading
-import androidx.compose.ui.semantics.liveRegion
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
@@ -58,6 +49,11 @@ import com.handover.core.designsystem.theme.HandoverTheme
 import com.handover.core.designsystem.theme.Sizes
 import com.handover.core.designsystem.theme.Spacing
 import com.handover.core.ui.system.StatusBarIcons
+import com.handover.core.ui.system.announced
+import com.handover.core.ui.system.newStepHeading
+import com.handover.core.ui.system.screenInsets
+import com.handover.core.ui.system.screenInsetsPadding
+import com.handover.core.ui.system.sideInsets
 import com.handover.core.ui.thread.HandoverThread
 import com.handover.core.ui.thread.ThreadPerson
 
@@ -78,7 +74,7 @@ fun HoTopAppBar(
     Row(
         modifier
             .fillMaxWidth()
-            .statusBarsPadding()
+            .screenInsetsPadding(WindowInsetsSides.Top + WindowInsetsSides.Horizontal)
             .heightIn(min = 64.dp)
             // The 48 dp touch target reaches 2 dp past the drawn button on every side.
             .padding(horizontal = Spacing.screen - 2.dp, vertical = Spacing.sm),
@@ -94,7 +90,7 @@ fun HoTopAppBar(
             color = if (onColor) HandoverTheme.brand.onHero else MaterialTheme.colorScheme.onBackground,
             maxLines = 2,
             overflow = TextOverflow.Ellipsis,
-            modifier = Modifier.weight(1f),
+            modifier = Modifier.weight(1f).then(if (title.isEmpty()) Modifier else Modifier.semantics { heading() }),
         )
         actions()
     }
@@ -106,8 +102,10 @@ fun TabHeader(title: String, modifier: Modifier = Modifier, actions: @Composable
     Row(
         modifier
             .fillMaxWidth()
-            .statusBarsPadding()
-            .padding(start = Spacing.screen, end = Spacing.screen - 2.dp, top = Spacing.md, bottom = Spacing.sm),
+            .screenInsetsPadding(WindowInsetsSides.Top + WindowInsetsSides.Horizontal)
+            .padding(start = Spacing.screen, end = Spacing.screen - 2.dp, top = Spacing.md, bottom = Spacing.sm)
+            // As high with buttons as without.
+            .heightIn(min = Sizes.minTouchTarget),
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.spacedBy(Spacing.sm),
     ) {
@@ -147,19 +145,21 @@ fun FormScreen(
         containerColor = MaterialTheme.colorScheme.background,
         topBar = { if (onBack != null && hero == null) HoTopAppBar(topBarTitle, onBack) },
         snackbarHost = { SnackbarHost(snackbarHostState) },
-        contentWindowInsets = if (hero != null) WindowInsets.navigationBars else ScaffoldDefaults.contentWindowInsets,
+        // The colour of a hero reaches the sides of the screen; what stands on it does not.
+        contentWindowInsets = screenInsets.only(if (hero != null) WindowInsetsSides.Bottom else WindowInsetsSides.Vertical),
     ) { padding ->
         Column(
             Modifier
                 .fillMaxSize()
-                .padding(padding)
-                .consumeWindowInsets(padding)
+                .padding(top = padding.calculateTopPadding())
                 .imePadding()
-                .verticalScroll(rememberScrollState()),
+                .verticalScroll(rememberScrollState())
+                // Inside the scrolling: the form runs behind the navigation bar, and its end stops above it.
+                .screenInsetsPadding(WindowInsetsSides.Bottom),
         ) {
             if (hero != null) FormHero(heading, subtitle, onBack, hero)
             Column(
-                Modifier.fillMaxWidth().padding(horizontal = Spacing.screen, vertical = Spacing.xl).riseIn(entrance, 1),
+                Modifier.fillMaxWidth().sideInsets().padding(horizontal = Spacing.screen, vertical = Spacing.xl).riseIn(entrance, 1),
                 verticalArrangement = Arrangement.spacedBy(14.dp),
             ) {
                 if (hero == null && (heading.isNotEmpty() || subtitle != null)) {
@@ -188,7 +188,7 @@ private fun FormHero(heading: String, subtitle: String?, onBack: (() -> Unit)?, 
     val brand = HandoverTheme.brand
     Column(Modifier.fillMaxWidth().background(brand.hero)) {
         if (onBack != null) HoTopAppBar("", onBack, onColor = true) else Spacer(Modifier.statusBarsPadding().height(Spacing.xxl))
-        Column(Modifier.padding(start = Spacing.screen, end = Spacing.screen, bottom = Spacing.xl)) {
+        Column(Modifier.sideInsets().padding(start = Spacing.screen, end = Spacing.screen, bottom = Spacing.xl)) {
             Box(Modifier.fillMaxWidth().padding(horizontal = Spacing.xxl, vertical = Spacing.sm), contentAlignment = Alignment.Center) { picture() }
             Text(
                 heading,
@@ -224,7 +224,7 @@ fun MessageBanner(message: String, modifier: Modifier = Modifier, isError: Boole
     val container = if (isError) MaterialTheme.colorScheme.errorContainer else HandoverTheme.statusColors.infoContainer
     val content = if (isError) MaterialTheme.colorScheme.onErrorContainer else HandoverTheme.statusColors.onInfoContainer
     Surface(
-        modifier = modifier.fillMaxWidth().semantics { liveRegion = LiveRegionMode.Polite },
+        modifier = modifier.fillMaxWidth().announced(message),
         color = container,
         contentColor = content,
         shape = MaterialTheme.shapes.small,
@@ -235,7 +235,7 @@ fun MessageBanner(message: String, modifier: Modifier = Modifier, isError: Boole
             verticalAlignment = Alignment.Top,
         ) {
             Icon(
-                if (isError) Icons.Outlined.ErrorOutline else Icons.Outlined.Info,
+                if (isError) HoIcons.Error else HoIcons.Info,
                 contentDescription = null,
                 modifier = Modifier.size(Sizes.iconMd),
             )
@@ -251,16 +251,19 @@ fun BottomActions(modifier: Modifier = Modifier, content: @Composable ColumnScop
         modifier
             .fillMaxWidth()
             .background(MaterialTheme.colorScheme.background)
-            .navigationBarsPadding()
+            .screenInsetsPadding(WindowInsetsSides.Bottom + WindowInsetsSides.Horizontal)
             .padding(horizontal = Spacing.screen, vertical = Spacing.md),
         verticalArrangement = Arrangement.spacedBy(Spacing.sm),
         content = content,
     )
 }
 
-/** The large title of a wizard step with an optional line under it. */
+/**
+ * The large title of a wizard step with an optional line under it. With [announce], for a step
+ * that replaces another one on the same screen, a screen reader says the title and moves to it.
+ */
 @Composable
-fun StepTitle(text: String, modifier: Modifier = Modifier, subtitle: String? = null, centered: Boolean = false) {
+fun StepTitle(text: String, modifier: Modifier = Modifier, subtitle: String? = null, centered: Boolean = false, announce: Boolean = false) {
     val align = if (centered) TextAlign.Center else TextAlign.Start
     Column(modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(6.dp)) {
         Text(
@@ -268,7 +271,7 @@ fun StepTitle(text: String, modifier: Modifier = Modifier, subtitle: String? = n
             style = MaterialTheme.typography.headlineMedium,
             color = MaterialTheme.colorScheme.onBackground,
             textAlign = align,
-            modifier = Modifier.fillMaxWidth().semantics { heading() },
+            modifier = Modifier.fillMaxWidth().then(if (announce) Modifier.newStepHeading(text) else Modifier).semantics { heading() },
         )
         if (subtitle != null) {
             Text(
