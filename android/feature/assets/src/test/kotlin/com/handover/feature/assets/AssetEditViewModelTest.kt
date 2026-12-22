@@ -199,6 +199,26 @@ class AssetEditViewModelTest {
     }
 
     @Test
+    fun `a restored form changes only what the person changed`() {
+        assets.assets.value = listOf(asset("a1", "MacBook").copy(condition = AssetCondition.Good))
+        val saved = SavedStateHandle(mapOf(AssetEditViewModel.ASSET_KEY_ARG to "a1"))
+        AssetEditViewModel(saved, assets, organizations).name.type("MacBook Air")
+
+        // In the meantime someone recorded damage, sent it to repair and added a photo.
+        assets.assets.value = listOf(asset("a1", "MacBook").copy(condition = AssetCondition.Damaged, status = AssetStatus.Maintenance))
+        assets.photos.value = mapOf("a1" to listOf(AssetPhoto("new.jpg", "a1", null, isPrimary = true, syncState = SyncState.Recorded)))
+        val after = AssetEditViewModel(SavedStateHandle(saved.keys().associateWith { saved.get<Any?>(it) }), assets, organizations)
+        after.save()
+
+        val (_, draft, status) = assets.updateCalls.single()
+        assertEquals("MacBook Air", draft.name)
+        assertEquals("the form had opened with Good, so it is not a change", draft.condition, assets.openedWith.single().condition)
+        assertEquals("MacBook", assets.openedWith.single().name)
+        assertNull(status)
+        assertTrue(assets.removedPhotos.isEmpty())
+    }
+
+    @Test
     fun `typing clears the error of the edited field only`() {
         val vm = viewModel()
         vm.save()

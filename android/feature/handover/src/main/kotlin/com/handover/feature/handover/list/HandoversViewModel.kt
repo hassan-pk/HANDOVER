@@ -122,12 +122,12 @@ class HandoversViewModel @Inject constructor(
     }
 }
 
-/** Every word of [query] is in the asset, its tag or category, a person's name or the receipt number. */
+/** Every word of [query] is in the asset, its tag or category, a person's name, the receipt or the serial number. */
 internal fun List<Handover>.matching(query: String): List<Handover> {
     val words = query.trim().split(Whitespace).filter { it.isNotEmpty() }
     if (words.isEmpty()) return this
     return filter { handover ->
-        val fields = with(handover) { listOfNotNull(assetName, assetTag, assetCategory, senderName, receiverName, receiptNumber) }
+        val fields = with(handover) { listOfNotNull(assetName, assetTag, assetCategory, senderName, receiverName, receiptNumber, assetSerialNumber) }
         words.all { word -> fields.any { it.contains(word, ignoreCase = true) } }
     }
 }

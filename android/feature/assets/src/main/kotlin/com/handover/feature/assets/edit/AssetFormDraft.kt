@@ -1,6 +1,7 @@
 package com.handover.feature.assets.edit
 
 import com.handover.core.model.AssetCondition
+import com.handover.core.model.AssetDraft
 import com.handover.core.model.AssetStatus
 import java.io.File
 import kotlinx.serialization.SerializationException
@@ -30,6 +31,19 @@ internal data class AssetFormDraft(
 ) {
     @Serializable
     data class Photo(val id: String, val existingKey: String?, val path: String?)
+
+    fun toAssetDraft() = AssetDraft(
+        name = name.trim(),
+        category = category.trim(),
+        assetTag = assetTag.trimmedOrNull(),
+        brand = brand.trimmedOrNull(),
+        model = model.trimmedOrNull(),
+        serialNumber = serialNumber.trimmedOrNull(),
+        description = description.trimmedOrNull(),
+        condition = condition,
+        locationId = locationId,
+        departmentId = departmentId,
+    )
 
     fun encode(): String = Json.encodeToString(serializer(), this)
 

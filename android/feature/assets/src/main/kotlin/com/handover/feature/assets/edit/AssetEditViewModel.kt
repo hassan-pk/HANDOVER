@@ -116,6 +116,9 @@ class AssetEditViewModel @Inject constructor(
     /** The form as it opened, to tell whether anything was changed. */
     private var untouched = AssetFormDraft()
 
+    /** What the person saw when they began. After a restore that is older than [untouched]. */
+    private var openedWith = AssetFormDraft()
+
     private fun draftOf(state: AssetEditUiState) = AssetFormDraft(
         name = name.text.toString(),
         category = category.text.toString(),
@@ -158,6 +161,8 @@ class AssetEditViewModel @Inject constructor(
     /** From here on every change is kept, and compared with the form as it opened. */
     private fun keepDraft() {
         untouched = draftOf(_uiState.value)
+        openedWith = savedStateHandle.get<String>(OPENED_KEY)?.takeIf { savedStateHandle.get<String>(DRAFT_KEY) != null }?.let(AssetFormDraft::decode) ?: untouched
+        savedStateHandle[OPENED_KEY] = openedWith.encode()
         restoreDraft()
         viewModelScope.launch {
             // Reading the fields here makes the flow notice typing as well.
@@ -291,18 +296,7 @@ class AssetEditViewModel @Inject constructor(
         _uiState.update { it.copy(errors = errors, error = null) }
         if (errors.hasErrors) return
 
-        val draft = AssetDraft(
-            name = name.text.toString().trim(),
-            category = category.text.toString().trim(),
-            assetTag = assetTag.text.toString().trimmedOrNull(),
-            brand = brand.text.toString().trimmedOrNull(),
-            model = model.text.toString().trimmedOrNull(),
-            serialNumber = serialNumber.text.toString().trimmedOrNull(),
-            description = description.text.toString().trimmedOrNull(),
-            condition = state.condition,
-            locationId = state.locationId,
-            departmentId = state.departmentId,
-        )
+        val draft = draftOf(state).toAssetDraft()
         _uiState.update { it.copy(isSaving = true) }
         viewModelScope.launch {
             val result = if (assetKey == null) {
@@ -321,13 +315,15 @@ class AssetEditViewModel @Inject constructor(
 
     private suspend fun saveChanges(key: String, draft: AssetDraft, state: AssetEditUiState): Outcome<String> {
         val before = original ?: return Outcome.Failure(AppError.Unexpected())
-        val status = state.status?.takeIf { it != before.asset.status }
-        when (val updated = assetRepository.updateAsset(key, draft, status)) {
+        // Only what the person changed: anything else may be newer on the server than this form.
+        val status = state.status?.takeIf { it != openedWith.status && it != before.asset.status }
+        when (val updated = assetRepository.updateAsset(key, draft, status, openedWith.toAssetDraft())) {
             is Outcome.Failure -> return updated
             is Outcome.Success -> Unit
         }
         val kept = state.photos.mapNotNull { it.existingKey }.toSet()
-        for (photo in before.photos.filter { it.key !in kept }) {
+        val shown = openedWith.photos.mapNotNull { it.existingKey }.toSet()
+        for (photo in before.photos.filter { it.key in shown && it.key !in kept }) {
             assetRepository.removePhoto(key, photo.key).let { if (it is Outcome.Failure) return it }
         }
         for (photo in state.photos.filter { it.existingKey == null }) {
@@ -335,7 +331,7 @@ class AssetEditViewModel @Inject constructor(
             assetRepository.addPhoto(key, File(path)).let { if (it is Outcome.Failure) return it }
         }
         val cover = state.photos.firstOrNull { it.id == state.coverPhotoId }?.existingKey
-        if (cover != null && before.photos.none { it.key == cover && it.isPrimary }) {
+        if (cover != null && state.coverPhotoId != openedWith.coverPhotoId && before.photos.none { it.key == cover && it.isPrimary }) {
             assetRepository.setPrimaryPhoto(key, cover).let { if (it is Outcome.Failure) return it }
         }
         return Outcome.Success(key)
@@ -346,5 +342,6 @@ class AssetEditViewModel @Inject constructor(
         const val ASSET_KEY_ARG = "assetKey"
         private const val MAX_SUGGESTIONS = 6
         private const val DRAFT_KEY = "draft"
+        private const val OPENED_KEY = "opened"
     }
 }
