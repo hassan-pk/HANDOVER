@@ -97,17 +97,24 @@ class AssetsListRobolectricTest {
     @Test
     fun anUnsentAssetSaysSoUntilItIsRecorded() {
         show { copy(assets = listOf(asset("a1", name = "Drill", syncState = SyncState.Pending))) }
-        compose.onNodeWithText("Not yet recorded").assertIsDisplayed()
+        compose.onNodeWithText("Not sent yet").assertIsDisplayed()
 
         state = state.copy(assets = listOf(asset("a1", name = "Drill")))
         compose.waitForIdle()
-        compose.onNodeWithText("Not yet recorded").assertDoesNotExist()
+        compose.onNodeWithText("Not sent yet").assertDoesNotExist()
     }
 
     @Test
-    fun anAssetOnItsWayToSomeoneIsPending() {
+    fun aRefusedAssetSaysSo() {
+        show { copy(assets = listOf(asset("a1", name = "Drill", syncState = SyncState.Failed))) }
+        compose.onNodeWithText("Refused").assertIsDisplayed()
+    }
+
+    @Test
+    fun anAssetOnItsWayToSomeoneIsPendingAndKeepsTheStatusItIsCountedUnder() {
         show { copy(pendingAssetIds = setOf("srv-a1")) }
-        compose.onNodeWithText("Pending").assertIsDisplayed()
+        // The row is one element: its words are found there, not the filter chip's.
+        compose.onNode(hasText("Drill") and hasText("Pending") and hasText("Available")).assertIsDisplayed()
     }
 
     @Test
@@ -138,7 +145,7 @@ class AssetsListRobolectricTest {
     fun aFailedRefreshIsNotSilent() {
         show { copy(refreshError = AppError.Unexpected()) }
 
-        compose.onNodeWithText("Couldn’t refresh. This list may be out of date.", substring = true).assertIsDisplayed()
+        compose.onNodeWithText("Could not refresh. Showing data from", substring = true).assertIsDisplayed()
         compose.onNodeWithText("Try again").performClick()
         assertEquals(1, refreshes)
     }
@@ -161,6 +168,6 @@ class AssetsListRobolectricTest {
         state = state.copy(refreshError = AppError.Network)
         compose.waitForIdle()
         compose.onNodeWithText("No assets yet").assertIsDisplayed()
-        compose.onNodeWithText("Last updated", substring = true).assertIsDisplayed()
+        compose.onNodeWithText("You are offline. Showing data from", substring = true).assertIsDisplayed()
     }
 }

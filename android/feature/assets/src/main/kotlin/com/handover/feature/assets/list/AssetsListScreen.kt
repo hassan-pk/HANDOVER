@@ -39,7 +39,6 @@ import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.LiveRegionMode
 import androidx.compose.ui.semantics.Role
-import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.liveRegion
 import androidx.compose.ui.semantics.selected
 import androidx.compose.ui.semantics.semantics
@@ -67,6 +66,7 @@ import com.handover.core.designsystem.motion.revealEnter
 import com.handover.core.designsystem.motion.revealExit
 import com.handover.core.designsystem.motion.riseIn
 import com.handover.core.designsystem.theme.HandoverTheme
+import com.handover.core.designsystem.theme.Sizes
 import com.handover.core.designsystem.theme.Spacing
 import com.handover.core.designsystem.theme.isLargeText
 import com.handover.core.model.Asset
@@ -74,6 +74,7 @@ import com.handover.core.model.AssetCondition
 import com.handover.core.model.AssetSort
 import com.handover.core.model.AssetStatus
 import com.handover.core.model.SyncState
+import com.handover.core.ui.R as CoreUiR
 import com.handover.core.ui.TabHeader
 import com.handover.core.ui.asset.AssetSummaryCard
 import com.handover.core.ui.label
@@ -86,7 +87,6 @@ import com.handover.core.ui.time.momentLabel
 import com.handover.feature.assets.R
 import java.io.File
 import java.time.Instant
-import kotlinx.serialization.json.add
 
 /** The Assets tab. */
 @Composable
@@ -155,7 +155,9 @@ internal fun AssetsListScreen(uiState: AssetsListUiState, actions: AssetsListAct
         if (uiState.hasAnyAsset) FilterRow(uiState, actions)
         FilterSummary(uiState, onClear)
         val error = uiState.refreshError
-        if (error != null && (uiState.hasAnyAsset || uiState.refreshedAt != null)) RefreshNotice(uiState, actions.onRefresh)
+        if (error != null && (uiState.hasAnyAsset || uiState.refreshedAt != null)) {
+            RefreshNote(uiState.isOffline, uiState.refreshedAt, actions.onRefresh, Modifier.padding(horizontal = Spacing.screen, vertical = Spacing.xs))
+        }
         PullToRefreshBox(isRefreshing = uiState.isRefreshing, onRefresh = actions.onRefresh, modifier = Modifier.fillMaxSize()) {
             AssetsContent(uiState, actions, onClear)
         }
@@ -246,6 +248,8 @@ private fun ScrollableState(content: @Composable () -> Unit) {
 @Composable
 private fun AssetRow(asset: Asset, isPending: Boolean, matchedSerial: String?, onClick: () -> Unit, modifier: Modifier = Modifier) {
     val badges = buildList {
+        // Beside the status, not in place of it: the asset is counted and filtered by its status.
+        if (isPending) add(stringResource(CoreUiR.string.ui_asset_pending) to StatusTone.Warning)
         if (asset.isArchived) add(stringResource(R.string.assets_archived) to StatusTone.Neutral)
         when (asset.syncState) {
             SyncState.Pending -> add(stringResource(R.string.assets_sync_pending) to StatusTone.Warning)
@@ -264,7 +268,6 @@ private fun AssetRow(asset: Asset, isPending: Boolean, matchedSerial: String?, o
         assetKey = asset.key,
         badges = badges,
         detail = matchedSerial?.let { stringResource(R.string.assets_serial, it) },
-        isPending = isPending,
         onClick = onClick,
         modifier = modifier,
     )
@@ -318,32 +321,34 @@ private fun FilterSummary(uiState: AssetsListUiState, onClear: () -> Unit) {
     }
 }
 
-/** The list is what this phone knew last: say so after any failed refresh, and offer another try. */
+/**
+ * The list is what this phone knew last: say so after any failed refresh, and offer another try.
+ * The same look and words as in Handovers and Activity.
+ */
 @Composable
-private fun RefreshNotice(uiState: AssetsListUiState, onRefresh: () -> Unit) {
+private fun RefreshNote(offline: Boolean, savedAt: Instant?, onRetry: () -> Unit, modifier: Modifier = Modifier) {
     val colors = StatusTone.Info.colors()
-    val text = listOfNotNull(
-        stringResource(if (uiState.isOffline) R.string.assets_offline else R.string.assets_refresh_failed),
-        uiState.refreshedAt?.let { stringResource(R.string.assets_refreshed_at, momentLabel(it)) },
-    ).joinToString(" ")
-    val message: @Composable (Modifier) -> Unit = { modifier ->
-        Text(
-            text,
-            style = MaterialTheme.typography.bodyMedium,
-            color = colors.onContainer,
-            modifier = modifier.announced(text),
-        )
+    val since = savedAt?.let { momentLabel(it) }
+    val text = when {
+        since != null -> stringResource(if (offline) R.string.assets_offline_since else R.string.assets_refresh_failed_since, since)
+        else -> stringResource(if (offline) R.string.assets_offline else R.string.assets_refresh_failed)
+    }
+    val message: @Composable (Modifier) -> Unit = { place ->
+        Row(place.padding(vertical = Spacing.sm).announced(text), horizontalArrangement = Arrangement.spacedBy(Spacing.sm)) {
+            Icon(HoIcons.Info, contentDescription = null, tint = colors.onContainer, modifier = Modifier.size(Sizes.iconMd))
+            Text(text, style = MaterialTheme.typography.bodyMedium, color = colors.onContainer)
+        }
     }
     val again: @Composable () -> Unit = {
-        TextButton(onRefresh, enabled = !uiState.isRefreshing, colors = ButtonDefaults.textButtonColors(contentColor = colors.onContainer)) {
+        TextButton(onRetry, colors = ButtonDefaults.textButtonColors(contentColor = colors.onContainer)) {
             Text(stringResource(R.string.assets_try_again), style = MaterialTheme.typography.labelLarge)
         }
     }
-    val box = Modifier.padding(horizontal = Spacing.screen, vertical = Spacing.xs).fillMaxWidth()
+    val box = modifier.fillMaxWidth()
         .background(colors.container, MaterialTheme.shapes.small).padding(start = 14.dp, end = Spacing.xs, top = Spacing.xs, bottom = Spacing.xs)
     if (isLargeText()) {
         Column(box) {
-            message(Modifier.padding(top = Spacing.sm))
+            message(Modifier)
             again()
         }
     } else {

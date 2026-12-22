@@ -37,7 +37,6 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
-import androidx.compose.ui.semantics.error
 import androidx.compose.ui.text.input.KeyboardCapitalization
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
@@ -79,7 +78,6 @@ import com.handover.core.ui.photo.PhotoStrip
 import com.handover.feature.assets.R
 import java.io.File
 import kotlin.math.max
-import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.launch
 
 @Composable
@@ -123,7 +121,7 @@ internal fun AssetEditRoute(
                 TextButton(onClick = {
                     confirmLeave = false
                     onBack()
-                }) { Text(stringResource(R.string.asset_leave_discard)) }
+                }) { Text(stringResource(R.string.asset_leave_discard), color = MaterialTheme.colorScheme.error) }
             },
             dismissButton = { TextButton(onClick = { confirmLeave = false }) { Text(stringResource(R.string.asset_leave_keep_editing)) } },
         )
