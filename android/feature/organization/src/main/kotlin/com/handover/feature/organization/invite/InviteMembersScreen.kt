@@ -42,6 +42,7 @@ import com.handover.core.designsystem.component.StatusChip
 import com.handover.core.designsystem.component.StatusTone
 import com.handover.core.designsystem.theme.HandoverTheme
 import com.handover.core.designsystem.theme.Spacing
+import com.handover.core.designsystem.theme.isLargeText
 import com.handover.core.model.Department
 import com.handover.core.model.InvitationEmailStatus
 import com.handover.core.model.MemberRole
@@ -284,7 +285,7 @@ private fun PendingInvitationCard(item: PendingInvitationItem, onRevokeRequest: 
                 Text(it, style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
             }
         }
-        Row(verticalAlignment = Alignment.CenterVertically) {
+        val expiry: @Composable (Modifier) -> Unit = { modifier ->
             Text(
                 stringResource(
                     if (item.isExpired) R.string.invite_expired_on else R.string.invite_expires_on,
@@ -292,8 +293,14 @@ private fun PendingInvitationCard(item: PendingInvitationItem, onRevokeRequest: 
                 ),
                 style = MaterialTheme.typography.bodyMedium,
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
-                modifier = Modifier.weight(1f),
+                modifier = modifier,
             )
+        }
+        // Beside the buttons, large text would be left a few letters per line.
+        val large = isLargeText()
+        if (large) expiry(Modifier.padding(top = Spacing.xs))
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            if (!large) expiry(Modifier.weight(1f))
             HoButton(
                 text = stringResource(R.string.invite_resend),
                 onClick = { onResend(invitation.id) },
