@@ -197,4 +197,35 @@ class SupabaseAssetRemoteDataSourceTest {
         assertEquals("updated_at.asc.nullslast,id.asc.nullslast", query["order"])
         assertEquals("500", query["limit"])
     }
+
+    @Test
+    fun photosOfALargeRegisterAreReadInShortRequestsAndCompletely() = runTest {
+        // 600 assets, the first with more photos than one answer holds.
+        val ids = (0 until 600).map { "00000000-0000-0000-0000-%012d".format(it) }
+        val photosOf = { id: String -> if (id == ids[0]) 1200 else 1 }
+        val remote = remote { request ->
+            val asked = request.url.parameters["asset_id"]!!.removePrefix("in.(").removeSuffix(")").split(",").map { it.trim('"') }
+            val from = request.url.parameters["offset"]?.toInt() ?: 0
+            val limit = minOf(1000, request.url.parameters["limit"]?.toInt() ?: 1000)
+            val rows = asked.flatMap { id -> (0 until photosOf(id)).map { id to it } }.drop(from).take(limit).map { (id, n) ->
+                """{"id":"$id-$n","organization_id":"o1","asset_id":"$id","storage_path":"o1/$id/$n.jpg","is_primary":false,"created_at":"2026-12-11T10:00:00+00:00"}"""
+            }
+            jsonResponse(HttpStatusCode.OK, rows.joinToString(",", "[", "]"))
+        }
+
+        val photos = (remote.fetchPhotos(ids) as Outcome.Success).value
+
+        assertEquals(1799, photos.size)
+        assertEquals(1799, photos.map { it.id }.toSet().size)
+        assertTrue(requests.all { it.url.toString().length < 6000 })
+        // Pages need an order without ties.
+        assertTrue(requests.all { it.url.parameters["order"] == "created_at.asc.nullslast,id.asc.nullslast" })
+    }
+
+    @Test
+    fun anAssetIsFoundByTheIdThisDeviceGaveIt() = runTest {
+        val remote = remote { jsonResponse(HttpStatusCode.OK, "[]") }
+        assertEquals(Outcome.Success(null), remote.fetchAssetByClientId("c1"))
+        assertEquals("eq.c1", requests.single().url.parameters["client_id"])
+    }
 }

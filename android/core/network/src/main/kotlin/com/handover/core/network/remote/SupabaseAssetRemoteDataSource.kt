@@ -75,18 +75,27 @@ internal class SupabaseAssetRemoteDataSource @Inject constructor(
         json.decodeFromString<List<T>>(result.data)
     }
 
-    override suspend fun fetchAsset(assetId: String): Outcome<AssetDto?> = safeCall {
-        val result = postgrest.from("assets").select(ASSET_COLUMNS) { filter { eq("id", assetId) } }
+    override suspend fun fetchAsset(assetId: String): Outcome<AssetDto?> = fetchAssetWhere("id", assetId)
+
+    override suspend fun fetchAssetByClientId(clientId: String): Outcome<AssetDto?> = fetchAssetWhere("client_id", clientId)
+
+    private suspend fun fetchAssetWhere(column: String, value: String): Outcome<AssetDto?> = safeCall {
+        val result = postgrest.from("assets").select(ASSET_COLUMNS) { filter { eq(column, value) } }
         json.decodeFromString<List<AssetDto>>(result.data).firstOrNull()
     }
 
     override suspend fun fetchPhotos(assetIds: List<String>): Outcome<List<AssetPhotoDto>> = safeCall {
-        if (assetIds.isEmpty()) return@safeCall emptyList()
-        val result = postgrest.from("asset_photos").select(PHOTO_COLUMNS) {
-            filter { isIn("asset_id", assetIds) }
-            order("created_at", Order.ASCENDING)
+        // Ids go into the URL: keep each request well below URL length limits.
+        assetIds.distinct().chunked(ID_CHUNK).flatMap { ids ->
+            allPages { range ->
+                postgrest.from("asset_photos").select(PHOTO_COLUMNS) {
+                    filter { isIn("asset_id", ids) }
+                    order("created_at", Order.ASCENDING)
+                    order("id", Order.ASCENDING)
+                    range(range)
+                }.decodePage(json)
+            }
         }
-        json.decodeFromString<List<AssetPhotoDto>>(result.data)
     }
 
     override suspend fun fetchMembers(organizationId: String): Outcome<List<TeamMemberDto>> = safeCall {
@@ -95,23 +104,16 @@ internal class SupabaseAssetRemoteDataSource @Inject constructor(
     }
 
     override suspend fun fetchOpenAssignments(organizationId: String): Outcome<List<AssignmentDto>> = safeCall {
-        val rows = mutableListOf<AssignmentDto>()
-        var from = 0L
-        while (true) {
-            val result = postgrest.from("asset_assignments").select(Columns.list("id", "asset_id", "member_id")) {
+        allPages { range ->
+            postgrest.from("asset_assignments").select(Columns.list("id", "asset_id", "member_id")) {
                 filter {
                     eq("organization_id", organizationId)
                     exact("ended_at", null)
                 }
                 order("id", Order.ASCENDING)
-                range(from, from + ASSIGNMENT_PAGE - 1)
-            }
-            val page = json.decodeFromString<List<AssignmentDto>>(result.data)
-            rows += page
-            if (page.size < ASSIGNMENT_PAGE) break
-            from += ASSIGNMENT_PAGE
+                range(range)
+            }.decodePage(json)
         }
-        rows
     }
 
     override suspend fun createAsset(payload: JsonObject): Outcome<AssetDto> = safeCall {
@@ -218,7 +220,6 @@ internal class SupabaseAssetRemoteDataSource @Inject constructor(
         const val UNIQUE_VIOLATION = "23505"
         const val CONFLICT = 409
         const val NOT_FOUND = 404
-        const val ASSIGNMENT_PAGE = 1000L
 
         val ASSET_COLUMNS = Columns.list(
             "id", "organization_id", "client_id", "asset_tag", "name", "category", "brand", "model", "serial_number",
@@ -226,7 +227,7 @@ internal class SupabaseAssetRemoteDataSource @Inject constructor(
             "archived_at",
         )
         val LOCATION_COLUMNS = Columns.list("id", "organization_id", "name", "address", "updated_at", "archived_at")
-        val HISTORY_COLUMNS = Columns.list("id", "organization_id", "asset_id", "event", "actor_member_id", "details", "occurred_at")
+        val HISTORY_COLUMNS = Columns.list("id", "organization_id", "asset_id", "event", "actor_member_id", "details", "occurred_at", "handover_id")
         val PHOTO_COLUMNS = Columns.list("id", "organization_id", "asset_id", "storage_path", "is_primary", "created_at")
     }
 }

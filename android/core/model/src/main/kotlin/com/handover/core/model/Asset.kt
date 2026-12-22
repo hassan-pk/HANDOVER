@@ -83,6 +83,8 @@ data class AssetHistoryEntry(
     val changedFields: List<String> = emptyList(),
     /** For [AssetEvent.StatusChanged]: the new status. */
     val newStatus: AssetStatus? = null,
+    /** The server id of the handover that caused the event, if any. */
+    val handoverId: String? = null,
 )
 
 data class AssetDetails(

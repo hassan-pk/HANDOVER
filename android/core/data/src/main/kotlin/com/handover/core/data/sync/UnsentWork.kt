@@ -2,7 +2,7 @@ package com.handover.core.data.sync
 
 import kotlinx.coroutines.flow.Flow
 
-/** What this device still has to tell the server, in the active organization. */
+/** Assets and handovers with something this device still has to tell the server. A record counts once. */
 data class UnsentWork(
     /** Saved here and waiting to be sent. */
     val waiting: Int = 0,
@@ -13,5 +13,9 @@ data class UnsentWork(
 }
 
 interface UnsentWorkRepository {
+    /** In the active organization. */
     fun observe(): Flow<UnsentWork>
+
+    /** In every organization on this device: what signing out would delete. */
+    fun observeAll(): Flow<UnsentWork>
 }

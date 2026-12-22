@@ -37,6 +37,7 @@ internal class DefaultActivityRepository @Inject constructor(
     private val dao: HandoverDao,
     private val outboxDao: OutboxDao,
     private val remote: HandoverRemoteDataSource,
+    private val dashboard: DashboardSnapshot,
     private val syncScheduler: SyncScheduler,
     private val clock: Clock,
     private val ids: IdGenerator,
@@ -46,19 +47,13 @@ internal class DefaultActivityRepository @Inject constructor(
     private val organizationId: Flow<String?> =
         organizationRepository.observeActiveMembership().map { it?.organizationId }.distinctUntilChanged()
 
-    override fun observeDashboard(): Flow<DashboardSummary?> = snapshot(DASHBOARD) { text, fetchedAt ->
+    override fun observeDashboard(): Flow<DashboardSummary?> = snapshot(DashboardSnapshot.NAME) { text, fetchedAt ->
         json.decodeFromString(DashboardSummaryDto.serializer(), text).toModel(fetchedAt)
     }
 
     override suspend fun refreshDashboard(): Outcome<Unit> {
         val organization = organizationId.first() ?: return Outcome.Failure(AppError.Unauthenticated)
-        return when (val result = remote.dashboardSummary(organization)) {
-            is Outcome.Failure -> result
-            is Outcome.Success -> {
-                store(DASHBOARD, organization, json.encodeToString(DashboardSummaryDto.serializer(), result.value))
-                Outcome.Success(Unit)
-            }
-        }
+        return dashboard.refresh(organization)
     }
 
     override fun observeActivity(): Flow<ActivityFeed?> = snapshot(ACTIVITY) { text, fetchedAt ->
@@ -117,7 +112,6 @@ internal class DefaultActivityRepository @Inject constructor(
     }
 
     private companion object {
-        const val DASHBOARD = "dashboard_summary"
         const val ACTIVITY = "my_activity"
         const val ACTIVITY_LIMIT = 50
         const val NOTIFICATION_LIMIT = 100

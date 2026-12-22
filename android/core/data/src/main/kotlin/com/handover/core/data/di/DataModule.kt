@@ -32,9 +32,11 @@ import com.handover.core.data.preferences.AppearanceStore
 import com.handover.core.data.preferences.DataStorePreferences
 import com.handover.core.data.preferences.OnboardingStore
 import com.handover.core.data.preferences.PendingInviteStore
+import com.handover.core.data.sync.DefaultUnsentWorkRepository
 import com.handover.core.data.sync.OutboxHandler
 import com.handover.core.data.sync.RoutingOutboxHandler
 import com.handover.core.data.sync.SyncScheduler
+import com.handover.core.data.sync.UnsentWorkRepository
 import com.handover.core.data.sync.WorkManagerSyncScheduler
 import dagger.Binds
 import dagger.Module
@@ -68,6 +70,9 @@ internal abstract class DataModule {
 
     @Binds
     abstract fun bindPhotoFileStore(impl: AppPhotoFileStore): PhotoFileStore
+
+    @Binds
+    abstract fun bindUnsentWorkRepository(impl: DefaultUnsentWorkRepository): UnsentWorkRepository
 
     @Binds
     abstract fun bindSyncScheduler(impl: WorkManagerSyncScheduler): SyncScheduler
