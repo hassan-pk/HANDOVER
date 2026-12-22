@@ -55,6 +55,7 @@ fun NavGraphBuilder.deleteAccountScreen(onBack: () -> Unit) {
 @Composable
 internal fun DeleteAccountRoute(onBack: () -> Unit, viewModel: DeleteAccountViewModel = hiltViewModel()) {
     val uiState by viewModel.uiState.collectAsStateWithLifecycle()
+    val unsent by viewModel.unsent.collectAsStateWithLifecycle()
     DeleteAccountScreen(
         uiState = uiState,
         confirmation = viewModel.confirmation,
@@ -63,6 +64,7 @@ internal fun DeleteAccountRoute(onBack: () -> Unit, viewModel: DeleteAccountView
         onDelete = viewModel::delete,
         onReload = viewModel::loadPreflight,
         onBack = onBack,
+        unsentCount = unsent.waiting + unsent.refused,
     )
 }
 
@@ -75,6 +77,7 @@ internal fun DeleteAccountScreen(
     onDelete: () -> Unit,
     onReload: () -> Unit,
     onBack: () -> Unit,
+    unsentCount: Int = 0,
 ) {
     FormScreen(heading = stringResource(R.string.delete_title), onBack = onBack) {
         val preflight = uiState.preflight
@@ -88,7 +91,7 @@ internal fun DeleteAccountScreen(
                 HoButton(stringResource(R.string.delete_try_again), onReload)
             }
             uiState.isBlocked -> Blocked(uiState, webHost, onReload)
-            preflight != null -> ReadyToDelete(uiState, preflight, confirmation, isConfirmed, onDelete)
+            preflight != null -> ReadyToDelete(uiState, preflight, unsentCount, confirmation, isConfirmed, onDelete)
         }
     }
 }
@@ -135,6 +138,7 @@ private fun BlockerCard(blocker: DeletionBlocker, webHost: String) {
 private fun ReadyToDelete(
     uiState: DeleteAccountUiState,
     preflight: DeletionPreflight,
+    unsentCount: Int,
     confirmation: TextFieldState,
     isConfirmed: Boolean,
     onDelete: () -> Unit,
@@ -156,6 +160,7 @@ private fun ReadyToDelete(
     SectionHeader(stringResource(R.string.delete_what_is_kept))
     Bullet(stringResource(R.string.delete_kept_records))
 
+    if (unsentCount > 0) MessageBanner(pluralStringResource(R.plurals.delete_unsent, unsentCount, unsentCount))
     if (uiState.isIncomplete) {
         MessageBanner(stringResource(R.string.delete_incomplete))
     } else {

@@ -44,6 +44,10 @@
     <string name="delete_effect_archive">%1$s has no other members. It will be archived.</string>
     <string name="delete_what_is_kept">What is kept</string>
     <string name="delete_kept_records">Completed handover records you took part in, including confirmations, photos, signatures and receipts, stay with each organization as its records and show you as “Deleted user”.</string>
+    <plurals name="delete_unsent">
+        <item quantity="one">%1$d record on this phone never reached the server. It is not kept: deleting your account deletes it.</item>
+        <item quantity="other">%1$d records on this phone never reached the server. They are not kept: deleting your account deletes them.</item>
+    </plurals>
     <string name="delete_confirm_label">Type DELETE to confirm</string>
     <string name="delete_confirm_hint">This can’t be undone.</string>
     <string name="delete_confirm_button">Delete my account</string>

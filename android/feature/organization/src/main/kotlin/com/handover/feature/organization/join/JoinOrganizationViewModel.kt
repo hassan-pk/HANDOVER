@@ -79,7 +79,7 @@ class JoinOrganizationViewModel @Inject constructor(
     }
 
     /** What signing out would delete from this phone. */
-    val unsent: StateFlow<UnsentWork> = unsentWork.observe().stateIn(viewModelScope, SharingStarted.Eagerly, UnsentWork())
+    val unsent: StateFlow<UnsentWork> = unsentWork.observeAll().stateIn(viewModelScope, SharingStarted.Eagerly, UnsentWork())
 
     /** The invitation this screen was opened with. */
     private var linkToken: String? = null

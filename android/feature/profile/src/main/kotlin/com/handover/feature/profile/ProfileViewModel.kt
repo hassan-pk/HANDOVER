@@ -98,7 +98,7 @@ class ProfileViewModel @Inject constructor(
         )
     }
 
-    val uiState: StateFlow<ProfileUiState> = combine(account, totals, appearanceStore.appearance, unsentWork.observe()) { account, totals, appearance, unsent ->
+    val uiState: StateFlow<ProfileUiState> = combine(account, totals, appearanceStore.appearance, unsentWork.observeAll()) { account, totals, appearance, unsent ->
         account.copy(totals = totals, appearance = appearance, unsent = unsent)
     }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), ProfileUiState())
 

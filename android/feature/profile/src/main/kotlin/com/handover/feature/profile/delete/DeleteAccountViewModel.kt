@@ -7,6 +7,8 @@ import com.handover.core.common.result.AppError
 import com.handover.core.common.result.Outcome
 import com.handover.core.data.account.AccountRepository
 import com.handover.core.data.auth.AccountDeletedNotice
+import com.handover.core.data.sync.UnsentWork
+import com.handover.core.data.sync.UnsentWorkRepository
 import com.handover.core.model.DeletionBlocker
 import com.handover.core.model.DeletionPreflight
 import com.handover.core.model.DeletionResult
@@ -15,8 +17,10 @@ import dagger.hilt.android.lifecycle.HiltViewModel
 import javax.inject.Inject
 import kotlinx.coroutines.NonCancellable
 import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
@@ -45,12 +49,16 @@ class DeleteAccountViewModel @Inject constructor(
     private val accountRepository: AccountRepository,
     private val accountDeletedNotice: AccountDeletedNotice,
     webApp: InviteLinkConfig,
+    unsentWork: UnsentWorkRepository,
 ) : ViewModel() {
 
     val confirmation = TextFieldState()
 
     /** Where an owner hands over the organization; this app has no team management. */
     val webHost: String = webApp.webHost
+
+    /** Records only this phone has; they go with the account. */
+    val unsent: StateFlow<UnsentWork> = unsentWork.observeAll().stateIn(viewModelScope, SharingStarted.Eagerly, UnsentWork())
 
     private val _uiState = MutableStateFlow(DeleteAccountUiState())
     val uiState: StateFlow<DeleteAccountUiState> = _uiState.asStateFlow()

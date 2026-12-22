@@ -58,4 +58,15 @@ class ProfileScreensRobolectricTest : ScreenTest() {
         }
         compose.onNodeWithText("sign in at handover.example", substring = true).assertExists()
     }
+
+    @Test
+    fun deleteAccountWithUnsentRecords() {
+        draw("delete-account-unsent") {
+            DeleteAccountScreen(
+                DeleteAccountUiState(isLoading = false, preflight = DeletionPreflight(true, false, emptyList(), emptyList(), 0, 0)),
+                TextFieldState(), false, "handover.example", {}, {}, {}, unsentCount = 3,
+            )
+        }
+        compose.onNodeWithText("3 records on this phone never reached the server.", substring = true).assertExists()
+    }
 }

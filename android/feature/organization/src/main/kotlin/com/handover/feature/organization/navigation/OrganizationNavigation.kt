@@ -3,6 +3,9 @@ package com.handover.feature.organization.navigation
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.runtime.setValue
 import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.navigation.NavGraphBuilder
@@ -13,6 +16,7 @@ import androidx.navigation.toRoute
 import com.handover.core.designsystem.motion.sharedAxisEnter
 import com.handover.core.designsystem.motion.sharedAxisExit
 import com.handover.core.designsystem.theme.HandoverTheme
+import com.handover.core.ui.account.SignOutDialog
 import com.handover.feature.organization.create.CreateOrganizationRoute
 import com.handover.feature.organization.invite.InviteMembersRoute
 import com.handover.feature.organization.join.JoinOrganizationRoute
@@ -63,6 +67,9 @@ fun OrganizationSetupFlow(
     val navController = rememberNavController()
     val uiState by viewModel.uiState.collectAsStateWithLifecycle()
 
+    val unsent by viewModel.unsent.collectAsStateWithLifecycle()
+    var confirmSignOut by rememberSaveable { mutableStateOf(false) }
+
     LaunchedEffect(pendingInviteToken) {
         if (pendingInviteToken != null) {
             navController.navigate(JoinOrganizationRoute(pendingInviteToken))
@@ -84,7 +91,7 @@ fun OrganizationSetupFlow(
                 userName = uiState.userName,
                 onCreate = { navController.navigate(CreateOrganizationRoute) },
                 onJoin = { navController.navigate(JoinOrganizationRoute()) },
-                onSignOut = viewModel::signOut,
+                onSignOut = { if (unsent.isEmpty) viewModel.signOut() else confirmSignOut = true },
             )
         }
         composable<CreateOrganizationRoute> {
@@ -117,5 +124,15 @@ fun OrganizationSetupFlow(
         )
         // After joining, the refreshed membership switches the app to the main screen.
         joinOrganizationScreen(onBack = navController::popBackStack, onJoined = {})
+    }
+    if (confirmSignOut) {
+        SignOutDialog(
+            unsent.waiting, unsent.refused,
+            onSignOut = {
+                confirmSignOut = false
+                viewModel.signOut()
+            },
+            onDismiss = { confirmSignOut = false },
+        )
     }
 }

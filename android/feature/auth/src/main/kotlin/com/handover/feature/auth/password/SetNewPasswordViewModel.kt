@@ -53,7 +53,7 @@ class SetNewPasswordViewModel @Inject constructor(
     }
 
     /** What signing out instead would delete from this phone. */
-    val unsent: StateFlow<UnsentWork> = unsentWork.observe().stateIn(viewModelScope, SharingStarted.Eagerly, UnsentWork())
+    val unsent: StateFlow<UnsentWork> = unsentWork.observeAll().stateIn(viewModelScope, SharingStarted.Eagerly, UnsentWork())
 
     fun save() {
         if (_uiState.value.isSaving) return

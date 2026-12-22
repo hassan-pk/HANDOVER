@@ -11,6 +11,7 @@ import com.handover.core.model.DeletionResult
 import com.handover.core.model.InviteLinkConfig
 import com.handover.core.testing.MainDispatcherRule
 import com.handover.core.testing.data.FakeAccountRepository
+import com.handover.core.testing.data.FakeUnsentWorkRepository
 import com.handover.feature.profile.delete.DeleteAccountViewModel
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
@@ -30,7 +31,7 @@ class DeleteAccountViewModelTest {
     @Test
     fun `blockers from the preflight prevent deletion`() {
         account.preflightResult = Outcome.Success(DeletionPreflight(false, false, listOf(holdsAssets), emptyList(), 0, 0))
-        val vm = DeleteAccountViewModel(account, notice, InviteLinkConfig("web.example"))
+        val vm = DeleteAccountViewModel(account, notice, InviteLinkConfig("web.example"), FakeUnsentWorkRepository())
         assertTrue(vm.uiState.value.isBlocked)
         assertEquals(listOf(holdsAssets), vm.uiState.value.blockers)
 
@@ -41,7 +42,7 @@ class DeleteAccountViewModelTest {
 
     @Test
     fun `deletion needs DELETE typed exactly`() {
-        val vm = DeleteAccountViewModel(account, notice, InviteLinkConfig("web.example"))
+        val vm = DeleteAccountViewModel(account, notice, InviteLinkConfig("web.example"), FakeUnsentWorkRepository())
         vm.confirmation.setTextAndPlaceCursorAtEnd("delete")
         assertFalse(vm.isConfirmed())
         vm.delete()
@@ -58,7 +59,7 @@ class DeleteAccountViewModelTest {
 
     @Test
     fun `a 409 shows the blockers, or asks to check again when none are named`() {
-        val vm = DeleteAccountViewModel(account, notice, InviteLinkConfig("web.example"))
+        val vm = DeleteAccountViewModel(account, notice, InviteLinkConfig("web.example"), FakeUnsentWorkRepository())
         vm.confirmation.setTextAndPlaceCursorAtEnd("DELETE")
         account.deleteResult = Outcome.Success(DeletionResult.Blocked(listOf(holdsAssets)))
         vm.delete()
@@ -74,7 +75,7 @@ class DeleteAccountViewModelTest {
 
     @Test
     fun `an incomplete deletion can be finished, network errors can be retried`() {
-        val vm = DeleteAccountViewModel(account, notice, InviteLinkConfig("web.example"))
+        val vm = DeleteAccountViewModel(account, notice, InviteLinkConfig("web.example"), FakeUnsentWorkRepository())
         vm.confirmation.setTextAndPlaceCursorAtEnd("DELETE")
 
         account.deleteResult = Outcome.Failure(AppError.Network)
@@ -95,7 +96,7 @@ class DeleteAccountViewModelTest {
     @Test
     fun `a failed preflight can be retried`() {
         account.preflightResult = Outcome.Failure(AppError.Network)
-        val vm = DeleteAccountViewModel(account, notice, InviteLinkConfig("web.example"))
+        val vm = DeleteAccountViewModel(account, notice, InviteLinkConfig("web.example"), FakeUnsentWorkRepository())
         assertEquals(AppError.Network, vm.uiState.value.loadError)
         account.preflightResult = Outcome.Success(DeletionPreflight(true, false, emptyList(), listOf("Solo"), 1, 0))
         vm.loadPreflight()

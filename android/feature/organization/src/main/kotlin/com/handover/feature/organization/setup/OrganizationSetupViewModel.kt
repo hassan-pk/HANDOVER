@@ -6,11 +6,15 @@ import com.handover.core.common.result.AppError
 import com.handover.core.common.result.Outcome
 import com.handover.core.data.auth.AuthRepository
 import com.handover.core.data.organization.OrganizationRepository
+import com.handover.core.data.sync.UnsentWork
+import com.handover.core.data.sync.UnsentWorkRepository
 import dagger.hilt.android.lifecycle.HiltViewModel
 import javax.inject.Inject
 import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 
@@ -29,10 +33,14 @@ data class OrganizationSetupUiState(
 class OrganizationSetupViewModel @Inject constructor(
     private val organizationRepository: OrganizationRepository,
     private val authRepository: AuthRepository,
+    unsentWork: UnsentWorkRepository,
 ) : ViewModel() {
 
     private val _uiState = MutableStateFlow(OrganizationSetupUiState())
     val uiState: StateFlow<OrganizationSetupUiState> = _uiState.asStateFlow()
+
+    /** What signing out would delete: a removed member can still have records waiting here. */
+    val unsent: StateFlow<UnsentWork> = unsentWork.observeAll().stateIn(viewModelScope, SharingStarted.Eagerly, UnsentWork())
 
     init {
         viewModelScope.launch {
