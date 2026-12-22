@@ -40,8 +40,7 @@ import androidx.compose.ui.graphics.luminance
 import androidx.compose.ui.hapticfeedback.HapticFeedbackType
 import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.res.stringResource
-import androidx.compose.ui.semantics.contentDescription
-import androidx.compose.ui.semantics.error
+import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.isTraversalGroup
 import androidx.compose.ui.semantics.paneTitle
@@ -131,7 +130,10 @@ internal fun ScannerRoute(
     )
 }
 
-/** What the panel over the camera shows; [spoken] is what a screen reader says when it appears. */
+/**
+ * What the panel over the camera shows. [spoken] is what a screen reader says when it appears and
+ * reads for the panel; the same words inside [content] are hidden from it, or it would say them twice.
+ */
 private class Panel(val spoken: String, val content: @Composable () -> Unit)
 
 @Composable
@@ -189,6 +191,7 @@ internal fun ScannerScreen(
                     .background(HandoverTheme.brand.raised, MaterialTheme.shapes.extraLarge)
                     .animateContentSize(motion.size)
                     .padding(18.dp)
+                    .semantics { heading() }
                     .announced(shown?.spoken.orEmpty()),
             ) {
                 CompositionLocalProvider(LocalContentColor provides MaterialTheme.colorScheme.onSurface) { shown?.content?.invoke() }
@@ -215,7 +218,7 @@ private fun panelFor(
     is ScanState.Resolved, ScanState.Resolving -> {
         val found = uiState.found
         when {
-            found != null -> Panel(listOfNotNull(found.asset.name, found.summary(), uiState.ageNote()).joinToString(". ")) {
+            found != null -> Panel(listOfNotNull(found.asset.name, found.summary(), found.hint(uiState.isUpToDate), uiState.ageNote()).joinToString(". ") { it.removeSuffix(".") } + ".") {
                 Found(found, uiState, onScanAgain, onOpenAsset, onHandOver, onRespond)
             }
             uiState.isMissing -> messagePanel(
@@ -250,6 +253,18 @@ private fun FoundAsset.summary(): String {
     return stringResource(R.string.scanner_status_condition, status, asset.condition.label().lowercase())
 }
 
+/**
+ * What the user can do with it, if that needs words. Until the server has answered, a handover to
+ * the user may be on its way here, so the reason why they can't have the item is not given yet.
+ */
+@Composable
+private fun FoundAsset.hint(isUpToDate: Boolean?): String? = when {
+    respondTo != null -> stringResource(R.string.scanner_for_you)
+    block == null -> null
+    isUpToDate == null -> stringResource(R.string.scanner_checking)
+    else -> block.explanation(managers)
+}
+
 /** What the label belongs to, and what people do next. */
 @Composable
 private fun Found(
@@ -282,16 +297,15 @@ private fun Found(
                     }
                 }
             }
-            Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(Spacing.xxs)) {
-                Text(asset.name, style = MaterialTheme.typography.titleLarge, modifier = Modifier.semantics { heading() })
+            Column(Modifier.weight(1f).clearAndSetSemantics {}, verticalArrangement = Arrangement.spacedBy(Spacing.xxs)) {
+                Text(asset.name, style = MaterialTheme.typography.titleLarge)
                 Text(found.summary(), style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
             }
             HoIconButton(HoIcons.Close, stringResource(R.string.scanner_scan_again), onScanAgain)
         }
-        val hint = if (found.respondTo != null) stringResource(R.string.scanner_for_you) else found.block?.explanation(found.managers)
-        hint?.let { Text(it, style = MaterialTheme.typography.bodyMedium) }
+        found.hint(uiState.isUpToDate)?.let { Text(it, style = MaterialTheme.typography.bodyMedium, modifier = Modifier.clearAndSetSemantics {}) }
         uiState.ageNote()?.let { note ->
-            Row(horizontalArrangement = Arrangement.spacedBy(Spacing.sm), verticalAlignment = Alignment.CenterVertically) {
+            Row(Modifier.clearAndSetSemantics {}, horizontalArrangement = Arrangement.spacedBy(Spacing.sm), verticalAlignment = Alignment.CenterVertically) {
                 Icon(HoIcons.CloudOff, contentDescription = null, tint = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.size(20.dp))
                 Text(note, style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
             }
@@ -331,7 +345,11 @@ private fun FoundActions(found: FoundAsset, onOpenAsset: (String) -> Unit, onHan
 
 @Composable
 private fun Resolving() {
-    Column(Modifier.fillMaxWidth(), horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(Spacing.md)) {
+    Column(
+        Modifier.fillMaxWidth().clearAndSetSemantics {},
+        horizontalAlignment = Alignment.CenterHorizontally,
+        verticalArrangement = Arrangement.spacedBy(Spacing.md),
+    ) {
         CircularProgressIndicator()
         Text(stringResource(R.string.scanner_resolving), style = MaterialTheme.typography.bodyLarge)
     }
@@ -345,8 +363,10 @@ private fun Message(
     onRetry: (() -> Unit)?,
 ) {
     Column(verticalArrangement = Arrangement.spacedBy(Spacing.sm)) {
-        Text(title, style = MaterialTheme.typography.titleLarge, modifier = Modifier.semantics { heading() })
-        Text(message, style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
+        Column(Modifier.clearAndSetSemantics {}, verticalArrangement = Arrangement.spacedBy(Spacing.sm)) {
+            Text(title, style = MaterialTheme.typography.titleLarge)
+            Text(message, style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
+        }
         if (onRetry != null) HoButton(stringResource(R.string.scanner_try_again), onRetry, modifier = Modifier.padding(top = Spacing.sm))
         if (onScanAgain != null) {
             HoButton(
