@@ -85,6 +85,7 @@ fun HoTextField(
     leadingIcon: (@Composable () -> Unit)? = null,
     trailingIcon: (@Composable () -> Unit)? = null,
     interactionSource: MutableInteractionSource? = null,
+    onRaised: Boolean = false,
 ) {
     val interactions = interactionSource ?: remember { MutableInteractionSource() }
     BasicTextField(
@@ -100,7 +101,7 @@ fun HoTextField(
         interactionSource = interactions,
         cursorBrush = cursor(error),
         decorator = fieldDecorator(
-            state, label, enabled, lineLimits, interactions, placeholder, error ?: supportingText, error != null, leadingIcon, trailingIcon,
+            state, label, enabled, lineLimits, interactions, placeholder, error ?: supportingText, error != null, leadingIcon, trailingIcon, onRaised,
         ),
     )
 }
@@ -273,6 +274,7 @@ private fun fieldDecorator(
     isError: Boolean,
     leadingIcon: (@Composable () -> Unit)?,
     trailingIcon: (@Composable () -> Unit)?,
+    onRaised: Boolean = false,
 ): TextFieldDecorator = TextFieldDefaults.decorator(
     state = state,
     enabled = enabled,
@@ -287,12 +289,12 @@ private fun fieldDecorator(
     isError = isError,
     colors = fieldColors(),
     contentPadding = PaddingValues(horizontal = 18.dp, vertical = Spacing.md),
-    container = { FieldContainer(interactions, isError) },
+    container = { FieldContainer(interactions, isError, onRaised) },
 )
 
 /** The filled block; its outline fades in with focus and turns red with an error. */
 @Composable
-private fun FieldContainer(interactions: InteractionSource, isError: Boolean) {
+private fun FieldContainer(interactions: InteractionSource, isError: Boolean, onRaised: Boolean = false) {
     val focused by interactions.collectIsFocusedAsState()
     val scheme = MaterialTheme.colorScheme
     val outline by animateColorAsState(
@@ -306,7 +308,7 @@ private fun FieldContainer(interactions: InteractionSource, isError: Boolean) {
     )
     Box(
         Modifier
-            .background(scheme.surfaceVariant, MaterialTheme.shapes.medium)
+            .background(if (onRaised) scheme.surfaceContainerHighest else scheme.surfaceVariant, MaterialTheme.shapes.medium)
             .border(2.dp, outline, MaterialTheme.shapes.medium),
     )
 }

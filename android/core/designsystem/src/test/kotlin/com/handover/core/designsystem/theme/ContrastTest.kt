@@ -31,6 +31,7 @@ class ContrastTest {
     fun `quiet surfaces keep their words readable`() {
         assertReadable("light", Slate, LightBrandColors.quiet.compositeOver(Mist))
         assertReadable("dark", Fog, DarkBrandColors.quiet.compositeOver(NightRaised))
+        assertReadable("dark field on a dialog", Fog, NightStrong)
     }
 
     @Test

@@ -268,6 +268,7 @@ private fun CancelDialog(isUnsent: Boolean, onDismiss: () -> Unit, onConfirm: (S
                 if (!isUnsent) HoTextField(
                     state = reason,
                     label = stringResource(R.string.details_cancel_reason),
+                    onRaised = true,
                     lineLimits = TextFieldLineLimits.MultiLine(maxHeightInLines = 3),
                     error = if (reason.text.length > HandoverLimits.CANCEL_REASON_MAX) stringResource(R.string.details_cancel_reason_too_long) else null,
                 )
@@ -441,7 +442,15 @@ private fun TimeStrip(handover: Handover, sender: HandoverAcknowledgement?, rece
         },
         when {
             receiver != null -> TimeStep(
-                stringResource(if (receiver.decision == AckDecision.Rejected) R.string.details_by_rejected else R.string.details_by_accepted, receiver.firstName()),
+                stringResource(
+                    when {
+                        // "Refused" or "Not sent yet" stands above it: there is no accepting or rejecting on record.
+                        receiver.isNotOnRecord(handover) -> R.string.details_by_answer
+                        receiver.decision == AckDecision.Rejected -> R.string.details_by_rejected
+                        else -> R.string.details_by_accepted
+                    },
+                    receiver.firstName(),
+                ),
                 receiver.acknowledgedAt,
             )
             handover.id == null -> null
@@ -462,6 +471,9 @@ private fun TimeStrip(handover: Handover, sender: HandoverAcknowledgement?, rece
         }
     }
 }
+
+/** The answer is only on this phone: waiting to be sent, or refused. */
+private fun HandoverAcknowledgement.isNotOnRecord(handover: Handover) = acknowledgedAt == null && handover.syncState != SyncState.Recorded
 
 /** In place of a time: the server sets it, and does not have this yet. */
 @StringRes
@@ -644,7 +656,13 @@ private fun Timeline(details: HandoverDetails) {
                     handover.expiresAt?.let { TimelineRow(stringResource(R.string.details_timeline_expires), formatDateTime(it)) }
                 }
                 receiver?.let { ack ->
-                    val label = stringResource(if (ack.decision == AckDecision.Rejected) R.string.details_timeline_rejected else R.string.details_timeline_accepted)
+                    val label = stringResource(
+                        when {
+                            ack.isNotOnRecord(handover) -> R.string.details_timeline_answer
+                            ack.decision == AckDecision.Rejected -> R.string.details_timeline_rejected
+                            else -> R.string.details_timeline_accepted
+                        },
+                    )
                     TimelineRow(label, ack.acknowledgedAt?.let(::formatDateTime) ?: stringResource(handover.noTimeRes()))
                 }
                 handover.completedAt?.let { TimelineRow(stringResource(R.string.details_timeline_completed), formatDateTime(it)) }

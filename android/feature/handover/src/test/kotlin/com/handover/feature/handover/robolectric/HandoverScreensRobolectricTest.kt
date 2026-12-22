@@ -330,13 +330,18 @@ class HandoverScreensRobolectricTest : ScreenTest() {
     }
 
     @Test
-    fun refusedAnswer() = details(
-        "details-refused-answer",
-        complete.copy(
+    fun refusedAnswer() {
+        details("details-refused-answer", refusedAnswer)
+        compose.onNodeWithText("Omar’s answer").assertExists()
+        compose.onNodeWithText("Receiver’s answer").assertExists()
+        compose.onNodeWithText("Omar accepted").assertDoesNotExist()
+    }
+
+    private val refusedAnswer: HandoverDetails
+        get() = complete.copy(
             handover = macBook.copy(syncState = SyncState.Failed, syncErrorCode = "HANDOVER_EXPIRED"),
             acknowledgements = complete.acknowledgements.map { if (it.party == PartyRole.Receiver) it.copy(acknowledgedAt = null) else it },
-        ),
-    )
+        )
 
     @Test
     fun aFailedRefreshIsAlwaysSaid() {

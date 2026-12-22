@@ -67,6 +67,7 @@ import androidx.compose.ui.text.input.KeyboardCapitalization
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
 import androidx.core.graphics.createBitmap
 import com.handover.core.designsystem.component.HoButton
 import com.handover.core.designsystem.component.HoButtonEdge
@@ -316,7 +317,8 @@ fun SignaturePad(
         if (state.wasRemoved && state.isEmpty) {
             MessageBanner(stringResource(R.string.ui_signature_removed), Modifier.padding(bottom = Spacing.sm), isError = false)
         }
-        Box(Modifier.onGloballyPositioned { state.isBelowView = it.isBelowView(state.isBelowView) }) {
+        val line = with(LocalDensity.current) { HINT_LINE.toPx() }
+        Box(Modifier.onGloballyPositioned { state.isBelowView = it.isBelowView(state.isBelowView, line) }) {
             if (typing) TypedName(state, enabled, takeFocus = switched) else DrawingArea(state, height, enabled, showOnOpen)
         }
         HoButton(
@@ -334,11 +336,12 @@ fun SignaturePad(
 }
 
 /**
- * At most a strip of it can be seen and it is further down. Once so, most of it must appear before
- * that ends: the words that depend on this change the height of the page, which could flip it back.
+ * At most a strip of it can be seen and it is further down. The words that depend on this can take a
+ * [line] more or less, which moves the end of the page; so once it is so, more than a line of it must
+ * appear before that ends. Otherwise the two would flip each other for ever.
  */
-private fun LayoutCoordinates.isBelowView(before: Boolean): Boolean =
-    positionInRoot().y > findRootCoordinates().size.height / 2 && boundsInRoot().height < size.height * if (before) 0.6f else 0.3f
+private fun LayoutCoordinates.isBelowView(before: Boolean, line: Float): Boolean =
+    positionInRoot().y > findRootCoordinates().size.height / 2 && boundsInRoot().height < size.height * 0.3f + if (before) line else 0f
 
 @Composable
 private fun TypedName(state: SignaturePadState, enabled: Boolean, takeFocus: Boolean) {
@@ -448,6 +451,9 @@ private class PadVisibility {
 }
 
 private const val PAGE_SETTLES_MILLIS = 1_000L
+
+/** More than one line of the hint under the page. It follows the text size. */
+private val HINT_LINE = 26.sp
 
 private suspend fun PointerInputScope.trackStrokes(state: SignaturePadState, visibility: PadVisibility, intoView: BringIntoViewRequester) = coroutineScope {
     awaitEachGesture {

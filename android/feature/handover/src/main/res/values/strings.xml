@@ -151,6 +151,7 @@
     <string name="details_timeline_expires">Expires</string>
     <string name="details_timeline_accepted">Receiver accepted</string>
     <string name="details_timeline_rejected">Receiver rejected</string>
+    <string name="details_timeline_answer">Receiver’s answer</string>
     <string name="details_timeline_completed">Completed</string>
     <string name="details_timeline_cancelled">Cancelled</string>
     <string name="details_timeline_expired">Expired</string>
@@ -348,6 +349,7 @@
     <string name="details_by_confirmed">%1$s confirmed</string>
     <string name="details_by_accepted">%1$s accepted</string>
     <string name="details_by_rejected">%1$s rejected</string>
+    <string name="details_by_answer">%1$s’s answer</string>
     <string name="details_time_not_recorded">Not recorded</string>
     <string name="details_problem_open">Open</string>
     <string name="details_problem_resolved">Resolved</string>

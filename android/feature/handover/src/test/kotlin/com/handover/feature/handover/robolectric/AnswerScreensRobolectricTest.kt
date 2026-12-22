@@ -20,6 +20,7 @@ import androidx.compose.ui.test.assertIsEnabled
 import androidx.compose.ui.test.assertIsNotEnabled
 import androidx.compose.ui.test.captureToImage
 import androidx.compose.ui.test.click
+import androidx.compose.ui.test.getUnclippedBoundsInRoot
 import androidx.compose.ui.test.hasAnyAncestor
 import androidx.compose.ui.test.hasScrollAction
 import androidx.compose.ui.test.hasSetTextAction
@@ -33,6 +34,7 @@ import androidx.compose.ui.test.performSemanticsAction
 import androidx.compose.ui.test.performTextInput
 import androidx.compose.ui.test.performTouchInput
 import androidx.compose.ui.test.swipe
+import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.Density
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import com.handover.core.common.result.AppError
@@ -59,6 +61,7 @@ import com.handover.core.model.TeamMember
 import com.handover.core.testing.data.asset
 import com.handover.core.testing.data.handover
 import com.handover.core.testing.ui.ScreenTest
+import com.handover.core.ui.FadeAboveActions
 import com.handover.core.ui.accessory.AccessoryItem
 import com.handover.core.ui.accessory.AccessoryVerification
 import com.handover.core.ui.discrepancy.DiscrepancyDraft
@@ -261,6 +264,17 @@ class AnswerScreensRobolectricTest : ScreenTest() {
     @Config(qualifiers = NARROW)
     fun decideOnANarrowPhone() = draw("respond-decide-320") {
         Moving { RespondScreen(answer(problems.copy(step = RespondStep.Decide)).copy(settings = settings.copy(requireSignature = false)), RespondActions()) }
+    }
+
+    @Test
+    @Config(qualifiers = SMALL)
+    fun typingANameIsOfferedClearOfTheFadeOnASmallPhone() {
+        compose.setContent { HandoverTheme(reduceMotion = false) { RespondScreen(answer(deciding), RespondActions()) } }
+        compose.waitForIdle()
+        val link = compose.onNodeWithText("Type your name instead", useUnmergedTree = true).getUnclippedBoundsInRoot()
+        val bar = compose.onNodeWithText("Sign or type your name to accept", useUnmergedTree = true).getUnclippedBoundsInRoot()
+        // The bar starts 12 dp above its first words.
+        assertTrue("$link above $bar", link.bottom <= bar.top - 12.dp - FadeAboveActions)
     }
 
     @Test

@@ -288,6 +288,7 @@ private fun RejectSheet(
             HoTextField(
                 state = notes,
                 label = stringResource(R.string.respond_reject_reason),
+                onRaised = true,
                 supportingText = when {
                     uiState.reportedDiscrepancies.isNotEmpty() -> stringResource(R.string.respond_reject_has_problems)
                     uiState.form.notes.isBlank() -> stringResource(R.string.respond_reject_needs_reason)
@@ -439,4 +440,4 @@ private fun DecideStep(uiState: RespondUiState, signature: SignaturePadState) {
 }
 
 private val LOW_PAGE = 460.dp
-private val LOW_PAD = 140.dp
+private val LOW_PAD = 104.dp
