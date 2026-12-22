@@ -190,25 +190,25 @@ class TabsViewModelTest {
     private val summary = DashboardSummary(10, 6, 3, 1, 0, 0, 2, 1, 3, emptyList(), Instant.parse("2026-12-11T08:00:00Z"))
 
     @Test
-    fun `home trusts this device over an old summary once it has handovers`() = runTest {
+    fun `home trusts this device over an old summary once it has synced`() = runTest {
         // The server still counts one answer; it was given on this device and is not sent yet.
         activity.dashboard.value = summary
         activity.dashboardResult = Outcome.Failure(AppError.Network)
         handovers.refreshResult = Outcome.Failure(AppError.Network)
+        assets.lastSyncedAt.value = summary.fetchedAt
         handovers.handovers.value = listOf(details(handover(receiver = me, syncState = SyncState.Pending)))
 
         assertEquals(0, home().also { collect(it.uiState) }.uiState.value.pendingActions)
     }
 
     @Test
-    fun `home uses the server's count until the first handovers have arrived`() = runTest {
+    fun `home uses the server's count until the first sync`() = runTest {
         activity.dashboard.value = summary
         handovers.refreshResult = Outcome.Failure(AppError.Network)
         val vm = home().also { collect(it.uiState) }
         assertEquals(1, vm.uiState.value.pendingActions)
 
-        handovers.refreshResult = Outcome.Success(Unit)
-        vm.refresh()
+        assets.lastSyncedAt.value = summary.fetchedAt
         assertEquals(0, vm.uiState.value.pendingActions)
     }
 
@@ -238,8 +238,7 @@ class TabsViewModelTest {
         val vm = home().also { collect(it.uiState) }
         assertTrue(vm.uiState.value.isUnknown)
 
-        handovers.refreshResult = Outcome.Success(Unit)
-        vm.refresh()
+        assets.lastSyncedAt.value = summary.fetchedAt
         assertFalse(vm.uiState.value.isUnknown)
     }
 

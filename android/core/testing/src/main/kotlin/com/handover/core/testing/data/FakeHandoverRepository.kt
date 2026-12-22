@@ -50,6 +50,8 @@ class FakeHandoverRepository : HandoverRepository {
     var respondResult: Outcome<Unit> = Outcome.Success(Unit)
     var cancelResult: Outcome<Unit> = Outcome.Success(Unit)
     var discardResult: Outcome<Unit> = Outcome.Success(Unit)
+    /** What a discard of a handover without a server id finds there after all. */
+    var foundOnServer: HandoverDetails? = null
     var resubmitResult: Outcome<String> = Outcome.Success("draft-2")
     var receiptResult: Outcome<File> = Outcome.Success(File("receipt.pdf"))
     var refreshHandoverResult: Outcome<Unit> = Outcome.Success(Unit)
@@ -152,6 +154,9 @@ class FakeHandoverRepository : HandoverRepository {
 
     override suspend fun discard(key: String): Outcome<Unit> {
         discards += key
+        if (discardResult is Outcome.Success) {
+            handovers.value = handovers.value.mapNotNull { if (it.handover.key == key && it.handover.id == null) foundOnServer else it }
+        }
         return discardResult
     }
 

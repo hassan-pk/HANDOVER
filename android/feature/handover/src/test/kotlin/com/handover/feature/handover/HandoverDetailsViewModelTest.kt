@@ -139,4 +139,21 @@ class HandoverDetailsViewModelTest {
         assertFalse(vm.uiState.value.canRetry)
         assertFalse(vm.uiState.value.canCancel)
     }
+
+    @Test
+    fun `discarding says when it failed and stays on a handover the server had after all`() = runTest {
+        val unsent = handover(id = null, sender = "me", receiver = "x", syncState = SyncState.Failed)
+        repository.handovers.value = listOf(details(unsent))
+        repository.discardResult = Outcome.Failure(AppError.Network)
+        val vm = viewModel()
+        vm.discard()
+        assertEquals(DetailsEvent.Failed(AppError.Network), vm.uiState.value.event)
+        vm.onEventHandled()
+
+        repository.discardResult = Outcome.Success(Unit)
+        repository.foundOnServer = details(unsent.copy(id = "server-h1", syncState = SyncState.Recorded))
+        vm.discard()
+        assertEquals(null, vm.uiState.value.event)
+        assertEquals(SyncState.Recorded, vm.uiState.value.details?.handover?.syncState)
+    }
 }

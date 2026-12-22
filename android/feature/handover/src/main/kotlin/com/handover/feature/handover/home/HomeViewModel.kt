@@ -49,8 +49,8 @@ data class HomeUiState(
     /** Handovers stored on this device that wait for the user's answer. */
     val localPendingActions: Int = 0,
     /**
-     * This device has the organization's handovers, so [localPendingActions] is the truth. It also
-     * knows answers given here that the server's summary cannot know yet.
+     * This device has synced the organization, so [localPendingActions] is the truth: it also knows
+     * answers given here that the server's summary cannot know yet.
      */
     val knowsHandovers: Boolean = false,
     /** The organization is known to have no assets at all. */
@@ -73,8 +73,8 @@ data class HomeUiState(
     val isRefreshing: Boolean = false,
     val refreshError: AppError? = null,
 ) {
-    /** What this device knows; the server's count only before the first handovers have arrived. */
-    val pendingActions: Int get() = if (knowsHandovers) localPendingActions else summary?.myPendingActions ?: localPendingActions
+    /** What this device knows; the server's count matters only before the first sync. */
+    val pendingActions: Int get() = if (knowsHandovers) localPendingActions else maxOf(summary?.myPendingActions ?: 0, localPendingActions)
 
     /** Nothing was ever loaded, so Home cannot say whether something waits. */
     val isUnknown: Boolean get() = !isLoading && summary == null && !knowsHandovers
@@ -106,8 +106,6 @@ class HomeViewModel @Inject constructor(
 
     private data class RefreshState(
         val loaded: Boolean = false,
-        /** The handovers were pulled since Home is open. */
-        val pulled: Boolean = false,
         /** The user pulled down. Home also refreshes by itself, without a spinner. */
         val isRefreshing: Boolean = false,
         val error: AppError? = null,
@@ -121,24 +119,24 @@ class HomeViewModel @Inject constructor(
         val waitingCondition: AssetCondition?,
         val completed: List<Handover>,
         val unrecorded: List<Handover>,
-        val isEmpty: Boolean,
     )
 
     private val handovers: Flow<Handovers> = bySegment.flatMapLatest { lists ->
         // What was refused needs the user before anything new does.
         val waiting = lists[HandoverSegment.NeedsMyAction].orEmpty().sortedByDescending { it.syncState == SyncState.Failed }
         val all = lists.values.flatten()
-        val known = Handovers(waiting, null, lists[HandoverSegment.Completed].orEmpty(), all.filter { it.syncState != SyncState.Recorded }, all.isEmpty())
+        val known = Handovers(waiting, null, lists[HandoverSegment.Completed].orEmpty(), all.filter { it.syncState != SyncState.Recorded })
         val first = waiting.firstOrNull() ?: return@flatMapLatest flowOf(known)
         handoverRepository.observeDetails(first.key).map { known.copy(waitingCondition = it?.acknowledgement(PartyRole.Sender)?.condition) }
     }
 
-    private data class Assets(val held: List<Asset>, val unrecorded: List<Asset>, val isEmpty: Boolean)
+    private data class Assets(val held: List<Asset>, val unrecorded: List<Asset>, val isEmpty: Boolean, val isSynced: Boolean)
 
     private val assets = combine(
         handoverRepository.observeMyAssets(),
         assetRepository.observeAssets(AssetFilter(includeArchived = true)),
-    ) { held, all -> Assets(held, all.filter { it.syncState != SyncState.Recorded }, all.isEmpty()) }
+        assetRepository.observeLastSyncedAt(),
+    ) { held, all, syncedAt -> Assets(held, all.filter { it.syncState != SyncState.Recorded }, all.isEmpty(), isSynced = syncedAt != null) }
 
     private data class Person(val firstName: String?, val organizationName: String?, val settings: HandoverSettings?, val unread: Int)
 
@@ -162,8 +160,8 @@ class HomeViewModel @Inject constructor(
             isLoading = summary == null && !refresh.loaded,
             summary = summary,
             localPendingActions = handovers.waiting.size,
-            knowsHandovers = refresh.pulled || !handovers.isEmpty,
-            hasNoAssets = assets.isEmpty && (summary?.totalAssets == 0 || (summary == null && refresh.pulled)),
+            knowsHandovers = assets.isSynced,
+            hasNoAssets = assets.isEmpty && (summary?.totalAssets == 0 || (summary == null && assets.isSynced)),
             unsent = unsent,
             unsentItems = unsentItems(handovers.unrecorded, assets.unrecorded),
             myAssets = assets.held,
@@ -213,9 +211,8 @@ class HomeViewModel @Inject constructor(
         refreshing = viewModelScope.launch {
             val pull = async { handoverRepository.refresh() }
             val summary = activityRepository.refreshDashboard()
-            val pulled = pull.await()
-            val failure = listOf(summary, pulled).firstNotNullOfOrNull { it as? Outcome.Failure }
-            refreshState.update { RefreshState(loaded = true, pulled = it.pulled || pulled is Outcome.Success, error = failure?.error) }
+            val failure = listOf(summary, pull.await()).firstNotNullOfOrNull { it as? Outcome.Failure }
+            refreshState.value = RefreshState(loaded = true, error = failure?.error)
         }
     }
 }

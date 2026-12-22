@@ -157,8 +157,8 @@ class HandoverDetailsViewModel @Inject constructor(
     }
 
     fun discard() {
-        val neverRecorded = uiState.value.details?.handover?.id == null
-        perform(onSuccess = { if (neverRecorded) DetailsEvent.Discarded else null }) { handoverRepository.discard(handoverKey) }
+        // It can stay: the server's version, also of one the server turns out to have after all.
+        perform(onSuccess = { if (details.first() == null) DetailsEvent.Discarded else null }) { handoverRepository.discard(handoverKey) }
     }
 
     fun editAndResubmit() = perform(onSuccess = { draftId: String -> DetailsEvent.Resubmit(draftId) }) {
@@ -178,7 +178,7 @@ class HandoverDetailsViewModel @Inject constructor(
 
     fun onEventHandled() = transient.update { it.copy(event = null) }
 
-    private fun <T> perform(onSuccess: (T) -> DetailsEvent? = { null }, block: suspend () -> Outcome<T>) {
+    private fun <T> perform(onSuccess: suspend (T) -> DetailsEvent? = { null }, block: suspend () -> Outcome<T>) {
         if (transient.value.isWorking) return
         transient.update { it.copy(isWorking = true) }
         viewModelScope.launch {
