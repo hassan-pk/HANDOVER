@@ -9,6 +9,7 @@ import com.handover.core.data.asset.toModel
 import com.handover.core.data.organization.OrganizationRepository
 import com.handover.core.data.sync.PullSyncer
 import com.handover.core.data.sync.SyncScheduler
+import com.handover.core.data.sync.isOutcomeUnknown
 import com.handover.core.database.TransactionRunner
 import com.handover.core.database.asset.AssetDao
 import com.handover.core.database.asset.RowSyncState
@@ -29,11 +30,11 @@ import com.handover.core.model.AssetCondition
 import com.handover.core.model.AssetStatus
 import com.handover.core.model.DraftAccessory
 import com.handover.core.model.Handover
+import com.handover.core.model.HandoverBlock
 import com.handover.core.model.HandoverContext
 import com.handover.core.model.HandoverDetails
 import com.handover.core.model.HandoverDraft
 import com.handover.core.model.HandoverEligibility
-import com.handover.core.model.HandoverBlock
 import com.handover.core.model.HandoverIntent
 import com.handover.core.model.HandoverLimits
 import com.handover.core.model.HandoverPolicy
@@ -221,7 +222,7 @@ internal class DefaultHandoverRepository @Inject constructor(
         val current = currentSettings() ?: return Outcome.Failure(AppError.Unauthenticated)
         // Queued commands go first, so the pull brings back the server's version of them.
         syncScheduler.requestPush()
-        return pullSyncer.sync(current.organizationId)
+        return pullSyncer.sync(current.organizationId, covers = false)
     }
 
     override suspend fun refreshHandover(handoverId: String): Outcome<Unit> =
@@ -519,20 +520,63 @@ internal class DefaultHandoverRepository @Inject constructor(
             return Outcome.Failure(AppError.Rule(if (status.isFinal) RuleCode.HandoverNotPending else RuleCode.NotAuthorized))
         }
         val cleanReason = reason?.trim()?.take(HandoverLimits.CANCEL_REASON_MAX)?.takeIf { it.isNotEmpty() }
-        val inFlight = outboxDao.entriesForEntity(handover.clientId).any { it.state == OutboxState.InFlight }
-        // Never reached the server and not being sent: there is nothing to cancel there.
-        if (handover.id == null && !inFlight) return discard(handover.clientId)
+        val clientId = handover.clientId
+        val entries = outboxDao.entriesForEntity(clientId)
+        // Not known to the server, as far as this device knows. While it is being sent, or when that cannot
+        // be looked up, the cancellation waits for the submission, which is sent with the same id.
+        if (handover.id == null && entries.none { it.state == OutboxState.InFlight }) {
+            when (val found = findOnServer(clientId)) {
+                is Outcome.Success -> return if (found.value) cancel(clientId, reason) else deleteLocal(clientId)
+                is Outcome.Failure -> Unit
+            }
+        }
         transaction.run {
+            // This cancellation replaces an earlier one, refused or not yet sent.
+            entries.filter { it.type == OutboxType.CancelHandover && it.state != OutboxState.InFlight }.forEach { outboxDao.delete(it.clientId) }
+            if (handover.id == null) outboxDao.retryFailedForEntity(clientId, clock.now().toEpochMilli())
+            // A refused answer stays with the handover until the server confirms the cancellation, but does not hold it back.
+            val isAnswerRefused = outboxDao.entriesForEntity(clientId).any { it.state == OutboxState.Failed }
             enqueue(
                 clientId = ids.newId().toString(),
                 type = OutboxType.CancelHandover,
-                entityKey = handover.clientId,
-                payload = json.encodeToString(CancelHandoverPayload.serializer(), CancelHandoverPayload(handover.clientId, cleanReason)),
-                dependsOn = outboxDao.latestForEntity(handover.clientId)?.clientId,
+                entityKey = clientId,
+                payload = json.encodeToString(CancelHandoverPayload.serializer(), CancelHandoverPayload(clientId, cleanReason)),
+                dependsOn = if (isAnswerRefused) null else outboxDao.latestForEntity(clientId)?.clientId,
             )
-            dao.setSyncState(handover.clientId, RowSyncState.Pending, null)
+            dao.setSyncState(clientId, RowSyncState.Pending, null)
         }
         syncScheduler.requestPush()
+        return Outcome.Success(Unit)
+    }
+
+    /**
+     * Whether the server has the handover [clientId] this device holds without a server id. It is
+     * asked only when a submission was sent and its outcome is unknown. When it has it, the
+     * server's version replaces the local one and nothing is queued any more.
+     */
+    private suspend fun findOnServer(clientId: String): Outcome<Boolean> {
+        val submission = outboxDao.entriesForEntity(clientId).firstOrNull { it.type == OutboxType.SubmitHandover }
+        if (submission?.isOutcomeUnknown != true) return Outcome.Success(false)
+        return when (val result = remote.fetchHandoverByClientId(clientId)) {
+            is Outcome.Failure -> result
+            is Outcome.Success -> {
+                result.value?.let { dto ->
+                    transaction.run {
+                        outboxDao.discardForEntity(clientId)
+                        writer.storeRpcResult(dto, stillPending = false)
+                    }
+                }
+                Outcome.Success(result.value != null)
+            }
+        }
+    }
+
+    private suspend fun deleteLocal(clientId: String): Outcome<Unit> {
+        transaction.run {
+            outboxDao.discardForEntity(clientId)
+            dao.deleteHandoverAndChildren(clientId)
+        }
+        files.deleteFolder(clientId)
         return Outcome.Success(Unit)
     }
 
@@ -549,22 +593,24 @@ internal class DefaultHandoverRepository @Inject constructor(
         val clientId = handover.clientId
         val serverId = handover.id
         if (serverId == null) {
-            transaction.run {
-                outboxDao.discardForEntity(clientId)
-                dao.deleteHandoverAndChildren(clientId)
+            // Found there after all: the handover stands, and this device shows it as the server has it.
+            return when (val found = findOnServer(clientId)) {
+                is Outcome.Failure -> found
+                is Outcome.Success -> if (found.value) Outcome.Success(Unit) else deleteLocal(clientId)
             }
-            files.deleteFolder(clientId)
-            return Outcome.Success(Unit)
         }
         // Recorded on the server: go back to the server's version, which must be fetched first.
         return when (val result = remote.fetchHandover(serverId)) {
             is Outcome.Failure -> result
             is Outcome.Success -> {
+                val hadAnswer = outboxDao.entriesForEntity(clientId).any { it.type == OutboxType.RespondToHandover }
                 transaction.run {
                     outboxDao.discardForEntity(clientId)
                     val dto = result.value
                     if (dto == null) dao.deleteHandoverAndChildren(clientId) else writer.storeRpcResult(dto, stillPending = false)
                 }
+                // Else a later answer, perhaps from another device, would show this signature.
+                if (hadAnswer) files.delete(files.existing(clientId, RECEIVER_SIGNATURE_FILE))
                 Outcome.Success(Unit)
             }
         }
@@ -574,6 +620,11 @@ internal class DefaultHandoverRepository @Inject constructor(
         val handover = dao.getHandover(key) ?: return Outcome.Failure(AppError.Rule(RuleCode.ValidationFailed))
         if (handover.id != null) return Outcome.Failure(AppError.Rule(RuleCode.ValidationFailed))
         val clientId = handover.clientId
+        // The server has it after all: a second one must not be made from it.
+        when (val found = findOnServer(clientId)) {
+            is Outcome.Failure -> return found
+            is Outcome.Success -> if (found.value) return Outcome.Failure(AppError.Rule(RuleCode.ValidationFailed))
+        }
         // A new draft id is a new pair of client ids: the refused ones are never reused.
         val draftId = ids.newId().toString()
         val photos = dao.getPhotos(clientId).filter { it.party == PartyRole.Sender.wireValue }.mapNotNull { photo ->
@@ -605,11 +656,11 @@ internal class DefaultHandoverRepository @Inject constructor(
     // ── Evidence and receipts ───────────────────────────────────────────────
 
     override suspend fun downloadEvidence(details: HandoverDetails): Map<String, String> {
-        if (details.handover.id == null) return emptyMap()
+        val isOnServer = details.handover.id != null
         val folder = details.handover.key
         val found = mutableMapOf<String, String>()
         details.photos.forEach { photo -> photo.localPath?.takeIf { files.exists(it) }?.let { found[photo.storagePath] = it } }
-        val missingPhotos = details.photos.map { it.storagePath }.filter { it !in found }
+        val missingPhotos = details.photos.map { it.storagePath }.filter { isOnServer && it !in found }
         download(HandoverStoragePaths.PHOTOS_BUCKET, missingPhotos) { path, bytes ->
             val local = files.writeEvidence(folder, "$DOWNLOADED_PREFIX${path.substringAfterLast('/')}", bytes)
             dao.setPhotoLocalPath(path, local)
@@ -617,9 +668,11 @@ internal class DefaultHandoverRepository @Inject constructor(
         }
         val signatures = details.acknowledgements.mapNotNull { it.signaturePath }
         val missingSignatures = signatures.filter { path ->
-            val existing = files.existing(folder, "$DOWNLOADED_PREFIX${path.substringAfterLast('/')}")
+            val name = path.substringAfterLast('/')
+            // Else the one drawn on this device, which is the only one until it is sent.
+            val existing = files.existing(folder, "$DOWNLOADED_PREFIX$name") ?: files.existing(folder, name)
             existing?.let { found[path] = it }
-            existing == null
+            isOnServer && existing == null
         }
         download(HandoverStoragePaths.SIGNATURES_BUCKET, missingSignatures) { path, bytes ->
             found[path] = files.writeEvidence(folder, "$DOWNLOADED_PREFIX${path.substringAfterLast('/')}", bytes)

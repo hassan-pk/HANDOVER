@@ -31,7 +31,7 @@ import kotlinx.coroutines.sync.withLock
  * the stored cursor; after each page the cursor moves to the last row stored, so an interrupted
  * sync resumes where it stopped. Archived rows arrive like any change and stay in Room, flagged.
  * Small tables (departments, member names, current holders) are replaced whole. The handover
- * tables follow ([HandoverPullSyncer]).
+ * tables follow ([HandoverPullSyncer]), and then the cover photos.
  *
  * Runs are serialized: a refresh requested while one is running waits for it and then runs.
  */
@@ -49,7 +49,16 @@ class PullSyncer @Inject internal constructor(
 ) {
     private val mutex = Mutex()
 
-    suspend fun sync(organizationId: String): Outcome<Unit> = mutex.withLock {
+    private val coversMutex = Mutex()
+
+    /** Reads what changed, and then the missing [covers] unless the caller waits for the data only. */
+    suspend fun sync(organizationId: String, covers: Boolean = true): Outcome<Unit> {
+        val result = mutex.withLock { pull(organizationId) }
+        if (covers && result is Outcome.Success) downloadCovers(organizationId)
+        return result
+    }
+
+    private suspend fun pull(organizationId: String): Outcome<Unit> {
         // Names first, so that assets and history resolve them as soon as they appear.
         syncMembers(organizationId)?.let { return it }
         syncDepartments(organizationId)?.let { return it }
@@ -58,7 +67,9 @@ class PullSyncer @Inject internal constructor(
         syncHistory(organizationId)?.let { return it }
         syncHolders(organizationId)?.let { return it }
         // Handovers last: they refer to the assets and people stored above.
-        handoverSyncer.sync(organizationId) ?: Outcome.Success(Unit)
+        handoverSyncer.sync(organizationId)?.let { return it }
+        cursorDao.upsert(SyncCursorEntity(TABLE_SYNC, organizationId, cursor = "", syncedAt = clock.now().toEpochMilli()))
+        return Outcome.Success(Unit)
     }
 
     private suspend fun syncMembers(organizationId: String): Outcome.Failure? =
@@ -103,19 +114,40 @@ class PullSyncer @Inject internal constructor(
             val serverPhotos = photos[assetId].orEmpty().map { it.toEntity(asset.clientId) }
             val removed = assetDao.replaceServerPhotos(asset.clientId, serverPhotos)
             removed.forEach { photoFiles.delete(it.localPath) }
-            // Thumbnails for the list: only the primary (or first) photo is downloaded eagerly.
-            serverPhotos.sortedByDescending { it.isPrimary }.firstOrNull()?.let { cover -> ensureDownloaded(cover.fileName) }
         }
         return null
     }
 
+    /**
+     * Thumbnails for the list: only an asset's cover is downloaded eagerly. After the data and
+     * outside its lock, so that hundreds of photos hold up neither the holders nor a refresh.
+     */
+    private suspend fun downloadCovers(organizationId: String) {
+        if (!coversMutex.tryLock()) return
+        try {
+            for (fileName in assetDao.missingCovers(organizationId)) {
+                if ((download(fileName) as? Outcome.Failure)?.error == AppError.Network) return
+            }
+        } finally {
+            coversMutex.unlock()
+        }
+    }
+
     /** Downloads a photo the device does not have yet. Failures are ignored: it is retried next time. */
     suspend fun ensureDownloaded(fileName: String) {
-        val photo = assetDao.getPhoto(fileName) ?: return
-        if (photo.localPath != null) return
-        val path = photo.storagePath ?: return
-        val bytes = (remote.downloadPhoto(path) as? Outcome.Success)?.value ?: return
-        assetDao.setPhotoLocalPath(fileName, photoFiles.saveDownloaded(path, bytes))
+        download(fileName)
+    }
+
+    private suspend fun download(fileName: String): Outcome<Unit> {
+        val photo = assetDao.getPhoto(fileName)?.takeIf { it.localPath == null } ?: return Outcome.Success(Unit)
+        val path = photo.storagePath ?: return Outcome.Success(Unit)
+        return when (val result = remote.downloadPhoto(path)) {
+            is Outcome.Failure -> result
+            is Outcome.Success -> {
+                assetDao.setPhotoLocalPath(fileName, photoFiles.saveDownloaded(path, result.value))
+                Outcome.Success(Unit)
+            }
+        }
     }
 
     private suspend fun syncHistory(organizationId: String): Outcome.Failure? =
@@ -165,7 +197,12 @@ class PullSyncer @Inject internal constructor(
         const val PAGE_SIZE = 500
         const val TABLE_ASSETS = "assets"
         const val TABLE_LOCATIONS = "locations"
-        const val TABLE_HISTORY = "asset_history"
+
+        /** Not the table's name: the history is read once more to learn which handover an event belongs to. */
+        const val TABLE_HISTORY = "asset_history/handover_id"
+
+        /** Not a table: its time is when a whole sync last succeeded. */
+        const val TABLE_SYNC = "sync"
 
         /** A cursor is stored as `<timestamp>|<id>`; a bare timestamp (no id) is accepted too. */
         internal fun encodeCursor(key: SyncKey): String = "${key.timestamp}|${key.id}"

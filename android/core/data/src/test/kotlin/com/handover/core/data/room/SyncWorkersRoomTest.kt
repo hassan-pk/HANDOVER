@@ -187,4 +187,38 @@ class SyncWorkersRoomTest {
         assertEquals(3, all.size)
         assertTrue(all.all { it.state == WorkInfo.State.CANCELLED })
     }
+
+    @Test
+    fun aNewRequestReplacesWorkThatWaitsForItsNextAttempt() = runTest {
+        // One bar of signal: the drain runs, fails and waits. The answer to the user's next tap must not wait with it.
+        createOffline()
+        val workManager = WorkManager.getInstance(context)
+        val scheduler = WorkManagerSyncScheduler(context)
+        scheduler.requestPush()
+        val first = workManager.getWorkInfosForUniqueWork("outbox").get().single().id
+        WorkManagerTestInitHelper.getTestDriver(context)!!.setAllConstraintsMet(first)
+        withContext(Dispatchers.Default) {
+            withTimeout(10_000) { workManager.getWorkInfoByIdFlow(first).first { it?.state == WorkInfo.State.ENQUEUED && it.runAttemptCount > 0 } }
+        }
+
+        scheduler.requestPush()
+
+        // The scheduler looks at the existing work before it answers.
+        val now = withContext(Dispatchers.Default) {
+            withTimeout(10_000) { workManager.getWorkInfosForUniqueWorkFlow("outbox").first { all -> all.isNotEmpty() && all.none { it.id == first } } }
+        }.single()
+        assertEquals(WorkInfo.State.ENQUEUED, now.state)
+        assertEquals(0, now.runAttemptCount)
+    }
+
+    @Test
+    fun thePeriodicPullSendsWhatIsQueuedFirst() = runTest {
+        val key = createOffline()
+        h.serverAcceptsCreates()
+
+        assertEquals(ListenableWorker.Result.success(), worker<PullSyncWorker>().doWork())
+
+        assertEquals(0, h.outboxDao.pendingCount())
+        assertEquals(SyncState.Recorded, h.repository.observeAssetDetails(key).first()?.asset?.syncState)
+    }
 }

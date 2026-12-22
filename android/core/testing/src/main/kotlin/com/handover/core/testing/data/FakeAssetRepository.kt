@@ -29,6 +29,7 @@ class FakeAssetRepository : AssetRepository {
     val photos = MutableStateFlow<Map<String, List<AssetPhoto>>>(emptyMap())
     val locations = MutableStateFlow<List<Location>>(emptyList())
     val departments = MutableStateFlow<List<Department>>(emptyList())
+    val lastSyncedAt = MutableStateFlow<Instant?>(null)
     var categories: List<String> = emptyList()
 
     var refreshResult: Outcome<Unit> = Outcome.Success(Unit)
@@ -64,6 +65,8 @@ class FakeAssetRepository : AssetRepository {
     override fun observeDepartments(): Flow<List<Department>> = departments
 
     override suspend fun categories(): List<String> = categories
+
+    override fun observeLastSyncedAt(): Flow<Instant?> = lastSyncedAt
 
     override suspend fun refresh(): Outcome<Unit> {
         refreshCount++

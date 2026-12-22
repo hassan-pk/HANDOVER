@@ -24,10 +24,12 @@ import kotlinx.serialization.json.Json
 internal class AssetOutboxHandler @Inject constructor(
     private val remote: AssetRemoteDataSource,
     private val assetDao: AssetDao,
-    private val outboxDao: OutboxDao,
+    outboxDao: OutboxDao,
     private val photoFiles: PhotoFileStore,
     private val json: Json,
 ) : OutboxHandler {
+
+    private val outbox = AssetOutbox(outboxDao, json)
 
     override suspend fun handle(entry: OutboxEntity): HandlerResult = when (entry.type) {
         OutboxType.CreateAsset -> createAsset(entry, json.decodeFromString(entry.payload))
@@ -43,13 +45,10 @@ internal class AssetOutboxHandler @Inject constructor(
 
     override suspend fun onFailed(entry: OutboxEntity, code: String) {
         val assetKey = entry.entityKey ?: return
-        assetDao.setAssetSyncState(assetKey, RowSyncState.Failed, code)
-        when (entry.type) {
-            OutboxType.UploadFile, OutboxType.AddAssetPhoto, OutboxType.DeleteAssetPhoto, OutboxType.SetPrimaryAssetPhoto ->
-                runCatching { json.decodeFromString<PhotoPayload>(entry.payload) }.getOrNull()
-                    ?.let { assetDao.setPhotoSyncState(it.fileName, RowSyncState.Failed, code) }
-            else -> Unit
-        }
+        outbox.photoOf(entry)?.let { assetDao.setPhotoSyncState(it, RowSyncState.Failed, code) }
+        outbox.settle(assetKey)
+        val (state, error) = outbox.stateOf(assetKey)
+        assetDao.setAssetSyncState(assetKey, state, error)
     }
 
     private suspend fun createAsset(entry: OutboxEntity, payload: CreateAssetPayload): HandlerResult =
@@ -81,15 +80,15 @@ internal class AssetOutboxHandler @Inject constructor(
      */
     private suspend fun storeServerRow(entry: OutboxEntity, server: AssetEntity) {
         val local = assetDao.getAsset(server.clientId)
-        val moreQueued = entry.entityKey?.let { outboxDao.countForEntity(it) > 1 } == true
-        val row = if (moreQueued && local != null) {
+        val (state, error) = outbox.stateOf(server.clientId, except = entry.clientId)
+        val row = if (state != RowSyncState.Recorded && local != null) {
             local.copy(
                 id = server.id,
                 qrToken = server.qrToken,
                 assetTag = local.assetTag ?: server.assetTag,
                 createdAt = server.createdAt,
-                syncState = RowSyncState.Pending,
-                syncError = null,
+                syncState = state,
+                syncError = error,
             )
         } else {
             server
@@ -136,7 +135,7 @@ internal class AssetOutboxHandler @Inject constructor(
                     ),
                 )
                 if (result.value.isPrimary) assetDao.setPrimaryPhoto(payload.assetKey, payload.fileName)
-                markRecordedIfLast(entry)
+                updateAssetState(entry)
                 HandlerResult.Done
             }
         }
@@ -159,7 +158,7 @@ internal class AssetOutboxHandler @Inject constructor(
         }
         assetDao.deletePhoto(photo.fileName)
         photoFiles.delete(photo.localPath)
-        markRecordedIfLast(entry)
+        updateAssetState(entry)
         return HandlerResult.Done
     }
 
@@ -170,7 +169,7 @@ internal class AssetOutboxHandler @Inject constructor(
             is Outcome.Failure -> OutboxErrorPolicy.classify(result.error, entry.attempts)
             is Outcome.Success -> {
                 assetDao.setPhotoSyncState(photo.fileName, RowSyncState.Recorded, null)
-                markRecordedIfLast(entry)
+                updateAssetState(entry)
                 HandlerResult.Done
             }
         }
@@ -181,10 +180,11 @@ internal class AssetOutboxHandler @Inject constructor(
         return HandlerResult.Done
     }
 
-    /** The asset is back in step with the server once its last queued change is confirmed. */
-    private suspend fun markRecordedIfLast(entry: OutboxEntity) {
+    /** [entry] is confirmed: the asset is back in step with the server once nothing else is queued. */
+    private suspend fun updateAssetState(entry: OutboxEntity) {
         val key = entry.entityKey ?: return
-        if (outboxDao.countForEntity(key) <= 1) assetDao.setAssetSyncState(key, RowSyncState.Recorded, null)
+        val (state, error) = outbox.stateOf(key, except = entry.clientId)
+        assetDao.setAssetSyncState(key, state, error)
     }
 
     companion object {
