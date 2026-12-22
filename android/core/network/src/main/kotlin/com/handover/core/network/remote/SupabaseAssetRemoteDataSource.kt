@@ -1,6 +1,7 @@
 package com.handover.core.network.remote
 
 import com.handover.core.common.result.Outcome
+import com.handover.core.network.di.SignedInClient
 import com.handover.core.network.error.safeCall
 import com.handover.core.network.model.AssetDto
 import com.handover.core.network.model.AssetHistoryDto
@@ -32,7 +33,7 @@ import kotlinx.serialization.json.buildJsonObject
 import kotlinx.serialization.json.put
 
 internal class SupabaseAssetRemoteDataSource @Inject constructor(
-    private val client: Lazy<SupabaseClient>,
+    @param:SignedInClient private val client: Lazy<SupabaseClient>,
     private val json: Json,
 ) : AssetRemoteDataSource {
 

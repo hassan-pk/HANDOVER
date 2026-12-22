@@ -83,6 +83,14 @@ class FakeAssetRepository : AssetRepository {
         return updateResult
     }
 
+    /** What the form had opened with, for each update that said so. */
+    val openedWith = mutableListOf<AssetDraft>()
+
+    override suspend fun updateAsset(key: String, draft: AssetDraft, status: AssetStatus?, openedWith: AssetDraft): Outcome<Unit> {
+        this.openedWith += openedWith
+        return updateAsset(key, draft, status)
+    }
+
     override suspend fun archive(key: String): Outcome<Unit> {
         archiveCalls += key
         return archiveResult

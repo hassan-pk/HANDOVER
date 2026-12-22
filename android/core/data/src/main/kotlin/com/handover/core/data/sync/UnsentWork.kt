@@ -6,8 +6,10 @@ import kotlinx.coroutines.flow.Flow
 data class UnsentWork(
     /** Saved here and waiting to be sent. */
     val waiting: Int = 0,
-    /** Refused by the server; needs the user. */
+    /** Not accepted; needs the user. */
     val refused: Int = 0,
+    /** How many of [refused] the server did not refuse: they failed for a reason that is not known, and can be sent again as they are. */
+    val unexplained: Int = 0,
 ) {
     val isEmpty: Boolean get() = waiting == 0 && refused == 0
 }

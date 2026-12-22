@@ -21,6 +21,7 @@ import com.handover.core.data.sync.PullSyncWorker
 import com.handover.core.data.sync.WorkManagerSyncScheduler
 import com.handover.core.model.AssetDraft
 import com.handover.core.model.SyncState
+import java.time.Duration
 import javax.inject.Provider
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.first
@@ -220,5 +221,58 @@ class SyncWorkersRoomTest {
 
         assertEquals(0, h.outboxDao.pendingCount())
         assertEquals(SyncState.Recorded, h.repository.observeAssetDetails(key).first()?.asset?.syncState)
+    }
+
+    @Test
+    fun comingBackToTheAppPullsOnce() = runTest {
+        // Home reads the data itself, and asks for a push; the app asks for a push and a pull.
+        assertEquals(Outcome.Success(Unit), h.repository.refresh())
+        assertEquals(ListenableWorker.Result.success(), worker<OutboxWorker>().doWork())
+        assertEquals(ListenableWorker.Result.success(), worker<PullSyncWorker>().doWork())
+        assertEquals(1, h.server.assetRequests.size)
+
+        // The other way round: the background was first, and Home joins it.
+        h.clock.advance(Duration.ofMinutes(5))
+        worker<PullSyncWorker>().doWork()
+        h.repository.refresh()
+        assertEquals(2, h.server.assetRequests.size)
+
+        h.clock.advance(Duration.ofSeconds(10))
+        h.repository.refresh()
+        assertEquals("the user pulled down", 3, h.server.assetRequests.size)
+    }
+
+    @Test
+    fun whatWasSentIsAlwaysPulledBack() = runTest {
+        h.repository.refresh()
+        createOffline()
+        h.serverAcceptsCreates()
+
+        worker<OutboxWorker>().doWork()
+
+        assertEquals(2, h.server.assetRequests.size)
+    }
+
+    @Test
+    fun aPullIsNotSkippedAfterASignOut() = runTest {
+        h.pullSyncer.sync("org-1")
+        h.db.clearAllTables()
+
+        h.repository.refresh()
+
+        assertEquals(2, h.server.assetRequests.size)
+    }
+
+    @Test
+    fun withoutASessionTheWorkersNeitherSendNorPullAndTryAgain() = runTest {
+        val key = createOffline()
+        h.sessions.result = Outcome.Failure(AppError.Unauthenticated)
+
+        assertEquals(ListenableWorker.Result.retry(), worker<OutboxWorker>().doWork())
+        assertEquals(ListenableWorker.Result.retry(), worker<PullSyncWorker>().doWork())
+
+        assertTrue(h.server.createCalls.isEmpty())
+        assertTrue(h.server.assetRequests.isEmpty())
+        assertEquals(0, h.outboxDao.entriesForEntity(key).single().attempts)
     }
 }

@@ -24,5 +24,5 @@ internal class DefaultUnsentWorkRepository @Inject constructor(
     override fun observeAll(): Flow<UnsentWork> = counts(organizationId = null)
 
     private fun counts(organizationId: String?): Flow<UnsentWork> =
-        outboxDao.observeUnsentRecords(organizationId).map { UnsentWork(it.waiting, it.refused) }.distinctUntilChanged()
+        outboxDao.observeUnsentRecords(organizationId).map { UnsentWork(it.waiting, it.refused, it.unexplained) }.distinctUntilChanged()
 }

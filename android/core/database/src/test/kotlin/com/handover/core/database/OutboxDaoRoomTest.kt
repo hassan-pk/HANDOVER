@@ -208,4 +208,34 @@ class OutboxDaoRoomTest {
         assertEquals(listOf("first", "second"), dao.entriesForEntity("asset-1").map { it.clientId })
         assertEquals("second", dao.latestForEntity("asset-1")?.clientId)
     }
+
+    @Test
+    fun anAttemptThatWasNotSentIsNotCounted() = runTest {
+        dao.enqueue(entry("a", 1))
+        dao.markNotSent("a", 2)
+        assertEquals(0, dao.get("a")!!.attempts)
+        dao.markInFlight("a", 3)
+        dao.markInFlight("a", 4)
+
+        dao.markNotSent("a", 5)
+
+        assertEquals(OutboxState.Pending to 1, dao.get("a")!!.run { state to attempts })
+    }
+
+    @Test
+    fun onlyFunctionCallsWithoutAReasonWereRefusedForAMissingSession() = runTest {
+        val types = listOf(OutboxType.CreateAsset, OutboxType.SubmitHandover, OutboxType.RespondToHandover, OutboxType.CancelHandover)
+        for (type in types + OutboxType.UpdateAsset + OutboxType.AddAssetPhoto) {
+            dao.enqueue(entry(type.name, 1).copy(type = type))
+            dao.markFailed(type.name, "NOT_AUTHORIZED", null, 2)
+        }
+        dao.enqueue(entry("text null", 1).copy(type = OutboxType.CreateAsset))
+        dao.markFailed("text null", "NOT_AUTHORIZED", "null", 2)
+        dao.enqueue(entry("real", 1).copy(type = OutboxType.CreateAsset))
+        dao.markFailed("real", "NOT_AUTHORIZED", "Only managers can add assets.", 2)
+        dao.enqueue(entry("other", 1).copy(type = OutboxType.CreateAsset))
+        dao.markFailed("other", "ASSET_TAG_TAKEN", null, 2)
+
+        assertEquals(types.map { it.name } + "text null", dao.refusedWithoutSession().map { it.clientId })
+    }
 }

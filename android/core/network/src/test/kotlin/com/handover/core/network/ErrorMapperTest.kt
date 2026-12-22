@@ -6,6 +6,7 @@ import com.handover.core.common.result.Outcome
 import com.handover.core.common.result.RuleCode
 import com.handover.core.network.error.ErrorMapper
 import com.handover.core.network.error.safeCall
+import io.github.jan.supabase.auth.exception.SessionRequiredException
 import java.io.IOException
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.test.runTest
@@ -30,6 +31,11 @@ class ErrorMapperTest {
     @Test
     fun `expired jwt maps to unauthenticated`() {
         assertEquals(AppError.Unauthenticated, ErrorMapper.mapPostgrest("PGRST303", "JWT expired", null))
+    }
+
+    @Test
+    fun `without a session nothing was sent`() {
+        assertEquals(AppError.Unauthenticated, ErrorMapper.map(SessionRequiredException("")))
     }
 
     @Test

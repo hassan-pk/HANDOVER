@@ -59,6 +59,17 @@ class SupabaseAssetRemoteDataSourceTest {
         """{"id":"p1","organization_id":"o1","asset_id":"a1","storage_path":"o1/a1/x.jpg","is_primary":true,"created_at":"2026-12-11T10:00:00+00:00"}"""
 
     @Test
+    fun aServerThatIsDownIsToldFromOneThatFails() = runTest {
+        for ((status, isTemporary) in mapOf(429 to true, 502 to true, 503 to true, 522 to true, 500 to false, 404 to false)) {
+            val remote = remote { jsonResponse(HttpStatusCode.fromValue(status), """{"message":"x","code":"x"}""") }
+            for (result in listOf(remote.createAsset(buildJsonObject { }), remote.uploadPhoto("o1/a1/x.jpg", byteArrayOf(1)))) {
+                val error = (result as Outcome.Failure).error as AppError.Unexpected
+                assertEquals("HTTP $status", isTemporary, error.isTemporary)
+            }
+        }
+    }
+
+    @Test
     fun aFirstUploadSucceeds() = runTest {
         val remote = remote { jsonResponse(HttpStatusCode.OK, """{"Key":"asset-photos/o1/a1/x.jpg","Id":"1"}""") }
 

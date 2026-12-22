@@ -173,6 +173,7 @@ data class HandoverWithNames(
     @ColumnInfo(name = "receiver_name") val receiverName: String?,
     @ColumnInfo(name = "location_name") val locationName: String?,
     @ColumnInfo(name = "asset_category") val assetCategory: String? = null,
+    @ColumnInfo(name = "asset_serial_number") val assetSerialNumber: String? = null,
     @ColumnInfo(name = "problem_count") val problemCount: Int = 0,
     @ColumnInfo(name = "open_problem_count") val openProblemCount: Int = 0,
 )

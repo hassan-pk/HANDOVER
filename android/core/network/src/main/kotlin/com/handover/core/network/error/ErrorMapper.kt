@@ -5,6 +5,8 @@ import com.handover.core.common.result.AuthFailure
 import com.handover.core.common.result.Outcome
 import com.handover.core.common.result.RuleCode
 import io.github.jan.supabase.auth.exception.AuthRestException
+import io.github.jan.supabase.auth.exception.SessionRequiredException
+import io.github.jan.supabase.auth.exception.TokenExpiredException
 import io.github.jan.supabase.exceptions.HttpRequestException
 import io.github.jan.supabase.exceptions.RestException
 import io.github.jan.supabase.exceptions.UnauthorizedRestException
@@ -26,10 +28,13 @@ object ErrorMapper {
 
     fun map(throwable: Throwable): AppError = when (throwable) {
         is PostgrestRestException -> mapPostgrest(throwable.code, throwable.error, throwable.details?.toString())
+            .let { if (it is AppError.Unexpected) it.copy(isTemporary = throwable.isTemporary) else it }
         // AuthRestException.error carries Supabase Auth's machine-readable `error_code`.
         is AuthRestException -> mapAuth(throwable.error)
         is UnauthorizedRestException -> AppError.Unauthenticated
-        is RestException -> AppError.Unexpected(throwable)
+        // Nobody is signed in: the request was not sent.
+        is SessionRequiredException, is TokenExpiredException -> AppError.Unauthenticated
+        is RestException -> AppError.Unexpected(throwable, isTemporary = throwable.isTemporary)
         is HttpRequestException, is HttpRequestTimeoutException, is IOException -> AppError.Network
         else -> AppError.Unexpected(throwable)
     }
@@ -41,6 +46,14 @@ object ErrorMapper {
         "PGRST301", "PGRST303" -> AppError.Unauthenticated // JWT invalid / expired
         else -> AppError.Unexpected(IllegalStateException("Postgrest error $sqlState: $message"))
     }
+
+    /** The server or a gateway before it is down or busy: the same request can succeed later. */
+    private val RestException.isTemporary: Boolean get() = statusCode in TEMPORARY_STATUS || statusCode in GATEWAY_STATUS
+
+    private val TEMPORARY_STATUS = setOf(408, 429, 502, 503, 504)
+
+    /** Cloudflare, in front of the hosted server, cannot reach it. */
+    private val GATEWAY_STATUS = 520..530
 
     /** Maps a Supabase Auth `error_code` (https://supabase.com/docs/guides/auth/debugging/error-codes). */
     internal fun mapAuth(errorCode: String?): AppError = when (errorCode) {

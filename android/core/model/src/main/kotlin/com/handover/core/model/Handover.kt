@@ -42,7 +42,12 @@ data class Handover(
     /** Problems the receiver reported, and how many of them nobody has resolved yet. */
     val problemCount: Int = 0,
     val openProblemCount: Int = 0,
-)
+    /** The asset's serial number, when the asset is stored on this device. */
+    val assetSerialNumber: String? = null,
+) {
+    /** The server refused it. A [SyncState.Failed] handover without this failed for another reason. */
+    val isRefused: Boolean get() = syncState == SyncState.Failed && SyncErrors.isRefusal(syncErrorCode)
+}
 
 data class HandoverAccessory(
     val id: String,

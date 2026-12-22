@@ -14,6 +14,7 @@ import com.handover.core.data.FakeOrganizationDao
 import com.handover.core.data.FakeOrganizationRemote
 import com.handover.core.data.FakeOutboxDao
 import com.handover.core.data.FakePhotoFileStore
+import com.handover.core.data.FakeSessionGate
 import com.handover.core.data.FakeSyncCursorDao
 import com.handover.core.data.FakeSyncScheduler
 import com.handover.core.data.TestDeviceInfo
@@ -24,6 +25,7 @@ import com.handover.core.data.sync.DrainResult
 import com.handover.core.data.sync.OutboxErrorPolicy
 import com.handover.core.data.sync.OutboxProcessor
 import com.handover.core.data.sync.PullSyncer
+import com.handover.core.database.TransactionRunner
 import com.handover.core.database.asset.RowSyncState
 import com.handover.core.database.handover.HandoverAccessoryEntity
 import com.handover.core.database.handover.MemberWithRecency
@@ -43,6 +45,7 @@ import com.handover.core.model.HandoverIntent
 import com.handover.core.model.HandoverResponse
 import com.handover.core.model.HandoverSegment
 import com.handover.core.model.HandoverSubmission
+import com.handover.core.model.HandoverStoragePaths
 import com.handover.core.model.HandoverType
 import com.handover.core.model.MemberRole
 import com.handover.core.model.SyncState
@@ -56,7 +59,10 @@ import com.handover.core.testing.data.FakeOrganizationRepository
 import com.handover.core.testing.data.membership
 import java.time.Duration
 import java.time.Instant
+import kotlinx.coroutines.CompletableDeferred
+import kotlinx.coroutines.Job
 import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.launch
 import kotlinx.coroutines.test.runTest
 import kotlinx.serialization.json.Json
 import org.junit.Assert.assertEquals
@@ -87,12 +93,21 @@ class DefaultHandoverRepositoryTest {
         FakeAssetRemote(), FakeOrganizationRemote(), assetDao, FakeLocationDao(), FakeOrganizationDao(), cursors, FakePhotoFileStore(),
         handoverPullSyncer(remote, dao, cursors, clock), clock,
     )
+    /** Happens after the repository looked at the queue, and before it writes what it made of that. */
+    private var beforeTransaction: suspend () -> Unit = {}
+    private val transaction = object : TransactionRunner {
+        override suspend fun <T> run(block: suspend () -> T): T {
+            val before = beforeTransaction.also { beforeTransaction = {} }
+            before()
+            return block()
+        }
+    }
     private val repository = DefaultHandoverRepository(
-        organizations, dao, assetDao, outbox, remote, writer, pullSyncer, scheduler, files, TestDeviceInfo, DirectTransactionRunner,
+        organizations, dao, assetDao, outbox, remote, writer, pullSyncer, scheduler, files, TestDeviceInfo, transaction,
         clock, ids, json,
     )
     private val handler = HandoverOutboxHandler(remote, dao, outbox, files, writer, json)
-    private val processor = OutboxProcessor(outbox, handler, DirectTransactionRunner, clock)
+    private val processor = OutboxProcessor(outbox, handler, DirectTransactionRunner, FakeSessionGate(), clock)
 
     private fun submission(draftId: String = "draft-1", photos: List<String> = emptyList(), signature: ByteArray? = null) = HandoverSubmission(
         draftId = draftId,
@@ -402,6 +417,49 @@ class DefaultHandoverRepositoryTest {
     }
 
     @Test
+    fun `a second answer has its own signature`() = runTest {
+        receivedHandover()
+        remote.respondResult = { Outcome.Failure(AppError.Unexpected()) }
+        val signed = response(AckDecision.Confirmed)
+        repository.respond(signed.copy(signaturePng = byteArrayOf(1)))
+        repeat(OutboxErrorPolicy.MAX_UNEXPECTED_ATTEMPTS) { processor.drain() }
+        remote.fetchHandoverResult = Outcome.Success(serverHandover("h1", sender = "member-2", receiver = me))
+        repository.discard("h1")
+        assertTrue("the removed signature is gone from this device", files.files.isEmpty())
+
+        val used = mutableListOf<String?>()
+        remote.respondResult = { request ->
+            used += request.signaturePath
+            Outcome.Success(serverHandover("h1", status = "completed", sender = "member-2", receiver = me))
+        }
+        repository.respond(signed.copy(signaturePng = byteArrayOf(2)))
+        processor.drain()
+
+        val uploads = remote.calls.filter { it.startsWith("upload:signatures:") }.map { it.removePrefix("upload:signatures:") }
+        assertEquals(2, uploads.toSet().size)
+        assertEquals(listOf<String?>(uploads.last()), used)
+        assertTrue(uploads.all { HandoverStoragePaths.isValid(it, "org-1", "h1") })
+    }
+
+    @Test
+    fun `an answer that an earlier version sent without a session is sent again`() = runTest {
+        receivedHandover()
+        repository.respond(response(AckDecision.Confirmed))
+        val answer = outbox.entries.values.single { it.type == OutboxType.RespondToHandover }
+        outbox.markFailed(answer.clientId, "NOT_AUTHORIZED", null, 1)
+        dao.setSyncState("h1", RowSyncState.Failed, "NOT_AUTHORIZED")
+        remote.respondResult = { Outcome.Failure(AppError.Network) }
+
+        processor.drain()
+        assertEquals("not shown as refused any more", RowSyncState.Pending, dao.handovers.value.getValue("h1").syncState)
+
+        remote.respondResult = { Outcome.Success(serverHandover("h1", status = "completed", sender = "member-2", receiver = me)) }
+        processor.drain()
+        assertEquals("completed", dao.handovers.value.getValue("h1").status)
+        assertTrue(outbox.entries.isEmpty())
+    }
+
+    @Test
     fun `evidence is downloaded once and kept`() = runTest {
         val dto = serverHandover("h1").copy(
             photos = listOf(HandoverPhotoDto("p1", "org-1", "srv-h1", "sender", "org-1/h1/p1.jpg", null, "2026-12-11T10:00:00+00:00")),
@@ -541,6 +599,49 @@ class DefaultHandoverRepositoryTest {
 
         assertTrue(dao.handovers.value.isEmpty())
         assertTrue(outbox.entries.isEmpty())
+    }
+
+    @Test
+    fun `a handover that begins to be sent while it is cancelled is cancelled on the server`() = runTest {
+        for (withdraw in listOf<suspend () -> Outcome<Unit>>({ repository.cancel("draft-1", null) }, { repository.discard("draft-1") })) {
+            remote.calls.clear()
+            repository.submit(submission())
+            val hasAnswered = CompletableDeferred<Unit>()
+            remote.submitResult = { Outcome.Success(serverHandover(it.clientId)) }
+            remote.beforeSubmit = { hasAnswered.await() }
+            remote.cancelResult = { Outcome.Success(serverHandover("draft-1", status = "cancelled")) }
+            remote.byClientId = Outcome.Success(null)
+            var sending: Job? = null
+            beforeTransaction = {
+                sending = launch { processor.drain() }
+                testScheduler.runCurrent()
+            }
+
+            assertEquals(Outcome.Success(Unit), withdraw())
+            assertEquals("still here, as its fate is not decided", 1, dao.handovers.value.size)
+            hasAnswered.complete(Unit)
+            sending!!.join()
+            processor.drain()
+
+            assertEquals(listOf("submit:draft-1", "cancel:srv-draft-1"), remote.calls.filterNot { it.startsWith("lookup") })
+            assertEquals("cancelled", dao.handovers.value.getValue("draft-1").status)
+            assertTrue(outbox.entries.isEmpty())
+            dao.deleteHandoverAndChildren("draft-1")
+        }
+    }
+
+    @Test
+    fun `a handover that was sent completely while it is cancelled is cancelled on the server`() = runTest {
+        repository.submit(submission())
+        remote.submitResult = { Outcome.Success(serverHandover(it.clientId)) }
+        remote.cancelResult = { Outcome.Success(serverHandover("draft-1", status = "cancelled")) }
+        beforeTransaction = { processor.drain() }
+
+        assertEquals(Outcome.Success(Unit), repository.cancel("draft-1", null))
+        processor.drain()
+
+        assertEquals(listOf("submit:draft-1", "cancel:srv-draft-1"), remote.calls)
+        assertEquals("cancelled", dao.handovers.value.getValue("draft-1").status)
     }
 
     @Test

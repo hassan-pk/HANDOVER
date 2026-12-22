@@ -106,19 +106,25 @@ class PullSyncWorker(
     override suspend fun doWork(): Result {
         val organizationId = organizationRepository.observeActiveMembership().first()?.organizationId
             ?: return Result.success() // signed out or no organization: nothing to pull
-        outboxProcessor.drain()
-        return when (pullSyncer.sync(organizationId)) {
+        var hasNews = false
+        if (outboxProcessor.drain { hasNews = true } == DrainResult.NoSession) return tryAgain()
+        return when (pullSyncer.sync(organizationId, maxAge = PullSyncer.RECENT.takeUnless { hasNews })) {
             is Outcome.Success -> Result.success()
-            is Outcome.Failure -> if (runAttemptCount < MAX_ATTEMPTS) Result.retry() else Result.failure()
+            is Outcome.Failure -> tryAgain()
         }
     }
+
+    private fun tryAgain(): Result = if (runAttemptCount < MAX_ATTEMPTS) Result.retry() else Result.failure()
 
     private companion object {
         const val MAX_ATTEMPTS = 5
     }
 }
 
-/** Drains the outbox, then pulls so the screens show the server's version of what was sent. */
+/**
+ * Drains the outbox, then pulls so the screens show the server's version of what was sent. When
+ * nothing was sent, a pull that just ran is enough.
+ */
 class OutboxWorker(
     context: Context,
     params: WorkerParameters,
@@ -128,12 +134,15 @@ class OutboxWorker(
 ) : CoroutineWorker(context, params) {
 
     override suspend fun doWork(): Result {
-        val drained = outboxProcessor.drain()
-        organizationRepository.observeActiveMembership().first()?.organizationId?.let { pullSyncer.sync(it) }
+        var hasNews = false
+        val drained = outboxProcessor.drain { hasNews = true }
+        if (drained == DrainResult.NoSession) return Result.retry()
+        organizationRepository.observeActiveMembership().first()?.organizationId
+            ?.let { pullSyncer.sync(it, maxAge = PullSyncer.RECENT.takeUnless { hasNews }) }
         return when (drained) {
             DrainResult.Drained -> Result.success()
             // Exponential backoff from the request's criteria.
-            DrainResult.RetryLater -> Result.retry()
+            DrainResult.RetryLater, DrainResult.NoSession -> Result.retry()
         }
     }
 }

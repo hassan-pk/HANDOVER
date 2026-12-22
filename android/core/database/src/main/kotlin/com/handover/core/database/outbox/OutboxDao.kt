@@ -36,6 +36,10 @@ interface OutboxDao {
     @Query("UPDATE outbox SET state = 'Pending', error_code = NULL, error_message = :message, updated_at = :now WHERE client_id = :clientId")
     suspend fun markRetry(clientId: String, message: String?, now: Long)
 
+    /** It was not sent after all, because there was no session: as if this attempt had never been. */
+    @Query("UPDATE outbox SET state = 'Pending', attempts = MAX(attempts - 1, 0), updated_at = :now WHERE client_id = :clientId")
+    suspend fun markNotSent(clientId: String, now: Long)
+
     /** A permanent failure (business rule). Entries that depend on it stay blocked until it is resolved. */
     @Query("UPDATE outbox SET state = 'Failed', error_code = :code, error_message = :message, updated_at = :now WHERE client_id = :clientId")
     suspend fun markFailed(clientId: String, code: String, message: String?, now: Long)
@@ -46,6 +50,22 @@ interface OutboxDao {
     /** Called at startup: anything left in flight was interrupted and must be retried. */
     @Query("UPDATE outbox SET state = 'Pending' WHERE state = 'InFlight'")
     suspend fun resetInFlight(): Int
+
+    /**
+     * Correct work that an earlier version sent without a session and then took for refused. The
+     * server's functions always say why the user may not do something; only the database's own
+     * "permission denied", which a signed-in user never gets for these functions, came without a text.
+     * For changes that do not go through a function the two look the same, so those are left out.
+     */
+    @Query(
+        """
+        SELECT * FROM outbox
+        WHERE state = 'Failed' AND error_code = 'NOT_AUTHORIZED' AND (error_message IS NULL OR error_message = 'null')
+          AND type IN ('CreateAsset', 'SubmitHandover', 'RespondToHandover', 'CancelHandover')
+        ORDER BY rowid ASC
+        """,
+    )
+    suspend fun refusedWithoutSession(): List<OutboxEntity>
 
     @Query("SELECT COUNT(*) FROM outbox WHERE state != 'Failed'")
     fun observeUnsentCount(): Flow<Int>
@@ -59,8 +79,11 @@ interface OutboxDao {
      */
     @Query(
         """
-        SELECT COUNT(*) - COALESCE(SUM(failed), 0) AS waiting, COALESCE(SUM(failed), 0) AS refused FROM (
-            SELECT MAX(state = 'Failed') AS failed FROM outbox
+        SELECT COUNT(*) - COALESCE(SUM(failed), 0) AS waiting, COALESCE(SUM(failed), 0) AS refused,
+               COALESCE(SUM(failed - by_server), 0) AS unexplained FROM (
+            SELECT MAX(state = 'Failed') AS failed,
+                   MAX(state = 'Failed' AND COALESCE(error_code, 'UNEXPECTED') NOT IN ('UNEXPECTED', 'AUTH', 'FILE_MISSING', 'UNSUPPORTED')) AS by_server
+            FROM outbox
             WHERE entity_key IS NOT NULL AND (
                 :organizationId IS NULL
                 OR entity_key IN (SELECT client_id FROM assets WHERE organization_id = :organizationId)
@@ -112,5 +135,8 @@ interface OutboxDao {
     suspend fun pendingCount(): Int
 }
 
-/** Records with queued changes; one with a refused change counts as [refused] only. */
-data class UnsentRecords(val waiting: Int, val refused: Int)
+/**
+ * Records with queued changes; one with a refused change counts as [refused] only. [unexplained]
+ * of the refused ones failed for another reason than a refusal by the server.
+ */
+data class UnsentRecords(val waiting: Int, val refused: Int, val unexplained: Int = 0)
