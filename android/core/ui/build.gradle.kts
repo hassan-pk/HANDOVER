@@ -8,9 +8,13 @@ plugins {
 }
 
 dependencies {
+    testImplementation(projects.core.testing)
     api(projects.core.designsystem)
     api(projects.core.model)
 
+    // Navigator, shared by every NavHost.
+    api(libs.androidx.navigation.compose)
+    implementation(libs.androidx.lifecycle.runtime.compose)
     implementation(projects.core.common)
     implementation(libs.androidx.core.ktx)
     implementation(libs.coil.compose)

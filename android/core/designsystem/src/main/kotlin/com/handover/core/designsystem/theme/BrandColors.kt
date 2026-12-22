@@ -12,7 +12,10 @@ import androidx.compose.ui.graphics.Color
  * - [hero]: the coloured top of Home, Profile and the sign-in screens;
  * - [action]: the coral of the Scan button and of "needs you" dots;
  * - [seal]: the full-screen "on record" confirmation; [sealGlow] is the burst behind it;
- * - [dock]: the floating navigation bar.
+ * - [dock]: the floating navigation bar;
+ * - [quiet]: chips and secondary buttons. A tint rather than a solid colour, so that they keep
+ *   their shape on the page, on a grey card and on a raised panel alike;
+ * - [shadow]: solid, because Android applies its own (low) shadow strength on top of it.
  */
 @Immutable
 data class BrandColors(
@@ -32,6 +35,7 @@ data class BrandColors(
     /** Cards that sit on top of a hero or on a [Color] field: white, or raised night. */
     val raised: Color,
     val shadow: Color,
+    val quiet: Color,
 )
 
 internal val LightBrandColors = BrandColors(
@@ -49,7 +53,8 @@ internal val LightBrandColors = BrandColors(
     onDock = White,
     onDockMuted = Color(0xFFB9C3E2),
     raised = White,
-    shadow = Color(0x330C1633),
+    shadow = Ink,
+    quiet = Color(0x145069B4),
 )
 
 internal val DarkBrandColors = LightBrandColors.copy(
@@ -57,7 +62,8 @@ internal val DarkBrandColors = LightBrandColors.copy(
     onHeroMuted = Color(0xFFD5DFFF),
     dock = NightStrong,
     raised = NightRaised,
-    shadow = Color(0x66000000),
+    shadow = Color.Black,
+    quiet = Color(0x24617BDA),
 )
 
 internal val LocalBrandColors = staticCompositionLocalOf { LightBrandColors }
