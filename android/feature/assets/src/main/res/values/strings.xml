@@ -21,7 +21,6 @@
     <string name="assets_no_matches_title">No matching assets</string>
     <string name="assets_no_matches_message">Try another search or clear the filters.</string>
     <string name="assets_load_failed_title">Couldn’t load assets</string>
-    <string name="assets_offline">You’re offline. Showing assets saved on this device.</string>
     <string name="assets_archived">Archived</string>
     <string name="assets_new_tag">New</string>
     <string name="assets_try_again">Try again</string>
@@ -34,13 +33,11 @@
     <string name="assets_filter_with_archived">with archived</string>
     <string name="assets_serial">Serial %1$s</string>
     <string name="assets_load_offline">You’re offline, and no assets are saved on this phone yet. Connect and try again.</string>
-    <string name="assets_refresh_failed">Couldn’t refresh. This list may be out of date.</string>
-    <string name="assets_refreshed_at">Last updated: %1$s.</string>
 
     <!-- Sync state -->
-    <string name="assets_sync_pending">Not yet recorded</string>
-    <string name="assets_sync_failed">Not saved</string>
-    <string name="assets_sync_pending_detail">Your changes are saved on this phone and will be sent when you are online.</string>
+    <string name="assets_sync_pending">Not sent yet</string>
+    <string name="assets_sync_failed">Refused</string>
+    <string name="assets_sync_pending_detail">Your changes are sent when you are online.</string>
     <string name="assets_sync_failed_detail">The server refused the last change: %1$s</string>
     <string name="assets_sync_failed_hint">Edit the asset to correct it, or discard the change.</string>
     <string name="assets_discard_failed">Nothing was discarded. %1$s</string>

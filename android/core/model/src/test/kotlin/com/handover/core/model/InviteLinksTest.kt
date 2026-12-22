@@ -39,6 +39,29 @@ class InviteLinksTest {
         assertNull(InviteLinks.parseToken("http://$host/invite/$token"))
     }
 
+    private val code = "AbCdEfGhIjKlMnOpQrStUvWxYz01234_"
+
+    @Test
+    fun `the invitation is found in a whole pasted message`() {
+        val message = "You’re invited to join Acme on Handover as a Member.\n\nOpen this link on your Android phone to accept:\n" +
+            "https://$host/invite/$code\n\nOr open Handover, choose “I have an invitation code” and paste this code:\n$code\n\nThe invitation expires on Jan 5, 2027."
+        assertEquals(code, InviteLinks.findToken(message))
+        assertEquals(code, InviteLinks.findToken(message.replace('\n', ' ')))
+        assertEquals(code, InviteLinks.findToken("[09:12] Sara: here it is (https://$host/invite/$code)."))
+        assertEquals(code, InviteLinks.findToken("Paste this code: $code."))
+        assertEquals(token, InviteLinks.findToken("  $token \n"))
+    }
+
+    @Test
+    fun `a text without exactly one invitation is refused`() {
+        assertNull(InviteLinks.findToken("Congratulations-everyone, welcome to the team"))
+        assertNull(InviteLinks.findToken("Open https://$host/a/$code to see the asset"))
+        assertNull(InviteLinks.findToken("Paste this code: ${code.dropLast(1)}"))
+        assertNull(InviteLinks.findToken("https://$host/invite/$code or https://$host/invite/${code.reversed()}"))
+        assertNull(InviteLinks.findToken("http://$host/invite/$code"))
+        assertNull(InviteLinks.findToken(""))
+    }
+
     @Test
     fun `app links are accepted only from the configured host`() {
         assertEquals(token, InviteLinks.parseWebLink("https://$host/invite/$token", host))

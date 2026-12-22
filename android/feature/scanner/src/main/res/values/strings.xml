@@ -15,6 +15,7 @@
     <string name="scanner_details">Details</string>
     <string name="scanner_hand_over">Hand over</string>
     <string name="scanner_respond">Inspect and respond</string>
+    <string name="scanner_checking">Checking…</string>
     <string name="scanner_for_you">This item is being handed to you.</string>
     <string name="scanner_offline_note">Offline.</string>
     <string name="scanner_unchecked_note">Couldn’t check with the server.</string>

@@ -9,6 +9,9 @@ import com.handover.core.model.DeletionPreflight
 import com.handover.core.model.MemberRole
 import com.handover.core.testing.data.membership
 import com.handover.core.testing.ui.ScreenTest
+import com.handover.core.ui.account.SignOutDialog
+import com.handover.feature.profile.NameDialog
+import com.handover.feature.profile.NameEditState
 import com.handover.feature.profile.ProfileScreen
 import com.handover.feature.profile.ProfileTotals
 import com.handover.feature.profile.ProfileUiState
@@ -35,6 +38,12 @@ class ProfileScreensRobolectricTest : ScreenTest() {
             {}, { _, _ -> }, {}, {}, {}, {}, {},
         )
     }
+
+    @Test
+    fun signOutWithUnsentRecords() = draw("sign-out", dialog = true) { SignOutDialog(waiting = 2, refused = 1, onSignOut = {}, onDismiss = {}) }
+
+    @Test
+    fun editName() = draw("edit-name", dialog = true) { NameDialog(NameEditState(), TextFieldState("Omar Said"), onSave = {}, onDismiss = {}) }
 
     @Test
     fun deleteAccount() = draw("delete-account") {

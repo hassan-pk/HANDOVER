@@ -16,6 +16,12 @@ object InviteLinks {
     /** Tokens are URL-safe random strings; anything else cannot be a token. */
     private val TOKEN_PATTERN = Regex("^[A-Za-z0-9_-]{16,256}$")
 
+    /** The codes the server makes: 24 random bytes in base64url. */
+    private val CODE_PATTERN = Regex("^[A-Za-z0-9_-]{32}$")
+
+    /** What stands between the words of a message, including the signs put around a link. */
+    private val WORD_BREAK = Regex("[\\s<>\"'“”„‘’«»()\\[\\]]+")
+
     /** `https://host[:port]/invite/<token>` with an optional trailing slash, query or fragment. */
     private val WEB_LINK = Regex("^https://([A-Za-z0-9.-]+)(?::\\d{1,5})?/invite/([^/?#\\s]+)/?(?:[?#].*)?$", RegexOption.IGNORE_CASE)
 
@@ -38,6 +44,18 @@ object InviteLinks {
             else -> trimmed
         }
         return candidate.takeIf { TOKEN_PATTERN.matches(it) }
+    }
+
+    /**
+     * The token in a text a user pasted: a link or a code alone ([parseToken]), or a whole message
+     * with one of them in it. A link counts before a code, and a code between other words only in the
+     * exact form the server makes. Null when there is none, or when two different ones are found.
+     */
+    fun findToken(text: String): String? {
+        parseToken(text)?.let { return it }
+        val words = text.split(WORD_BREAK).map { it.trimEnd('.', ',', ';', ':', '!', '?') }
+        val links = words.filter { "://" in it }.mapNotNull(::parseToken).distinct()
+        return links.ifEmpty { words.filter(CODE_PATTERN::matches).distinct() }.singleOrNull()
     }
 
     /**

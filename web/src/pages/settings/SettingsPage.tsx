@@ -135,7 +135,7 @@ function OrganizationSettings() {
             />
             <CheckboxField
               label="Require a signature"
-              hint="Both people sign on the device to complete a handover."
+              hint="Both people sign on the phone to complete a handover. They can draw their signature or type their full name; a typed name counts as a signature."
               checked={values.require_signature}
               onChange={(e) => set('require_signature', e.target.checked)}
             />

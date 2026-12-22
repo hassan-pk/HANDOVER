@@ -1,15 +1,12 @@
 package com.handover.feature.organization.signup
 
 import androidx.compose.foundation.layout.Arrangement
-import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.text.input.TextFieldState
 import androidx.compose.foundation.text.input.TextObfuscationMode
-import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
@@ -17,15 +14,12 @@ import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
-import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.autofill.ContentType
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.contentType
-import androidx.compose.ui.semantics.error
 import androidx.compose.ui.semantics.semantics
-import androidx.compose.ui.semantics.text
 import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.input.KeyboardCapitalization
 import androidx.compose.ui.text.input.KeyboardType
@@ -51,6 +45,7 @@ import com.handover.core.ui.MessageBanner
 import com.handover.core.ui.PasswordStrengthMeter
 import com.handover.core.ui.message
 import com.handover.feature.organization.EXAMPLE_SENDER
+import com.handover.feature.organization.Loading
 import com.handover.feature.organization.R
 import com.handover.feature.organization.asRoleRes
 import com.handover.feature.organization.formatDate
@@ -103,9 +98,7 @@ internal fun InviteSignupScreen(
     val invitation = uiState.invitation
     when {
         uiState.isLoading -> FormScreen(heading = stringResource(R.string.signup_loading)) {
-            Box(Modifier.fillMaxWidth().padding(vertical = Spacing.xxl), contentAlignment = Alignment.Center) {
-                CircularProgressIndicator()
-            }
+            Loading(Modifier.padding(vertical = Spacing.xxl))
         }
         uiState.loadError != null -> FormScreen(heading = stringResource(R.string.signup_load_failed)) {
             MessageBanner(uiState.loadError.message())

@@ -13,6 +13,7 @@ import androidx.compose.ui.test.performScrollTo
 import androidx.compose.ui.test.performTextInput
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import com.handover.core.common.result.Outcome
+import com.handover.core.data.auth.AccountDeletedNotice
 import com.handover.core.designsystem.theme.HandoverTheme
 import com.handover.core.model.MemberRole
 import com.handover.core.model.PublicInvitation
@@ -44,7 +45,7 @@ class InviteSignupScreenRobolectricTest {
     private var dismissed = false
 
     private fun show() {
-        val viewModel = InviteSignupViewModel(repository, auth, store).apply { load(token) }
+        val viewModel = InviteSignupViewModel(repository, auth, store, AccountDeletedNotice()).apply { load(token) }
         compose.setContent {
             val uiState by viewModel.uiState.collectAsState()
             HandoverTheme {

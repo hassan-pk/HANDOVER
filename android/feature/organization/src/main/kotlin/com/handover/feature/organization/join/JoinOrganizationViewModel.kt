@@ -105,7 +105,7 @@ class JoinOrganizationViewModel @Inject constructor(
     fun submitCode() {
         if (_uiState.value.isLoadingPreview) return
         val input = code.text.toString()
-        val token = InviteLinks.parseToken(input)
+        val token = InviteLinks.findToken(input)
         val error = when {
             input.isBlank() -> InviteCodeError.Required
             token == null -> InviteCodeError.Invalid

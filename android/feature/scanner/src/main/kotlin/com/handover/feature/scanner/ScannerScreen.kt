@@ -40,8 +40,7 @@ import androidx.compose.ui.graphics.luminance
 import androidx.compose.ui.hapticfeedback.HapticFeedbackType
 import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.res.stringResource
-import androidx.compose.ui.semantics.contentDescription
-import androidx.compose.ui.semantics.error
+import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.isTraversalGroup
 import androidx.compose.ui.semantics.paneTitle
@@ -131,9 +130,6 @@ internal fun ScannerRoute(
     )
 }
 
-/** What the panel over the camera shows; [spoken] is what a screen reader says when it appears. */
-private class Panel(val spoken: String, val content: @Composable () -> Unit)
-
 @Composable
 internal fun ScannerScreen(
     uiState: ScannerUiState,
@@ -188,15 +184,15 @@ internal fun ScannerScreen(
                 Modifier.fillMaxWidth().safeDrawingPadding().padding(Spacing.md)
                     .background(HandoverTheme.brand.raised, MaterialTheme.shapes.extraLarge)
                     .animateContentSize(motion.size)
-                    .padding(18.dp)
-                    .announced(shown?.spoken.orEmpty()),
+                    .padding(18.dp),
             ) {
-                CompositionLocalProvider(LocalContentColor provides MaterialTheme.colorScheme.onSurface) { shown?.content?.invoke() }
+                CompositionLocalProvider(LocalContentColor provides MaterialTheme.colorScheme.onSurface) { shown?.invoke() }
             }
         }
     }
 }
 
+/** What the panel over the camera shows. Its words are one element, said when they appear or change. */
 @Composable
 private fun panelFor(
     uiState: ScannerUiState,
@@ -206,7 +202,7 @@ private fun panelFor(
     onOpenAsset: (String) -> Unit,
     onHandOver: (String) -> Unit,
     onRespond: (String) -> Unit,
-): Panel? = when (val state = uiState.state) {
+): (@Composable () -> Unit)? = when (val state = uiState.state) {
     ScanState.Scanning -> if (cameraFailed) {
         messagePanel(stringResource(R.string.scanner_failed_title), stringResource(R.string.scanner_camera_failed))
     } else {
@@ -215,13 +211,11 @@ private fun panelFor(
     is ScanState.Resolved, ScanState.Resolving -> {
         val found = uiState.found
         when {
-            found != null -> Panel(listOfNotNull(found.asset.name, found.summary(), uiState.ageNote()).joinToString(". ")) {
-                Found(found, uiState, onScanAgain, onOpenAsset, onHandOver, onRespond)
-            }
+            found != null -> ({ Found(found, uiState, onScanAgain, onOpenAsset, onHandOver, onRespond) })
             uiState.isMissing -> messagePanel(
                 stringResource(R.string.scanner_missing_title), stringResource(R.string.scanner_missing_message), onScanAgain, onRetry,
             )
-            else -> Panel(stringResource(R.string.scanner_resolving)) { Resolving() }
+            else -> ({ Resolving() })
         }
     }
     ScanState.NotAnAssetCode -> messagePanel(stringResource(R.string.scanner_not_asset_title), stringResource(R.string.scanner_not_asset_message), onScanAgain)
@@ -231,8 +225,8 @@ private fun panelFor(
     is ScanState.Failed -> messagePanel(stringResource(R.string.scanner_failed_title), state.error.message(), onScanAgain, onRetry)
 }
 
-private fun messagePanel(title: String, message: String, onScanAgain: (() -> Unit)? = null, onRetry: (() -> Unit)? = null) =
-    Panel("$title. $message") { Message(title, message, onScanAgain, onRetry) }
+private fun messagePanel(title: String, message: String, onScanAgain: (() -> Unit)? = null, onRetry: (() -> Unit)? = null): @Composable () -> Unit =
+    { Message(title, message, onScanAgain, onRetry) }
 
 /** That the card shows what the phone knew last, and since when; null while it is up to date. */
 @Composable
@@ -250,6 +244,18 @@ private fun FoundAsset.summary(): String {
     return stringResource(R.string.scanner_status_condition, status, asset.condition.label().lowercase())
 }
 
+/**
+ * What the user can do with it, if that needs words. Until the server has answered, a handover to
+ * the user may be on its way here, so the reason why they can't have the item is not given yet.
+ */
+@Composable
+private fun FoundAsset.hint(isUpToDate: Boolean?): String? = when {
+    respondTo != null -> stringResource(R.string.scanner_for_you)
+    block == null -> null
+    isUpToDate == null -> stringResource(R.string.scanner_checking)
+    else -> block.explanation(managers)
+}
+
 /** What the label belongs to, and what people do next. */
 @Composable
 private fun Found(
@@ -261,6 +267,9 @@ private fun Found(
     onRespond: (String) -> Unit,
 ) {
     val asset = found.asset
+    val hint = found.hint(uiState.isUpToDate)
+    val note = uiState.ageNote()
+    val words = listOfNotNull(asset.name, found.summary(), hint, note).joinToString(". ") { it.removeSuffix(".") } + "."
     Column(verticalArrangement = Arrangement.spacedBy(Spacing.lg)) {
         Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(14.dp)) {
             Box {
@@ -282,18 +291,18 @@ private fun Found(
                     }
                 }
             }
-            Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(Spacing.xxs)) {
-                Text(asset.name, style = MaterialTheme.typography.titleLarge, modifier = Modifier.semantics { heading() })
+            Column(Modifier.weight(1f).spoken(words), verticalArrangement = Arrangement.spacedBy(Spacing.xxs)) {
+                Text(asset.name, style = MaterialTheme.typography.titleLarge)
                 Text(found.summary(), style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
             }
             HoIconButton(HoIcons.Close, stringResource(R.string.scanner_scan_again), onScanAgain)
         }
-        val hint = if (found.respondTo != null) stringResource(R.string.scanner_for_you) else found.block?.explanation(found.managers)
-        hint?.let { Text(it, style = MaterialTheme.typography.bodyMedium) }
-        uiState.ageNote()?.let { note ->
-            Row(horizontalArrangement = Arrangement.spacedBy(Spacing.sm), verticalAlignment = Alignment.CenterVertically) {
+        // Both are part of the words above.
+        hint?.let { Text(it, style = MaterialTheme.typography.bodyMedium, modifier = Modifier.clearAndSetSemantics {}) }
+        note?.let {
+            Row(Modifier.clearAndSetSemantics {}, horizontalArrangement = Arrangement.spacedBy(Spacing.sm), verticalAlignment = Alignment.CenterVertically) {
                 Icon(HoIcons.CloudOff, contentDescription = null, tint = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.size(20.dp))
-                Text(note, style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                Text(it, style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
             }
         }
         FoundActions(found, onOpenAsset, onHandOver, onRespond)
@@ -329,9 +338,17 @@ private fun FoundActions(found: FoundAsset, onOpenAsset: (String) -> Unit, onHan
     }
 }
 
+/** Read as one heading with these [words], and said when they appear or change. */
+@Composable
+private fun Modifier.spoken(words: String): Modifier = semantics { heading() }.announced(words, readsContent = false)
+
 @Composable
 private fun Resolving() {
-    Column(Modifier.fillMaxWidth(), horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(Spacing.md)) {
+    Column(
+        Modifier.fillMaxWidth().spoken(stringResource(R.string.scanner_resolving)),
+        horizontalAlignment = Alignment.CenterHorizontally,
+        verticalArrangement = Arrangement.spacedBy(Spacing.md),
+    ) {
         CircularProgressIndicator()
         Text(stringResource(R.string.scanner_resolving), style = MaterialTheme.typography.bodyLarge)
     }
@@ -345,8 +362,10 @@ private fun Message(
     onRetry: (() -> Unit)?,
 ) {
     Column(verticalArrangement = Arrangement.spacedBy(Spacing.sm)) {
-        Text(title, style = MaterialTheme.typography.titleLarge, modifier = Modifier.semantics { heading() })
-        Text(message, style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
+        Column(Modifier.spoken("$title. $message"), verticalArrangement = Arrangement.spacedBy(Spacing.sm)) {
+            Text(title, style = MaterialTheme.typography.titleLarge)
+            Text(message, style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
+        }
         if (onRetry != null) HoButton(stringResource(R.string.scanner_try_again), onRetry, modifier = Modifier.padding(top = Spacing.sm))
         if (onScanAgain != null) {
             HoButton(

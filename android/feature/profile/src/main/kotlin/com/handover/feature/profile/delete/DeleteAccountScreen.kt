@@ -82,7 +82,8 @@ internal fun DeleteAccountScreen(
     FormScreen(heading = stringResource(R.string.delete_title), onBack = onBack) {
         val preflight = uiState.preflight
         when {
-            uiState.isLoading -> Row(horizontalArrangement = Arrangement.spacedBy(Spacing.md), verticalAlignment = Alignment.CenterVertically) {
+            // One element for a screen reader: the words say what the spinner stands for.
+            uiState.isLoading -> Row(Modifier.semantics(mergeDescendants = true) {}, horizontalArrangement = Arrangement.spacedBy(Spacing.md), verticalAlignment = Alignment.CenterVertically) {
                 CircularProgressIndicator()
                 Text(stringResource(R.string.delete_checking), style = MaterialTheme.typography.bodyLarge)
             }

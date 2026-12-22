@@ -1,13 +1,10 @@
 package com.handover.feature.organization.join
 
 import androidx.compose.foundation.layout.Arrangement
-import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.text.input.TextFieldState
-import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -19,7 +16,6 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.stringResource
-import androidx.compose.ui.semantics.error
 import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
@@ -42,6 +38,7 @@ import com.handover.core.ui.account.SignOutDialog
 import com.handover.core.ui.descriptionRes
 import com.handover.core.ui.message
 import com.handover.feature.organization.EXAMPLE_SENDER
+import com.handover.feature.organization.Loading
 import com.handover.feature.organization.R
 import com.handover.feature.organization.asRoleRes
 import com.handover.feature.organization.formatDate
@@ -94,9 +91,7 @@ internal fun JoinOrganizationScreen(
     if (preview != null && uiState.isAutoJoining && uiState.error == null) {
         // Opened from a link for this account: accepted without a tap.
         FormScreen(heading = stringResource(R.string.join_joining, preview.organizationName)) {
-            Box(Modifier.fillMaxWidth().padding(vertical = Spacing.xxl), contentAlignment = Alignment.Center) {
-                CircularProgressIndicator()
-            }
+            Loading(Modifier.padding(vertical = Spacing.xxl))
         }
         return
     }
@@ -107,9 +102,7 @@ internal fun JoinOrganizationScreen(
         hero = { HeroThread(preview?.invitedByName ?: EXAMPLE_SENDER, uiState.userName, ItemArt.Key) },
     ) {
         when {
-            uiState.isLoadingPreview -> Box(Modifier.fillMaxWidth().padding(vertical = Spacing.xxl), contentAlignment = Alignment.Center) {
-                CircularProgressIndicator()
-            }
+            uiState.isLoadingPreview -> Loading(Modifier.padding(vertical = Spacing.xxl))
             preview != null -> {
                 InvitationCard(preview)
                 if (uiState.isForDifferentEmail) {

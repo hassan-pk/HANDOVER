@@ -6,6 +6,7 @@ import com.handover.core.common.result.AppError
 import com.handover.core.common.result.AuthFailure
 import com.handover.core.common.result.Outcome
 import com.handover.core.common.result.RuleCode
+import com.handover.core.data.auth.AccountDeletedNotice
 import com.handover.core.model.InvitationSignup
 import com.handover.core.model.PublicInvitation
 import com.handover.core.testing.MainDispatcherRule
@@ -30,8 +31,9 @@ class InviteSignupViewModelTest {
     private val repository = FakeOrganizationRepository()
     private val auth = FakeAuthRepository()
     private val store = FakePendingInviteStore(initial = token)
+    private val notice = AccountDeletedNotice()
 
-    private fun viewModel() = InviteSignupViewModel(repository, auth, store).apply { load(token) }
+    private fun viewModel() = InviteSignupViewModel(repository, auth, store, notice).apply { load(token) }
 
     private fun InviteSignupViewModel.fill(name: String = "Ivy Invitee", password: String = "correct horse") {
         fullName.setTextAndPlaceCursorAtEnd(name)
@@ -48,6 +50,13 @@ class InviteSignupViewModelTest {
         // Loading the same token again does not ask the server twice.
         vm.load(token)
         assertEquals(1, repository.publicPreviewCalls.size)
+    }
+
+    @Test
+    fun `news about a deleted account is not kept for the invited person`() {
+        notice.show()
+        viewModel()
+        assertFalse(notice.isShown.value)
     }
 
     @Test

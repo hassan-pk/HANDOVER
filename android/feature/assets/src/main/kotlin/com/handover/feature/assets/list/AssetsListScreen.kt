@@ -18,14 +18,12 @@ import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.text.input.clearText
 import androidx.compose.material.icons.outlined.SearchOff
-import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
-import androidx.compose.material3.TextButton
 import androidx.compose.material3.pulltorefresh.PullToRefreshBox
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
@@ -39,7 +37,6 @@ import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.LiveRegionMode
 import androidx.compose.ui.semantics.Role
-import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.liveRegion
 import androidx.compose.ui.semantics.selected
 import androidx.compose.ui.semantics.semantics
@@ -57,7 +54,6 @@ import com.handover.core.designsystem.component.HoIconButtonStyle
 import com.handover.core.designsystem.component.HoSearchField
 import com.handover.core.designsystem.component.ListSkeleton
 import com.handover.core.designsystem.component.StatusTone
-import com.handover.core.designsystem.component.colors
 import com.handover.core.designsystem.icon.HoIcons
 import com.handover.core.designsystem.illustration.ItemArt
 import com.handover.core.designsystem.motion.animateListItem
@@ -68,25 +64,23 @@ import com.handover.core.designsystem.motion.revealExit
 import com.handover.core.designsystem.motion.riseIn
 import com.handover.core.designsystem.theme.HandoverTheme
 import com.handover.core.designsystem.theme.Spacing
-import com.handover.core.designsystem.theme.isLargeText
 import com.handover.core.model.Asset
 import com.handover.core.model.AssetCondition
 import com.handover.core.model.AssetSort
 import com.handover.core.model.AssetStatus
 import com.handover.core.model.SyncState
+import com.handover.core.ui.R as CoreUiR
+import com.handover.core.ui.RefreshNote
 import com.handover.core.ui.TabHeader
 import com.handover.core.ui.asset.AssetSummaryCard
 import com.handover.core.ui.label
 import com.handover.core.ui.message
 import com.handover.core.ui.rememberSyncedTextFieldState
-import com.handover.core.ui.system.announced
 import com.handover.core.ui.system.dockClearance
 import com.handover.core.ui.system.sideInsets
-import com.handover.core.ui.time.momentLabel
 import com.handover.feature.assets.R
 import java.io.File
 import java.time.Instant
-import kotlinx.serialization.json.add
 
 /** The Assets tab. */
 @Composable
@@ -155,7 +149,9 @@ internal fun AssetsListScreen(uiState: AssetsListUiState, actions: AssetsListAct
         if (uiState.hasAnyAsset) FilterRow(uiState, actions)
         FilterSummary(uiState, onClear)
         val error = uiState.refreshError
-        if (error != null && (uiState.hasAnyAsset || uiState.refreshedAt != null)) RefreshNotice(uiState, actions.onRefresh)
+        if (error != null && (uiState.hasAnyAsset || uiState.refreshedAt != null)) {
+            RefreshNote(uiState.isOffline, uiState.refreshedAt, actions.onRefresh, Modifier.padding(horizontal = Spacing.screen, vertical = Spacing.xs))
+        }
         PullToRefreshBox(isRefreshing = uiState.isRefreshing, onRefresh = actions.onRefresh, modifier = Modifier.fillMaxSize()) {
             AssetsContent(uiState, actions, onClear)
         }
@@ -246,6 +242,8 @@ private fun ScrollableState(content: @Composable () -> Unit) {
 @Composable
 private fun AssetRow(asset: Asset, isPending: Boolean, matchedSerial: String?, onClick: () -> Unit, modifier: Modifier = Modifier) {
     val badges = buildList {
+        // Beside the status, not in place of it: the asset is counted and filtered by its status.
+        if (isPending) add(stringResource(CoreUiR.string.ui_asset_pending) to StatusTone.Warning)
         if (asset.isArchived) add(stringResource(R.string.assets_archived) to StatusTone.Neutral)
         when (asset.syncState) {
             SyncState.Pending -> add(stringResource(R.string.assets_sync_pending) to StatusTone.Warning)
@@ -264,7 +262,6 @@ private fun AssetRow(asset: Asset, isPending: Boolean, matchedSerial: String?, o
         assetKey = asset.key,
         badges = badges,
         detail = matchedSerial?.let { stringResource(R.string.assets_serial, it) },
-        isPending = isPending,
         onClick = onClick,
         modifier = modifier,
     )
@@ -314,42 +311,6 @@ private fun FilterSummary(uiState: AssetsListUiState, onClear: () -> Unit) {
                 }
             }
             HoButton(stringResource(R.string.assets_clear), onClear, style = HoButtonStyle.Text, fullWidth = false, edge = HoButtonEdge.End)
-        }
-    }
-}
-
-/** The list is what this phone knew last: say so after any failed refresh, and offer another try. */
-@Composable
-private fun RefreshNotice(uiState: AssetsListUiState, onRefresh: () -> Unit) {
-    val colors = StatusTone.Info.colors()
-    val text = listOfNotNull(
-        stringResource(if (uiState.isOffline) R.string.assets_offline else R.string.assets_refresh_failed),
-        uiState.refreshedAt?.let { stringResource(R.string.assets_refreshed_at, momentLabel(it)) },
-    ).joinToString(" ")
-    val message: @Composable (Modifier) -> Unit = { modifier ->
-        Text(
-            text,
-            style = MaterialTheme.typography.bodyMedium,
-            color = colors.onContainer,
-            modifier = modifier.announced(text),
-        )
-    }
-    val again: @Composable () -> Unit = {
-        TextButton(onRefresh, enabled = !uiState.isRefreshing, colors = ButtonDefaults.textButtonColors(contentColor = colors.onContainer)) {
-            Text(stringResource(R.string.assets_try_again), style = MaterialTheme.typography.labelLarge)
-        }
-    }
-    val box = Modifier.padding(horizontal = Spacing.screen, vertical = Spacing.xs).fillMaxWidth()
-        .background(colors.container, MaterialTheme.shapes.small).padding(start = 14.dp, end = Spacing.xs, top = Spacing.xs, bottom = Spacing.xs)
-    if (isLargeText()) {
-        Column(box) {
-            message(Modifier.padding(top = Spacing.sm))
-            again()
-        }
-    } else {
-        Row(box, verticalAlignment = Alignment.CenterVertically) {
-            message(Modifier.weight(1f))
-            again()
         }
     }
 }

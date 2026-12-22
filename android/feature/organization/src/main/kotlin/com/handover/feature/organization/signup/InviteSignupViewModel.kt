@@ -7,6 +7,7 @@ import androidx.lifecycle.viewModelScope
 import com.handover.core.common.result.AppError
 import com.handover.core.common.result.Outcome
 import com.handover.core.common.validation.Validation
+import com.handover.core.data.auth.AccountDeletedNotice
 import com.handover.core.data.auth.AuthRepository
 import com.handover.core.data.organization.OrganizationRepository
 import com.handover.core.data.preferences.PendingInviteStore
@@ -51,6 +52,7 @@ class InviteSignupViewModel @Inject constructor(
     private val organizationRepository: OrganizationRepository,
     private val authRepository: AuthRepository,
     private val pendingInviteStore: PendingInviteStore,
+    private val accountDeletedNotice: AccountDeletedNotice,
 ) : ViewModel() {
 
     val fullName = TextFieldState()
@@ -72,6 +74,8 @@ class InviteSignupViewModel @Inject constructor(
      * form was used up: then this is a new visit (joined, signed out, opened the link again).
      */
     fun load(token: String) {
+        // Someone goes on with an invitation: news about a deleted account is not for them.
+        accountDeletedNotice.dismiss()
         if (_uiState.value.token == token && !isDone) return
         if (isDone) {
             isDone = false

@@ -61,12 +61,9 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
-import androidx.compose.ui.semantics.contentDescription
-import androidx.compose.ui.semantics.error
 import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.isTraversalGroup
 import androidx.compose.ui.semantics.semantics
-import androidx.compose.ui.semantics.text
 import androidx.compose.ui.semantics.traversalIndex
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.tooling.preview.Preview
@@ -126,7 +123,6 @@ import com.handover.feature.assets.formatDateTime
 import com.handover.feature.assets.label.LabelFormat
 import java.io.File
 import java.time.Instant
-import kotlinx.coroutines.flow.mapNotNull
 
 @Composable
 internal fun AssetDetailsRoute(
@@ -251,7 +247,7 @@ internal fun AssetDetailsScreen(
                 TextButton(onClick = {
                     confirm = null
                     onConfirmed()
-                }) { Text(stringResource(confirmLabel)) }
+                }) { Text(stringResource(confirmLabel), color = if (which == Confirm.Discard) MaterialTheme.colorScheme.error else Color.Unspecified) }
             },
             dismissButton = { TextButton(onClick = { confirm = null }) { Text(stringResource(R.string.asset_cancel)) } },
         )
@@ -434,7 +430,7 @@ private fun SyncBanner(asset: Asset, canManage: Boolean, onRetry: () -> Unit, on
                 onAction = onRetry,
             )
             if (canManage) {
-                HoButton(stringResource(R.string.assets_sync_discard), onDiscard, style = HoButtonStyle.Text, fullWidth = false, edge = HoButtonEdge.Start)
+                HoButton(stringResource(R.string.assets_sync_discard), onDiscard, style = HoButtonStyle.TextDestructive, fullWidth = false, edge = HoButtonEdge.Start)
             }
         }
     }

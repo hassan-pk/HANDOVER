@@ -118,6 +118,24 @@ class InviteMembersViewModelTest {
     }
 
     @Test
+    fun `the card follows what became of the email`() = runTest {
+        repository.createInvitationResult = Outcome.Success(
+            CreatedInvitation("a", "token-1", "a@example.com", MemberRole.Member, Instant.parse("2026-12-18T10:00:00Z"), InvitationEmailStatus.Queued),
+        )
+        val vm = viewModel()
+        vm.uiState.test {
+            vm.email.setTextAndPlaceCursorAtEnd("a@example.com")
+            vm.invite()
+            assertEquals(InvitationEmailStatus.Queued, expectMostRecentItem().sent?.invitation?.emailStatus)
+
+            repository.invitations.value = listOf(invitation("a", "2026-12-18T00:00:00Z").copy(emailStatus = InvitationEmailStatus.NotConfigured))
+            val sent = expectMostRecentItem().sent
+            assertEquals(InvitationEmailStatus.NotConfigured, sent?.invitation?.emailStatus)
+            assertEquals("token-1", sent?.invitation?.token)
+        }
+    }
+
+    @Test
     fun `pending invitations show their email status and can be resent once a minute`() = runTest {
         repository.invitations.value = listOf(
             invitation("a", "2026-12-18T00:00:00Z").copy(emailStatus = InvitationEmailStatus.Failed, emailQueuedAt = Instant.parse("2026-12-11T09:58:00Z")),
