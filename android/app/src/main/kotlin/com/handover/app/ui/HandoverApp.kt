@@ -141,6 +141,8 @@ fun HandoverApp(
                         onOpenHandover = { navigator.open(HandoverDetailsRoute(it)) },
                         onOpenAsset = { navigator.open(AssetDetailsRoute(it)) },
                         onRespond = { navigator.open(RespondHandoverRoute(it)) },
+                        // Offered only while the organization has no asset, to those whose role may add one.
+                        onAddAsset = { navigator.open(AssetEditRoute()) },
                     ),
                 )
             }

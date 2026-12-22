@@ -14,6 +14,8 @@ import com.handover.core.data.organization.OrganizationRepository
 import com.handover.core.data.preferences.OnboardingStore
 import com.handover.core.data.preferences.PendingInviteStore
 import com.handover.core.data.sync.SyncScheduler
+import com.handover.core.data.sync.UnsentWork
+import com.handover.core.data.sync.UnsentWorkRepository
 import com.handover.core.model.InviteLinks
 import com.handover.core.model.Membership
 import dagger.hilt.android.lifecycle.HiltViewModel
@@ -77,6 +79,7 @@ class AppViewModel @Inject constructor(
     private val syncScheduler: SyncScheduler,
     private val pendingInviteStore: PendingInviteStore,
     private val installReferrer: InstallReferrerSource,
+    unsentWork: UnsentWorkRepository,
 ) : ViewModel() {
 
     private val membershipSync = MutableStateFlow<MembershipSync>(MembershipSync.Idle)
@@ -106,6 +109,9 @@ class AppViewModel @Inject constructor(
 
     /** An email link that could not be used (expired or already used). Shown once, then dismissed. */
     val authLinkError: StateFlow<AppError?> = _authLinkError.asStateFlow()
+
+    /** What signing out would delete. */
+    val unsent: StateFlow<UnsentWork> = unsentWork.observeAll().stateIn(viewModelScope, SharingStarted.Eagerly, UnsentWork())
 
     val uiState: StateFlow<RootState> = if (!authRepository.isBackendConfigured) {
         MutableStateFlow(RootState.BackendNotConfigured)

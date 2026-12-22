@@ -26,6 +26,7 @@ import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.handover.app.R
 import com.handover.app.ui.HandoverApp
+import com.handover.core.data.sync.UnsentWork
 import com.handover.core.designsystem.component.EmptyState
 import com.handover.core.designsystem.component.HoButton
 import com.handover.core.designsystem.component.HoButtonStyle
@@ -33,6 +34,7 @@ import com.handover.core.designsystem.component.LoadingState
 import com.handover.core.designsystem.icon.HoIcons
 import com.handover.core.designsystem.theme.HandoverTheme
 import com.handover.core.designsystem.theme.Spacing
+import com.handover.core.ui.account.SignOutDialog
 import com.handover.core.ui.message
 import com.handover.feature.auth.navigation.AuthFlow
 import com.handover.feature.auth.password.SetNewPasswordRoute
@@ -48,6 +50,7 @@ fun HandoverRoot(viewModel: AppViewModel) {
     val pendingInviteToken by viewModel.pendingInviteToken.collectAsStateWithLifecycle()
     val pendingAssetToken by viewModel.pendingAssetToken.collectAsStateWithLifecycle()
     val pendingHandoverId by viewModel.pendingHandoverId.collectAsStateWithLifecycle()
+    val unsent by viewModel.unsent.collectAsStateWithLifecycle()
     val authLinkError by viewModel.authLinkError.collectAsStateWithLifecycle()
     val inviteSignIn by viewModel.isInviteSignInChosen.collectAsStateWithLifecycle()
     val inviteSignInEmail by viewModel.inviteSignInEmail.collectAsStateWithLifecycle()
@@ -99,7 +102,7 @@ fun HandoverRoot(viewModel: AppViewModel) {
                     viewModel = hiltViewModel(key = visitKey),
                 )
                 RootPart.LoadFailed -> (screen.state as? RootState.LoadFailed)?.let {
-                    LoadFailed(it, onRetry = viewModel::retry, onSignOut = viewModel::signOut)
+                    LoadFailed(it, unsent, onRetry = viewModel::retry, onSignOut = viewModel::signOut)
                 }
                 RootPart.App -> HandoverApp(
                     pendingInviteToken = pendingInviteToken,
@@ -145,7 +148,8 @@ internal fun rootPart(state: RootState, hasInvite: Boolean, inviteSignIn: Boolea
 }
 
 @Composable
-private fun LoadFailed(state: RootState.LoadFailed, onRetry: () -> Unit, onSignOut: () -> Unit) {
+internal fun LoadFailed(state: RootState.LoadFailed, unsent: UnsentWork, onRetry: () -> Unit, onSignOut: () -> Unit) {
+    var confirmSignOut by rememberSaveable { mutableStateOf(false) }
     Column(
         modifier = Modifier.fillMaxSize().safeDrawingPadding().padding(Spacing.screen),
         verticalArrangement = Arrangement.Center,
@@ -159,6 +163,16 @@ private fun LoadFailed(state: RootState.LoadFailed, onRetry: () -> Unit, onSignO
             onAction = onRetry,
             modifier = Modifier.weight(1f, fill = false),
         )
-        HoButton(stringResource(R.string.root_sign_out), onSignOut, style = HoButtonStyle.Text, fullWidth = false)
+        HoButton(stringResource(R.string.root_sign_out), { if (unsent.isEmpty) onSignOut() else confirmSignOut = true }, style = HoButtonStyle.Text, fullWidth = false)
+    }
+    if (confirmSignOut) {
+        SignOutDialog(
+            unsent.waiting, unsent.refused,
+            onSignOut = {
+                confirmSignOut = false
+                onSignOut()
+            },
+            onDismiss = { confirmSignOut = false },
+        )
     }
 }

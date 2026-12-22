@@ -14,6 +14,7 @@ import com.handover.core.testing.data.FakeOnboardingStore
 import com.handover.core.testing.data.FakeOrganizationRepository
 import com.handover.core.testing.data.FakePendingInviteStore
 import com.handover.core.testing.data.FakeSyncScheduler
+import com.handover.core.testing.data.FakeUnsentWorkRepository
 import com.handover.core.testing.data.membership
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNull
@@ -32,13 +33,18 @@ class AppViewModelTest {
 
     private val sync = FakeSyncScheduler()
     private val invites = FakePendingInviteStore()
+    private val unsentWork = FakeUnsentWorkRepository()
     private var referrer: String? = null
     private var referrerReads = 0
 
-    private fun viewModel() = AppViewModel(savedState, auth, organizations, onboarding, sync, invites) {
-        referrerReads++
-        referrer
-    }
+    private fun viewModel() = AppViewModel(
+        savedState, auth, organizations, onboarding, sync, invites,
+        {
+            referrerReads++
+            referrer
+        },
+        unsentWork,
+    )
 
     private val signedIn = SessionState.SignedIn("user-1", "sam@example.com")
 
