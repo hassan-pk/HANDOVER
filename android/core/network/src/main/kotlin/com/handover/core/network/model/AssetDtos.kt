@@ -47,6 +47,7 @@ data class AssetHistoryDto(
     @SerialName("actor_member_id") val actorMemberId: String? = null,
     @SerialName("details") val details: JsonObject? = null,
     @SerialName("occurred_at") val occurredAt: String,
+    @SerialName("handover_id") val handoverId: String? = null,
 )
 
 @Serializable

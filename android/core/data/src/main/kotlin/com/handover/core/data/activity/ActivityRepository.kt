@@ -10,7 +10,8 @@ import kotlinx.coroutines.flow.Flow
  * The Home dashboard, the Activity feed and in-app notifications of the active organization.
  *
  * `dashboard_summary` and `my_activity` are server reads (online only); their last answer is kept
- * in Room so the screens still show something, with its time, while offline. Notifications are
+ * in Room so the screens still show something, with its time, while offline. Every completed sync
+ * fetches the dashboard again, so it follows what was sent and a switch of the organization. Notifications are
  * pulled with the handovers and marked read locally first, then on the server through the outbox.
  */
 interface ActivityRepository {

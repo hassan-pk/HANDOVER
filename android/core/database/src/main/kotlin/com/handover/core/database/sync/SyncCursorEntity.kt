@@ -5,6 +5,7 @@ import androidx.room.Dao
 import androidx.room.Entity
 import androidx.room.Query
 import androidx.room.Upsert
+import kotlinx.coroutines.flow.Flow
 
 /**
  * The incremental pull position for one remote table of one organization: the largest
@@ -24,6 +25,9 @@ data class SyncCursorEntity(
 interface SyncCursorDao {
     @Query("SELECT cursor FROM sync_cursors WHERE remote_table = :remoteTable AND organization_id = :organizationId")
     suspend fun cursor(remoteTable: String, organizationId: String): String?
+
+    @Query("SELECT synced_at FROM sync_cursors WHERE remote_table = :remoteTable AND organization_id = :organizationId")
+    fun observeSyncedAt(remoteTable: String, organizationId: String): Flow<Long?>
 
     @Upsert
     suspend fun upsert(cursor: SyncCursorEntity)

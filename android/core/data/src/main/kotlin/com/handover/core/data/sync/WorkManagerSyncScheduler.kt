@@ -8,8 +8,10 @@ import androidx.work.ExistingPeriodicWorkPolicy
 import androidx.work.ExistingWorkPolicy
 import androidx.work.ListenableWorker
 import androidx.work.NetworkType
+import androidx.work.OneTimeWorkRequest
 import androidx.work.OneTimeWorkRequestBuilder
 import androidx.work.PeriodicWorkRequestBuilder
+import androidx.work.WorkInfo
 import androidx.work.WorkManager
 import androidx.work.WorkerFactory
 import androidx.work.WorkerParameters
@@ -37,7 +39,7 @@ internal class WorkManagerSyncScheduler @Inject constructor(
             .addTag(TAG)
             .build()
         // A pull already waiting covers this request.
-        workManager.enqueueUniqueWork(WORK_PULL, ExistingWorkPolicy.KEEP, request)
+        enqueue(WORK_PULL, ExistingWorkPolicy.KEEP, request)
     }
 
     override fun requestPush() {
@@ -47,7 +49,24 @@ internal class WorkManagerSyncScheduler @Inject constructor(
             .addTag(TAG)
             .build()
         // Appended, so a command queued while a drain is finishing is still sent.
-        workManager.enqueueUniqueWork(WORK_PUSH, ExistingWorkPolicy.APPEND_OR_REPLACE, request)
+        enqueue(WORK_PUSH, ExistingWorkPolicy.APPEND_OR_REPLACE, request)
+    }
+
+    /**
+     * Work that failed waits before it runs again, up to hours after a spell of bad signal, and
+     * would hold back everything queued behind it. A new request means that something happened
+     * (a new command, a refresh, the user came back), so it replaces such work and runs at once.
+     */
+    private fun enqueue(name: String, policy: ExistingWorkPolicy, request: OneTimeWorkRequest) {
+        val existing = workManager.getWorkInfosForUniqueWork(name)
+        existing.addListener(
+            {
+                val infos = runCatching { existing.get() }.getOrDefault(emptyList())
+                val isWaitingToRetry = infos.any { it.state == WorkInfo.State.ENQUEUED && it.runAttemptCount > 0 }
+                workManager.enqueueUniqueWork(name, if (isWaitingToRetry) ExistingWorkPolicy.REPLACE else policy, request)
+            },
+            Runnable::run,
+        )
     }
 
     override fun startPeriodicSync() {
@@ -72,17 +91,22 @@ internal class WorkManagerSyncScheduler @Inject constructor(
     }
 }
 
-/** Pulls the active organization's changes into Room. */
+/**
+ * Pulls the active organization's changes into Room. What is still queued goes first, so that the
+ * periodic run also sends it: a drain that waits for its next attempt never waits longer than that.
+ */
 class PullSyncWorker(
     context: Context,
     params: WorkerParameters,
     private val organizationRepository: OrganizationRepository,
+    private val outboxProcessor: OutboxProcessor,
     private val pullSyncer: PullSyncer,
 ) : CoroutineWorker(context, params) {
 
     override suspend fun doWork(): Result {
         val organizationId = organizationRepository.observeActiveMembership().first()?.organizationId
             ?: return Result.success() // signed out or no organization: nothing to pull
+        outboxProcessor.drain()
         return when (pullSyncer.sync(organizationId)) {
             is Outcome.Success -> Result.success()
             is Outcome.Failure -> if (runAttemptCount < MAX_ATTEMPTS) Result.retry() else Result.failure()
@@ -126,7 +150,8 @@ class HandoverWorkerFactory @Inject internal constructor(
 ) : WorkerFactory() {
     override fun createWorker(appContext: Context, workerClassName: String, workerParameters: WorkerParameters): ListenableWorker? =
         when (workerClassName) {
-            PullSyncWorker::class.java.name -> PullSyncWorker(appContext, workerParameters, organizationRepository.get(), pullSyncer.get())
+            PullSyncWorker::class.java.name ->
+                PullSyncWorker(appContext, workerParameters, organizationRepository.get(), outboxProcessor.get(), pullSyncer.get())
             OutboxWorker::class.java.name ->
                 OutboxWorker(appContext, workerParameters, organizationRepository.get(), outboxProcessor.get(), pullSyncer.get())
             else -> null

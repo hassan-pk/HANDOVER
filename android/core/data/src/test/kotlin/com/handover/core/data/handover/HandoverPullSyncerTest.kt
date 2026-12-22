@@ -6,6 +6,7 @@ import com.handover.core.common.result.RuleCode
 import com.handover.core.data.FakeHandoverDao
 import com.handover.core.data.FakeHandoverRemote
 import com.handover.core.data.FakeSyncCursorDao
+import com.handover.core.data.handoverPullSyncer
 import com.handover.core.database.asset.RowSyncState
 import com.handover.core.network.model.AssetAssignmentDto
 import com.handover.core.network.model.HandoverAccessoryDto
@@ -26,7 +27,7 @@ class HandoverPullSyncerTest {
     private val remote = FakeHandoverRemote()
     private val dao = FakeHandoverDao()
     private val cursors = FakeSyncCursorDao()
-    private val syncer = HandoverPullSyncer(remote, dao, HandoverLocalWriter(dao), cursors, FakeClock())
+    private val syncer = handoverPullSyncer(remote, dao, cursors, FakeClock())
 
     private fun dto(clientId: String, updatedAt: String, status: String = "pending") = HandoverDto(
         id = "srv-$clientId", organizationId = "org-1", clientId = clientId, type = "issue", status = status, assetId = "asset-1",

@@ -3,6 +3,7 @@ package com.handover.core.data.handover
 import com.handover.core.common.result.AppError
 import com.handover.core.common.result.Outcome
 import com.handover.core.common.time.Clock
+import com.handover.core.data.activity.DashboardSnapshot
 import com.handover.core.data.organization.parseTimestamp
 import com.handover.core.database.handover.HandoverDao
 import com.handover.core.database.sync.SyncCursorDao
@@ -18,7 +19,8 @@ import javax.inject.Inject
  *   handovers are re-read, because `present_at_receipt` changes together with `updated_at`;
  * - discrepancy resolutions, which change on their own after the handover is final;
  * - `asset_assignments` started or ended since the last pull (custody);
- * - `notifications` by `created_at` (keyset pages).
+ * - `notifications` by `created_at` (keyset pages);
+ * - the dashboard summary, whose counts must agree with the rows above.
  *
  * Called by `PullSyncer` after the asset tables, so asset and member names resolve at once.
  */
@@ -27,6 +29,7 @@ class HandoverPullSyncer @Inject internal constructor(
     private val dao: HandoverDao,
     private val writer: HandoverLocalWriter,
     private val cursorDao: SyncCursorDao,
+    private val dashboard: DashboardSnapshot,
     private val clock: Clock,
 ) {
 
@@ -36,6 +39,8 @@ class HandoverPullSyncer @Inject internal constructor(
             ?: syncResolutions(organizationId)
             ?: syncAssignments(organizationId)
             ?: syncNotifications(organizationId)
+            // Everything is stored; a summary that could not be read keeps its time and is read next time.
+            ?: null.also { dashboard.refresh(organizationId) }
 
     private suspend fun syncHandovers(organizationId: String): Outcome.Failure? {
         var after = cursor(TABLE_HANDOVERS, organizationId)?.let(::decodeKey)
