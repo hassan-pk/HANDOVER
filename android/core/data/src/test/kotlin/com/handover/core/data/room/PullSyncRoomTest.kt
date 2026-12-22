@@ -6,13 +6,21 @@ import com.handover.core.common.result.Outcome
 import com.handover.core.data.assetDto
 import com.handover.core.data.sync.PullSyncer
 import com.handover.core.database.asset.RowSyncState
-import com.handover.core.model.AssetFilter
 import com.handover.core.model.AssetDraft
+import com.handover.core.model.AssetFilter
 import com.handover.core.network.model.AssetHistoryDto
+import com.handover.core.network.model.AssetPhotoDto
+import com.handover.core.network.model.AssignmentDto
+import com.handover.core.network.model.DashboardSummaryDto
 import com.handover.core.network.model.LocationDto
+import com.handover.core.network.model.TeamMemberDto
 import com.handover.core.network.remote.SyncKey
+import java.time.Duration
 import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.runBlocking
 import kotlinx.coroutines.test.runTest
+import kotlinx.serialization.json.buildJsonObject
+import kotlinx.serialization.json.put
 import org.junit.After
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNull
@@ -138,4 +146,90 @@ class PullSyncRoomTest {
         h.pullSyncer.sync("org-1")
         assertNull(h.assetDao.getAsset("client-a2")?.archivedAt)
     }
+
+    @Test
+    fun holdersAreStoredBeforeTheFirstPhotoIsDownloaded() = runTest {
+        h.server.assets = (0 until 600).map { assetDto("a%03d".format(it), ts(it)) }
+        h.server.photos = h.server.assets.map { photo(it.id) }
+        h.server.members = listOf(TeamMemberDto("m1", "Sam Lee", "active"))
+        h.server.assignments = listOf(AssignmentDto("as1", "a599", "m1"))
+        val holderAtFirstDownload = mutableListOf<String?>()
+        h.server.onDownload = {
+            if (holderAtFirstDownload.isEmpty()) holderAtFirstDownload += runBlocking { h.assetDao.observeAsset("a599").first()?.holderName }
+            Outcome.Success(byteArrayOf(1))
+        }
+
+        h.pullSyncer.sync("org-1")
+
+        assertEquals(listOf<String?>("Sam Lee"), holderAtFirstDownload)
+        assertEquals(600, h.files.files.size)
+    }
+
+    @Test
+    fun coversThatCouldNotBeDownloadedAreTriedAgainByTheNextSync() = runTest {
+        h.server.assets = listOf(assetDto("a1", ts(1)), assetDto("a2", ts(2)))
+        // Only the cover is downloaded, not every photo.
+        h.server.photos = listOf(photo("a1"), photo("a1", "second", isPrimary = false), photo("a2"))
+        var downloads = 0
+        h.server.onDownload = { downloads++; Outcome.Failure(AppError.Network) }
+        assertEquals(Outcome.Success(Unit), h.pullSyncer.sync("org-1"))
+        assertEquals("one lost connection is enough", 1, downloads)
+
+        h.server.onDownload = { downloads++; Outcome.Success(byteArrayOf(1)) }
+        h.pullSyncer.sync("org-1")
+
+        assertEquals(3, downloads)
+        assertEquals(setOf("/files/asset-photos/org-1/a1/cover-a1.jpg", "/files/asset-photos/org-1/a2/cover-a2.jpg"), h.files.files.keys)
+    }
+
+    @Test
+    fun aRefreshDoesNotWaitForThePhotos() = runTest {
+        h.server.assets = listOf(assetDto("a1", ts(1)))
+        h.server.photos = listOf(photo("a1"))
+
+        assertEquals(Outcome.Success(Unit), h.repository.refresh())
+
+        assertTrue(h.files.files.isEmpty())
+        assertEquals("the push it asks for ends with a pull that gets them", 1, h.scheduler.pushes)
+    }
+
+    @Test
+    fun aCompletedSyncBringsTheDashboardAndItsTime() = runTest {
+        h.handoverRemote.dashboard = Outcome.Success(DashboardSummaryDto(totalAssets = 7))
+        assertNull(h.repository.observeLastSyncedAt().first())
+
+        h.pullSyncer.sync("org-1")
+
+        val snapshot = h.db.handoverDao().observeSnapshot("dashboard_summary", "org-1").first()!!
+        assertTrue(snapshot.json, snapshot.json.contains("7"))
+        assertEquals(h.clock.now(), h.repository.observeLastSyncedAt().first())
+
+        val before = h.clock.now()
+        h.clock.advance(Duration.ofHours(1))
+        h.server.failAssets = AppError.Network
+        h.pullSyncer.sync("org-1")
+        assertEquals("a failed sync does not make the data newer", before, h.repository.observeLastSyncedAt().first())
+    }
+
+    @Test
+    fun aDashboardThatCannotBeReadDoesNotFailTheSync() = runTest {
+        h.handoverRemote.dashboard = Outcome.Failure(AppError.Unexpected())
+        assertEquals(Outcome.Success(Unit), h.pullSyncer.sync("org-1"))
+    }
+
+    @Test
+    fun historyKnowsTheHandoverBehindAnEvent() = runTest {
+        h.server.assets = listOf(assetDto("a1", ts(1)))
+        h.server.history = listOf(
+            AssetHistoryDto("h1", "org-1", "a1", "created", null, null, ts(1)),
+            AssetHistoryDto("h2", "org-1", "a1", "handover_completed", null, buildJsonObject { put("type", "issue") }, ts(2), "srv-h"),
+        )
+        h.pullSyncer.sync("org-1")
+
+        val history = h.repository.observeAssetDetails("a1").first()!!.history
+        assertEquals(listOf("srv-h", null), history.map { it.handoverId })
+    }
+
+    private fun photo(assetId: String, name: String = "cover-$assetId", isPrimary: Boolean = true) =
+        AssetPhotoDto("p-$name", "org-1", assetId, "org-1/$assetId/$name.jpg", isPrimary, ts(1))
 }

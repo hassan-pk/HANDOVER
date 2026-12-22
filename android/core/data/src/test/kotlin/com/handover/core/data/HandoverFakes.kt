@@ -1,6 +1,8 @@
 package com.handover.core.data
 
 import com.handover.core.common.result.Outcome
+import com.handover.core.common.time.Clock
+import com.handover.core.data.activity.DashboardSnapshot
 import com.handover.core.data.handover.DeviceInfoProvider
 import com.handover.core.data.handover.HandoverFileStore
 import com.handover.core.data.handover.HandoverLocalWriter
@@ -23,7 +25,6 @@ import com.handover.core.database.handover.NotificationEntity
 import com.handover.core.database.handover.OrganizationPolicyRow
 import com.handover.core.database.handover.RemoteSnapshotEntity
 import com.handover.core.database.sync.SyncCursorDao
-import com.handover.core.common.time.Clock
 import com.handover.core.network.model.ActivityEventDto
 import com.handover.core.network.model.AssetAssignmentDto
 import com.handover.core.network.model.DashboardSummaryDto
@@ -40,6 +41,7 @@ import kotlin.time.Duration
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.map
+import kotlinx.serialization.json.Json
 import kotlinx.serialization.json.JsonObject
 
 /** An in-memory [HandoverDao] with the same semantics as the SQL that the tests rely on. */
@@ -248,6 +250,14 @@ internal class FakeHandoverRemote : HandoverRemoteDataSource {
         return fetchHandoverResult
     }
 
+    /** What the server has for a client id, whether or not this device got the answer. */
+    var byClientId: Outcome<HandoverDto?> = Outcome.Success(null)
+
+    override suspend fun fetchHandoverByClientId(clientId: String): Outcome<HandoverDto?> {
+        calls += "lookup:$clientId"
+        return byClientId
+    }
+
     override suspend fun fetchChildren(handoverIds: List<String>): Outcome<HandoverChildrenDto> = Outcome.Success(
         HandoverChildrenDto(
             children.accessories.filter { it.handoverId in handoverIds },
@@ -348,4 +358,7 @@ internal fun handoverPullSyncer(
     dao: FakeHandoverDao = FakeHandoverDao(),
     cursors: SyncCursorDao = FakeSyncCursorDao(),
     clock: Clock,
-) = HandoverPullSyncer(remote, dao, HandoverLocalWriter(dao), cursors, clock)
+) = HandoverPullSyncer(remote, dao, HandoverLocalWriter(dao), cursors, dashboardSnapshot(remote, dao, clock), clock)
+
+internal fun dashboardSnapshot(remote: HandoverRemoteDataSource, dao: HandoverDao, clock: Clock) =
+    DashboardSnapshot(remote, dao, clock, Json { ignoreUnknownKeys = true })

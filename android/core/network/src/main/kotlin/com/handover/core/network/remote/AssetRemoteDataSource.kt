@@ -32,6 +32,9 @@ interface AssetRemoteDataSource {
     /** One asset by server id; null when it is not visible (gone or no access). */
     suspend fun fetchAsset(assetId: String): Outcome<AssetDto?>
 
+    /** One asset by the client id this device created it with; null when the server does not have it. */
+    suspend fun fetchAssetByClientId(clientId: String): Outcome<AssetDto?>
+
     /** Every photo of the given assets (server ids). */
     suspend fun fetchPhotos(assetIds: List<String>): Outcome<List<AssetPhotoDto>>
 

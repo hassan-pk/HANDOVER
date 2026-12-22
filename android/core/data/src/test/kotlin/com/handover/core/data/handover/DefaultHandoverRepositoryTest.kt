@@ -19,7 +19,9 @@ import com.handover.core.data.FakeSyncScheduler
 import com.handover.core.data.TestDeviceInfo
 import com.handover.core.data.asset.toEntity
 import com.handover.core.data.assetDto
+import com.handover.core.data.handoverPullSyncer
 import com.handover.core.data.sync.DrainResult
+import com.handover.core.data.sync.OutboxErrorPolicy
 import com.handover.core.data.sync.OutboxProcessor
 import com.handover.core.data.sync.PullSyncer
 import com.handover.core.database.asset.RowSyncState
@@ -82,14 +84,14 @@ class DefaultHandoverRepositoryTest {
     private val cursors = FakeSyncCursorDao()
     private val pullSyncer = PullSyncer(
         FakeAssetRemote(), FakeOrganizationRemote(), assetDao, FakeLocationDao(), FakeOrganizationDao(), cursors, FakePhotoFileStore(),
-        HandoverPullSyncer(remote, dao, writer, cursors, clock), clock,
+        handoverPullSyncer(remote, dao, cursors, clock), clock,
     )
     private val repository = DefaultHandoverRepository(
         organizations, dao, assetDao, outbox, remote, writer, pullSyncer, scheduler, files, TestDeviceInfo, DirectTransactionRunner,
         clock, ids, json,
     )
     private val handler = HandoverOutboxHandler(remote, dao, outbox, files, writer, json)
-    private val processor = OutboxProcessor(outbox, handler, clock)
+    private val processor = OutboxProcessor(outbox, handler, DirectTransactionRunner, clock)
 
     private fun submission(draftId: String = "draft-1", photos: List<String> = emptyList(), signature: ByteArray? = null) = HandoverSubmission(
         draftId = draftId,
@@ -408,6 +410,181 @@ class DefaultHandoverRepositoryTest {
         val files = repository.downloadEvidence(details)
         assertEquals("/files/h1/server-p1.jpg", files["org-1/h1/p1.jpg"])
         assertEquals("/files/h1/server-p1.jpg", dao.photos.value.getValue("org-1/h1/p1.jpg").localPath)
+    }
+
+    // ── After a refusal or a lost answer ─────────────────────────────────────
+
+    private suspend fun submitWithUnknownOutcome() {
+        repository.submit(submission())
+        remote.submitResult = { Outcome.Failure(AppError.Unexpected()) }
+        repeat(OutboxErrorPolicy.MAX_UNEXPECTED_ATTEMPTS) { processor.drain() }
+        assertEquals(RowSyncState.Failed, dao.handovers.value.getValue("draft-1").syncState)
+        remote.calls.clear()
+    }
+
+    @Test
+    fun `a cancellation is sent after an earlier one was refused`() = runTest {
+        writer.storeRpcResult(serverHandover("h1"), stillPending = false)
+        remote.cancelResult = { Outcome.Failure(AppError.Rule(RuleCode.NotAuthorized)) }
+        repository.cancel("h1", "first")
+        processor.drain()
+        assertEquals(RowSyncState.Failed, dao.handovers.value.getValue("h1").syncState)
+
+        remote.cancelResult = { Outcome.Success(serverHandover("h1", status = "cancelled")) }
+        repository.cancel("h1", "second")
+        assertTrue(outbox.entries.values.single().payload.contains("second"))
+        processor.drain()
+
+        assertEquals("cancelled", dao.handovers.value.getValue("h1").status)
+        assertEquals(RowSyncState.Recorded, dao.handovers.value.getValue("h1").syncState)
+        assertTrue(outbox.entries.isEmpty())
+    }
+
+    @Test
+    fun `a refused answer does not hold back a cancellation and stays until it is confirmed`() = runTest {
+        receivedHandover()
+        remote.respondResult = { Outcome.Failure(AppError.Rule(RuleCode.NotAuthorized)) }
+        repository.respond(response(AckDecision.Confirmed))
+        processor.drain()
+
+        remote.cancelResult = { Outcome.Failure(AppError.Network) }
+        assertEquals(Outcome.Success(Unit), repository.cancel("h1", null))
+        processor.drain()
+        assertEquals(setOf(OutboxType.RespondToHandover, OutboxType.CancelHandover), outbox.entries.values.map { it.type }.toSet())
+
+        remote.cancelResult = { Outcome.Success(serverHandover("h1", status = "cancelled", sender = "member-2", receiver = me)) }
+        processor.drain()
+        assertEquals("cancelled", dao.handovers.value.getValue("h1").status)
+        assertEquals(RowSyncState.Recorded, dao.handovers.value.getValue("h1").syncState)
+        assertTrue(outbox.entries.isEmpty())
+    }
+
+    @Test
+    fun `a cancellation already queued behind an answer goes out when the answer is refused`() = runTest {
+        receivedHandover()
+        remote.respondResult = { Outcome.Failure(AppError.Rule(RuleCode.NotAuthorized)) }
+        remote.cancelResult = { Outcome.Success(serverHandover("h1", status = "cancelled", sender = "member-2", receiver = me)) }
+        repository.respond(response(AckDecision.Confirmed))
+        repository.cancel("h1", null)
+
+        processor.drain()
+
+        assertEquals("cancelled", dao.handovers.value.getValue("h1").status)
+        assertEquals(RowSyncState.Recorded, dao.handovers.value.getValue("h1").syncState)
+        assertTrue(outbox.entries.isEmpty())
+    }
+
+    @Test
+    fun `a cancellation whose answer was lost counts as done`() = runTest {
+        writer.storeRpcResult(serverHandover("h1"), stillPending = false)
+        repository.cancel("h1", null)
+        remote.cancelResult = { Outcome.Failure(AppError.Rule(RuleCode.HandoverNotPending)) }
+        remote.fetchHandoverResult = Outcome.Success(serverHandover("h1", status = "cancelled"))
+
+        processor.drain()
+
+        assertEquals("cancelled", dao.handovers.value.getValue("h1").status)
+        assertEquals(RowSyncState.Recorded, dao.handovers.value.getValue("h1").syncState)
+    }
+
+    @Test
+    fun `a cancellation that came too late is refused`() = runTest {
+        writer.storeRpcResult(serverHandover("h1"), stillPending = false)
+        repository.cancel("h1", null)
+        remote.cancelResult = { Outcome.Failure(AppError.Rule(RuleCode.HandoverNotPending)) }
+        remote.fetchHandoverResult = Outcome.Success(serverHandover("h1", status = "completed"))
+
+        processor.drain()
+
+        assertEquals("HANDOVER_NOT_PENDING", dao.handovers.value.getValue("h1").syncError)
+        assertEquals(RowSyncState.Failed, dao.handovers.value.getValue("h1").syncState)
+    }
+
+    @Test
+    fun `cancelling a handover whose answer was lost cancels it on the server`() = runTest {
+        submitWithUnknownOutcome()
+        remote.byClientId = Outcome.Success(serverHandover("draft-1"))
+        remote.cancelResult = { Outcome.Success(serverHandover("draft-1", status = "cancelled")) }
+
+        assertEquals(Outcome.Success(Unit), repository.cancel("draft-1", null))
+        processor.drain()
+
+        assertEquals(listOf("lookup:draft-1", "cancel:srv-draft-1"), remote.calls)
+        assertEquals("cancelled", dao.handovers.value.getValue("draft-1").status)
+    }
+
+    @Test
+    fun `cancelling offline waits for the submission, which keeps its id`() = runTest {
+        submitWithUnknownOutcome()
+        remote.byClientId = Outcome.Failure(AppError.Network)
+
+        assertEquals(Outcome.Success(Unit), repository.cancel("draft-1", null))
+        assertEquals(RowSyncState.Pending, dao.handovers.value.getValue("draft-1").syncState)
+
+        remote.submitResult = { Outcome.Success(serverHandover(it.clientId)) }
+        remote.cancelResult = { Outcome.Success(serverHandover("draft-1", status = "cancelled")) }
+        processor.drain()
+        assertEquals(listOf("lookup:draft-1", "submit:draft-1", "cancel:srv-draft-1"), remote.calls)
+        assertEquals("cancelled", dao.handovers.value.getValue("draft-1").status)
+        assertTrue(outbox.entries.isEmpty())
+    }
+
+    @Test
+    fun `a handover cancelled while it is sent disappears when the server refuses it`() = runTest {
+        submitWithUnknownOutcome()
+        remote.byClientId = Outcome.Failure(AppError.Network)
+        repository.cancel("draft-1", null)
+        remote.submitResult = { Outcome.Failure(AppError.Rule(RuleCode.AssetHasPendingHandover)) }
+
+        processor.drain()
+
+        assertTrue(dao.handovers.value.isEmpty())
+        assertTrue(outbox.entries.isEmpty())
+    }
+
+    @Test
+    fun `discarding asks the server first when the answer was lost`() = runTest {
+        submitWithUnknownOutcome()
+        remote.byClientId = Outcome.Failure(AppError.Network)
+        assertEquals(Outcome.Failure(AppError.Network), repository.discard("draft-1"))
+        assertEquals("nothing is dropped offline", 1, outbox.entries.size)
+        assertEquals(RowSyncState.Failed, dao.handovers.value.getValue("draft-1").syncState)
+
+        // Retry does not make the device forget that it was sent.
+        repository.retry("draft-1")
+        remote.byClientId = Outcome.Success(serverHandover("draft-1"))
+        assertEquals(Outcome.Success(Unit), repository.discard("draft-1"))
+        val stored = dao.handovers.value.getValue("draft-1")
+        assertEquals("srv-draft-1" to RowSyncState.Recorded, stored.id to stored.syncState)
+        assertTrue(outbox.entries.isEmpty())
+    }
+
+    @Test
+    fun `discarding drops a handover the server never got`() = runTest {
+        submitWithUnknownOutcome()
+        assertEquals(Outcome.Success(Unit), repository.discard("draft-1"))
+        assertTrue(dao.handovers.value.isEmpty())
+        assertTrue(outbox.entries.isEmpty())
+    }
+
+    @Test
+    fun `a handover the server has is not made twice by edit and resubmit`() = runTest {
+        submitWithUnknownOutcome()
+        remote.byClientId = Outcome.Success(serverHandover("draft-1"))
+        assertEquals(Outcome.Failure(AppError.Rule(RuleCode.ValidationFailed)), repository.prepareResubmission("draft-1"))
+        assertTrue(dao.drafts.value.isEmpty())
+        assertEquals("srv-draft-1", dao.handovers.value.getValue("draft-1").id)
+    }
+
+    @Test
+    fun `the slip shows the signature drawn on this device before it is sent`() = runTest {
+        repository.submit(submission(signature = byteArrayOf(1)))
+        val details = repository.observeDetails("draft-1").first()!!
+
+        val found = repository.downloadEvidence(details)
+
+        assertEquals(mapOf("org-1/draft-1/sender.png" to "/files/draft-1/sender.png"), found)
+        assertTrue(remote.calls.isEmpty())
     }
 
     private fun draft(id: String) = HandoverDraft(

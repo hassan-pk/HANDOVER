@@ -1,6 +1,7 @@
 package com.handover.core.data.room
 
 import androidx.room.Room
+import androidx.room.withTransaction
 import androidx.test.core.app.ApplicationProvider
 import com.handover.core.common.result.Outcome
 import com.handover.core.data.FakeAssetRemote
@@ -10,11 +11,13 @@ import com.handover.core.data.FakePhotoFileStore
 import com.handover.core.data.FakeSyncScheduler
 import com.handover.core.data.asset.AssetOutboxHandler
 import com.handover.core.data.asset.DefaultAssetRepository
+import com.handover.core.data.dashboardSnapshot
 import com.handover.core.data.handover.HandoverLocalWriter
 import com.handover.core.data.handover.HandoverPullSyncer
 import com.handover.core.data.sync.OutboxProcessor
 import com.handover.core.data.sync.PullSyncer
 import com.handover.core.database.HandoverDatabase
+import com.handover.core.database.TransactionRunner
 import com.handover.core.model.MemberRole
 import com.handover.core.network.model.AssetDto
 import com.handover.core.network.model.AssetPhotoDto
@@ -52,14 +55,24 @@ internal class RoomSyncHarness(role: MemberRole = MemberRole.Manager) {
     val organizations = FakeOrganizationRepository().apply { memberships.value = listOf(membership("org-1", role = role)) }
     val outboxDao = db.outboxDao()
     val assetDao = db.assetDao()
+    val cursorDao = db.syncCursorDao()
+    val handoverRemote = FakeHandoverRemote()
+    val transaction = object : TransactionRunner {
+        override suspend fun <T> run(block: suspend () -> T): T = db.withTransaction { block() }
+    }
     val pullSyncer = PullSyncer(
         remote, FakeOrganizationRemote(), assetDao, db.locationDao(), db.organizationDao(), db.syncCursorDao(), files,
-        HandoverPullSyncer(FakeHandoverRemote(), db.handoverDao(), HandoverLocalWriter(db.handoverDao()), db.syncCursorDao(), clock), clock,
+        HandoverPullSyncer(
+            handoverRemote, db.handoverDao(), HandoverLocalWriter(db.handoverDao()), db.syncCursorDao(),
+            dashboardSnapshot(handoverRemote, db.handoverDao(), clock), clock,
+        ),
+        clock,
     )
     val repository = DefaultAssetRepository(
-        organizations, assetDao, db.locationDao(), outboxDao, remote, pullSyncer, scheduler, files, clock, SequentialIdGenerator(), json,
+        organizations, assetDao, db.locationDao(), outboxDao, remote, pullSyncer, scheduler, files, transaction, cursorDao, clock,
+        SequentialIdGenerator(), json,
     )
-    val processor = OutboxProcessor(outboxDao, AssetOutboxHandler(remote, assetDao, outboxDao, files, json), clock)
+    val processor = OutboxProcessor(outboxDao, AssetOutboxHandler(remote, assetDao, outboxDao, files, json), transaction, clock)
 
     /** The server accepts `create_asset` and answers with its row (id `srv-<n>`), as on a replay. */
     fun serverAcceptsCreates() {

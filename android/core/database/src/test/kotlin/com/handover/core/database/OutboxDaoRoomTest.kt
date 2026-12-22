@@ -186,4 +186,26 @@ class OutboxDaoRoomTest {
         assertEquals(listOf("a", "b"), dao.entriesForEntity("asset-1").map { it.clientId })
         assertEquals(4, dao.pendingCount())
     }
+
+    @Test
+    fun retryingAnEntryTheServerMayHaveRecordedRemembersThatItWasSent() = runTest {
+        dao.enqueue(entry("a", 1))
+        dao.markInFlight("a", 2)
+        dao.markFailed("a", "UNEXPECTED", null, 3)
+
+        dao.retryFailedForEntity("asset-1", 4)
+
+        assertEquals(1, dao.get("a")!!.attempts)
+        assertNull(dao.get("a")!!.errorCode)
+    }
+
+    @Test
+    fun entriesOfARecordKeepTheOrderTheyWereQueuedInWhenTheClockIsSetBack() = runTest {
+        dao.enqueue(entry("first", 30))
+        dao.enqueue(entry("second", 10, dependsOn = "first"))
+        dao.update(dao.get("first")!!.copy(payload = """{"v":2}"""))
+
+        assertEquals(listOf("first", "second"), dao.entriesForEntity("asset-1").map { it.clientId })
+        assertEquals("second", dao.latestForEntity("asset-1")?.clientId)
+    }
 }
