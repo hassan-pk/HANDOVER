@@ -49,8 +49,8 @@ Each command writes its optimistic rows and its outbox entries in one Room trans
   copy removed) or **Discard**. A refused answer or cancellation offers **Retry** or **Remove**
   (back to the server's version). The server's version is read first, and nothing is dropped when that fails. A
   submission with an unknown outcome is looked up before it is discarded, cancelled or resubmitted. A
-  cancellation is not held back by a refusal. A submission that failed without a refusal offers **Retry** instead: it is
-  sent again as it is, with the same client id.
+  cancellation is not held back by a refusal. A submission that failed without a refusal offers **Retry** first: it is
+  sent again as it is, with the same client id. **Edit and resubmit** is the second choice, in case its content is the cause.
 - Upload entries for handovers carry a `bucket` and are routed to the handover handler; asset photo
   uploads keep going to `AssetOutboxHandler`.
 

@@ -370,7 +370,7 @@ private fun NotRecorded(
                     // It may have reached the server, and only the server knows. Nothing was changed; the buttons try again.
                     MessageBanner(if (failure == AppError.Network) stringResource(R.string.success_check_offline) else failure.message())
                 }
-                if (uiState.canResubmit && uiState.details?.acknowledgement(PartyRole.Sender)?.signaturePath != null) {
+                if (!uiState.retryFirst && uiState.details?.acknowledgement(PartyRole.Sender)?.signaturePath != null) {
                     Text(
                         stringResource(R.string.success_sign_again),
                         style = MaterialTheme.typography.bodyMedium,
@@ -385,10 +385,13 @@ private fun NotRecorded(
             if (handover == null) {
                 HoButton(stringResource(R.string.success_done), onDone)
             } else {
+                if (uiState.retryFirst) HoButton(stringResource(R.string.details_retry), onRetry, enabled = !uiState.isWorking)
                 if (uiState.canResubmit) {
-                    HoButton(stringResource(R.string.details_edit_resubmit), onResubmit, loading = uiState.isWorking)
-                } else {
-                    HoButton(stringResource(R.string.details_retry), onRetry, enabled = !uiState.isWorking)
+                    HoButton(
+                        stringResource(R.string.details_edit_resubmit), onResubmit,
+                        style = if (uiState.retryFirst) HoButtonStyle.Secondary else HoButtonStyle.Primary,
+                        loading = uiState.isWorking,
+                    )
                 }
                 Row(horizontalArrangement = Arrangement.spacedBy(Spacing.md)) {
                     HoButton(stringResource(R.string.success_view), onViewHandover, style = HoButtonStyle.Secondary, modifier = Modifier.weight(1f))

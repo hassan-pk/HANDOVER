@@ -166,6 +166,8 @@
     <string name="details_signature_by">Signature of %1$s</string>
     <string name="details_inspection_waiting">Not inspected yet.</string>
     <string name="details_signed">Signed</string>
+    <string name="details_accessory_included">Included</string>
+    <string name="details_accessory_not_included">Not included</string>
     <string name="details_accessory_sent">Sent</string>
     <string name="details_accessory_not_sent">Not sent</string>
     <string name="details_accessory_received">Received</string>

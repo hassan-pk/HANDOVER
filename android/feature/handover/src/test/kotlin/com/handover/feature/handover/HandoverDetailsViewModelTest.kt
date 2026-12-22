@@ -93,17 +93,19 @@ class HandoverDetailsViewModelTest {
     }
 
     @Test
-    fun `a submission that failed without a refusal is sent again as it is`() = runTest {
+    fun `a submission that failed without a refusal is sent again as it is or edited`() = runTest {
         fun failed(code: String) = details(handover(id = null, sender = "me", receiver = "x", syncState = SyncState.Failed, syncErrorCode = code))
         repository.settings.value = handoverSettings(myMemberId = "me")
         repository.handovers.value = listOf(failed("UNEXPECTED"))
         val vm = viewModel()
-        assertFalse(vm.uiState.value.canResubmit)
         assertTrue(vm.uiState.value.canRetry)
+        assertTrue(vm.uiState.value.canResubmit)
+        assertEquals(true, vm.uiState.value.details?.handover?.canBeSentAgain)
 
         // A photo that is gone from the phone stays gone: only a corrected handover can be sent.
         repository.handovers.value = listOf(failed("FILE_MISSING"))
         assertTrue(vm.uiState.value.canResubmit)
+        assertEquals(false, vm.uiState.value.details?.handover?.canBeSentAgain)
     }
 
     @Test

@@ -625,10 +625,15 @@ private fun RecordBanner(handover: Handover, uiState: HandoverDetailsUiState, ac
             )
             FlowRow(horizontalArrangement = Arrangement.spacedBy(Spacing.sm)) {
                 val sendsAgain = uiState.canResubmit || uiState.canRetry
+                val retryFirst = uiState.canRetry && (!uiState.canResubmit || handover.canBeSentAgain)
+                if (retryFirst) HoButton(stringResource(R.string.details_retry), actions.onRetry, fullWidth = false, enabled = !uiState.isWorking)
                 if (uiState.canResubmit) {
-                    HoButton(stringResource(R.string.details_edit_resubmit), actions.onResubmit, fullWidth = false, loading = uiState.isWorking)
-                } else if (sendsAgain) {
-                    HoButton(stringResource(R.string.details_retry), actions.onRetry, fullWidth = false)
+                    HoButton(
+                        stringResource(R.string.details_edit_resubmit), actions.onResubmit,
+                        style = if (retryFirst) HoButtonStyle.Secondary else HoButtonStyle.Primary,
+                        fullWidth = false,
+                        loading = uiState.isWorking,
+                    )
                 }
                 // When sending again cannot help, removing is the one thing left to do.
                 HoButton(
@@ -711,7 +716,15 @@ private fun Accessories(details: HandoverDetails) {
                         )
                         Column(horizontalAlignment = Alignment.End) {
                             Text(
-                                stringResource(if (accessory.presentAtSend) R.string.details_accessory_sent else R.string.details_accessory_not_sent),
+                                stringResource(
+                                    when {
+                                        // Nothing was sent yet: say what the handover will list.
+                                        details.handover.id == null ->
+                                            if (accessory.presentAtSend) R.string.details_accessory_included else R.string.details_accessory_not_included
+                                        accessory.presentAtSend -> R.string.details_accessory_sent
+                                        else -> R.string.details_accessory_not_sent
+                                    },
+                                ),
                                 style = MaterialTheme.typography.bodySmall,
                             )
                             Text(

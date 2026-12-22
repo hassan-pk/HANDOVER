@@ -59,12 +59,14 @@ class HandoverSuccessViewModelTest {
     }
 
     @Test
-    fun `only a refused handover is edited, any other failure is sent again`() = runTest {
+    fun `a refused handover is edited, after any other failure sending it again comes first`() = runTest {
         fake.handovers.value = listOf(refused)
         val vm = viewModel()
         assertTrue(vm.uiState.value.canResubmit)
+        assertFalse(vm.uiState.value.retryFirst)
         fake.handovers.value = listOf(refused.copy(handover = refused.handover.copy(syncErrorCode = "UNEXPECTED")))
-        assertFalse(vm.uiState.value.canResubmit)
+        assertTrue(vm.uiState.value.retryFirst)
+        assertTrue("its content may be the cause", vm.uiState.value.canResubmit)
     }
 
     @Test

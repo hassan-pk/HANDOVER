@@ -71,8 +71,11 @@ data class HandoverDetailsUiState(
             return (h.syncState == SyncState.Recorded || isUnsent) && HandoverPolicy.canCancel(h.status, h.initiatedBy, s.myMemberId, s.myRole)
         }
 
-    /** A refused submission from this device can be edited and sent again as a new handover. One that was not refused is sent again as it is. */
-    val canResubmit: Boolean get() = handover?.let { it.syncState == SyncState.Failed && !it.canBeSentAgain && it.id == null && it.initiatedBy == me } == true
+    /**
+     * A submission from this device that failed can be edited and sent again as a new handover. Unless the server
+     * refused it, sending it again as it is comes first ([Handover.canBeSentAgain]).
+     */
+    val canResubmit: Boolean get() = handover?.let { it.syncState == SyncState.Failed && it.id == null && it.initiatedBy == me } == true
 
     /** What is not recorded is the receiver's answer from this device, not the handover itself. */
     val isAnswerUnrecorded: Boolean

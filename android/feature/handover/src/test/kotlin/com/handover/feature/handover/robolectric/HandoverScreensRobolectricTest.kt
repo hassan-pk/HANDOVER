@@ -3,6 +3,8 @@ package com.handover.feature.handover.robolectric
 import androidx.compose.ui.test.assertCountEquals
 import androidx.compose.ui.test.onAllNodesWithText
 import androidx.compose.ui.test.onLast
+import androidx.compose.ui.test.assertCountEquals
+import androidx.compose.ui.test.onAllNodesWithText
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performScrollTo
@@ -363,14 +365,18 @@ class HandoverScreensRobolectricTest : ScreenTest() {
         success("success-trouble", waiting.copy(handover = macBook.copy(id = null, syncState = SyncState.Failed, syncErrorCode = "UNEXPECTED")), isResponse = false)
         compose.onNodeWithText("Could not be sent").assertExists()
         compose.onNodeWithText("Retry").assertExists()
-        compose.onNodeWithText("Edit and resubmit").assertDoesNotExist()
+        compose.onNodeWithText("Edit and resubmit").assertExists()
     }
 
     @Test
     fun troubleInTheDetails() {
         details("details-trouble", waiting.copy(handover = macBook.copy(id = null, senderMemberId = me, initiatedBy = me, syncState = SyncState.Failed, syncErrorCode = "UNEXPECTED")))
         compose.onNodeWithText("Retry").assertExists()
+        compose.onNodeWithText("Edit and resubmit").assertExists()
         compose.onNodeWithText("Refused").assertDoesNotExist()
+        // Nothing was sent, so nothing is called sent.
+        compose.onAllNodesWithText("Included", substring = true).assertCountEquals(3)
+        compose.onNodeWithText("Sent").assertDoesNotExist()
     }
 
     @Test
