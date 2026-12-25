@@ -1,6 +1,5 @@
 [versions]
 androidGradlePlugin = "9.5.3"
-# Kotlin 2.5 is blocked until Hilt supports Kotlin 2.5 metadata.
 kotlin = "2.5.0"
 ksp = "2.3.16"
 
@@ -72,6 +71,9 @@ installreferrer = { group = "com.android.installreferrer", name = "installreferr
 googleid = { group = "com.google.android.libraries.identity.googleid", name = "googleid", version.ref = "googleId" }
 hilt-android = { group = "com.google.dagger", name = "hilt-android", version.ref = "hilt" }
 hilt-compiler = { group = "com.google.dagger", name = "hilt-android-compiler", version.ref = "hilt" }
+
+# Reads Kotlin class metadata inside Hilt's processor; must be at least the Kotlin version (AndroidHiltConventionPlugin)
+kotlin-metadata-jvm = { group = "org.jetbrains.kotlin", name = "kotlin-metadata-jvm", version.ref = "kotlin" }
 
 kotlinx-coroutines-android = { group = "org.jetbrains.kotlinx", name = "kotlinx-coroutines-android", version.ref = "kotlinxCoroutines" }
 kotlinx-coroutines-core = { group = "org.jetbrains.kotlinx", name = "kotlinx-coroutines-core", version.ref = "kotlinxCoroutines" }

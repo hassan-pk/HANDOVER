@@ -98,7 +98,7 @@ A concise overview is in [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md); the full 
 
 | Layer | Technology |
 |---|---|
-| Language | Kotlin 2.4 |
+| Language | Kotlin 2.5 |
 | UI | Jetpack Compose, Material 3, Navigation Compose (type-safe routes) |
 | Dependency injection | Hilt |
 | Local storage | Room (KSP), DataStore |
