@@ -24,7 +24,7 @@ hilt = "2.61"
 googleId = "1.2.1"
 kotlinxCoroutines = "1.11.0"
 kotlinxSerialization = "1.13.0"
-ktor = "3.6.2"
+ktor = "3.6.3"
 supabase = "3.9.0"
 
 junit4 = "4.13.2"
