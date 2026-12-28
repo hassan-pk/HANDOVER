@@ -107,6 +107,9 @@ class SessionAndOutboxRoomTest {
     @Volatile
     private var beforeCreate: suspend () -> Unit = {}
 
+    /** What the server answers instead of recording the asset with this key. */
+    private val troubleWith: MutableMap<String, HttpStatusCode> = Collections.synchronizedMap(mutableMapOf())
+
     private val engine = MockEngine { request ->
         requests += request
         if (!isOnline) throw IOException("no network")
@@ -120,7 +123,8 @@ class SessionAndOutboxRoomTest {
             request.token !in validTokens -> json(HttpStatusCode.Unauthorized, """{"code":"PGRST303","message":"JWT expired","details":null}""")
             path.endsWith("/rpc/create_asset") -> {
                 beforeCreate()
-                json(HttpStatusCode.OK, createdAsset(request))
+                val status = troubleWith[clientIdOf(request)]
+                if (status != null) json(status, "try again later") else json(HttpStatusCode.OK, createdAsset(request))
             }
             path.endsWith("/rpc/team_overview") -> json(HttpStatusCode.OK, """{"organization_id":"org-1","members":[]}""")
             else -> json(HttpStatusCode.OK, "[]")
@@ -148,9 +152,13 @@ class SessionAndOutboxRoomTest {
             "user":{"id":"user-2","aud":"authenticated","email":"ben@example.com"}}"""
     }
 
-    private fun createdAsset(request: HttpRequestData): String {
+    private fun clientIdOf(request: HttpRequestData): String {
         val body = String((request.body as OutgoingContent.ByteArrayContent).bytes())
-        val clientId = h.json.parseToJsonElement(body).jsonObject.getValue("p").jsonObject.getValue("client_id").jsonPrimitive.content
+        return h.json.parseToJsonElement(body).jsonObject.getValue("p").jsonObject.getValue("client_id").jsonPrimitive.content
+    }
+
+    private fun createdAsset(request: HttpRequestData): String {
+        val clientId = clientIdOf(request)
         return """{"id":"srv-$clientId","organization_id":"org-1","client_id":"$clientId","asset_tag":"AST-1","name":"Laptop","category":"IT",
             "condition":"good","status":"available","qr_token":"Token_0123456789abcdefgh","created_at":"2026-12-11T10:00:01+00:00",
             "updated_at":"2026-12-11T10:00:01+00:00"}"""
@@ -447,6 +455,32 @@ class SessionAndOutboxRoomTest {
         createAsset()
         assertEquals(ListenableWorker.Result.retry(), runWorker<OutboxWorker>())
         assertEquals(1, creates.size)
+    }
+
+    @Test
+    fun aRecordTheServerNeverAnswersForDoesNotHoldUpTheOthers() {
+        startApp(expiresIn = 1.hours)
+        for (status in listOf(408, 429, 503, 522)) {
+            requests.clear()
+            val stuck = createAsset()
+            val other = createAsset()
+            troubleWith[stuck] = HttpStatusCode.fromValue(status)
+
+            // It could as well be the server: nothing else is asked of it in this run.
+            assertEquals("$status", ListenableWorker.Result.retry(), runWorker<OutboxWorker>())
+            assertEquals("$status", listOf(stuck), creates.map(::clientIdOf))
+            assertUntouched(other)
+
+            assertEquals("$status", ListenableWorker.Result.retry(), runWorker<OutboxWorker>())
+            assertEquals("$status", SyncState.Recorded, syncState(other))
+            repeat(6) { runWorker<OutboxWorker>() }
+            assertEquals("$status", SyncState.Pending, syncState(stuck))
+            assertEquals("$status", 1, creates.count { clientIdOf(it) == other })
+
+            troubleWith.clear()
+            assertEquals("$status", ListenableWorker.Result.success(), runWorker<OutboxWorker>())
+            assertEquals("$status", SyncState.Recorded, syncState(stuck))
+        }
     }
 
     // ── Someone else signs in ────────────────────────────────────────────────

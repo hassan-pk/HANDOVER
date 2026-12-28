@@ -135,7 +135,7 @@
     <string name="details_title">Handover</string>
     <string name="details_not_found_title">Handover not found</string>
     <string name="details_not_found_message">It may belong to another organization, or you are not one of its parties.</string>
-    <string name="details_saved_locally_detail">It will be sent automatically when you are online. Until then it is not an official record.</string>
+    <string name="details_saved_locally_detail">The app keeps trying to send it while you are online. Until it is sent, it is not an official record.</string>
     <string name="details_receipt_number">Receipt %1$s</string>
     <string name="details_edit_resubmit">Edit and resubmit</string>
     <string name="details_retry">Retry</string>
@@ -344,15 +344,15 @@
         <item quantity="one">%d not sent yet</item>
         <item quantity="other">%d not sent yet</item>
     </plurals>
-    <string name="home_unsent_waiting_detail">Saved on this device. Sent automatically when you are online.</string>
+    <string name="home_unsent_waiting_detail">Saved on this device. The app keeps trying while you are online.</string>
     <string name="home_unsent_refused_detail">The server did not accept it. Open it to see why.</string>
     <string name="home_unsent_title">Not sent yet or refused</string>
     <string name="home_unsent_asset">Asset</string>
     <string name="home_unsent_handover">Handover</string>
     <string name="home_unsent_row">%1$s, %2$s</string>
     <string name="home_unsent_elsewhere">Open the asset or handover to see what is not sent.</string>
-    <string name="details_saved_answer_detail">Your answer is sent automatically when you are online. It counts once the server has recorded it.</string>
-    <string name="details_saved_change_detail">Your change is sent automatically when you are online. It counts once the server has recorded it.</string>
+    <string name="details_saved_answer_detail">The app keeps trying to send your answer while you are online. It counts once the server has recorded it.</string>
+    <string name="details_saved_change_detail">The app keeps trying to send your change while you are online. It counts once the server has recorded it.</string>
     <string name="details_cancel_message_unsent">It is not sent yet, so nobody has been asked. It will be deleted from this phone, with its photos and signature.</string>
     <string name="details_cancel_queued">It may have reached the server already. It will be cancelled there when you are online.</string>
     <string name="details_remove_answer">Remove my answer</string>

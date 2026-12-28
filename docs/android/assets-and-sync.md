@@ -74,14 +74,26 @@ chained with `depends_on`, so they reach the server in order: `CreateAsset` → 
 | `SetPrimaryAssetPhoto` | `PATCH /asset_photos` `is_primary=true` | — |
 
 The outbox asks for a valid session before each entry (`SessionGate`): without a login nothing is sent and no
-attempt counts. Network and session errors are retried with exponential backoff (the drain stops at the first
-one); business rules (`P0001`, `42501`) mark the entry `Failed` with its code and mark the asset failed. A
+attempt counts. Network, session and temporary server errors (408, 429, 502-504, 520-530) are retried with
+exponential backoff, without limit: the drain stops at the first one, so a server that is down or busy gets one
+request per run. Business rules (`P0001`, `42501`) mark the entry `Failed` with its code and mark the asset failed. A
 refused change holds back only what builds on it: everything when the asset itself was refused, else changes to
 the same field or photo. Editing the asset corrects the refused change, which is then sent again
 (`AssetOutbox`). Unexplained errors are retried 5 times; after
 that the app says “Could not be sent” with **Retry**, and “Refused” only when the server gave a reason (`isRefused`).
 Entries that an earlier version sent without a login and then marked refused are found and sent again. Details offers **Retry** and **Discard**: discard reads
 the server's version first and drops nothing when that fails; an asset never recorded is removed.
+
+The next run starts with other entries (`OutboxOrder`): what was never tried first, in the order it was queued, then
+what was tried, the longest ago first. One record that never gets through therefore holds back only what may build
+on it; several of them cost one run each. It stays “Not sent yet”, because the app does keep trying; “Could not be
+sent” would mean that it stopped. No entry overtakes an earlier one
+
+- of the same record (`depends_on`),
+- of the same asset, across assets and handovers: `OutboxDao.queue` finds the asset of a handover entry through its row,
+- of another asset that may free what a new or changed asset needs: its tag, or a place in the plan (archiving).
+
+Entries that wait for the user (refused, “Could not be sent”) and what depends on them hold back nothing else.
 
 Captured photos are processed into the cache by `ImageProcessor`, copied to `files/outbox/` before
 they are queued, and moved to `files/asset-photos/<storage path>` once the server confirms them.

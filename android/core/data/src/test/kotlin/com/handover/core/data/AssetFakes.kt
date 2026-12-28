@@ -19,6 +19,7 @@ import com.handover.core.database.outbox.OutboxDao
 import com.handover.core.database.outbox.OutboxEntity
 import com.handover.core.database.outbox.OutboxState
 import com.handover.core.database.outbox.OutboxType
+import com.handover.core.database.outbox.QueuedEntry
 import com.handover.core.database.outbox.UnsentRecords
 import com.handover.core.database.sync.SyncCursorDao
 import com.handover.core.database.sync.SyncCursorEntity
@@ -208,6 +209,9 @@ internal class FakeOutboxDao : OutboxDao {
         .filter { it.state == OutboxState.Pending && (it.dependsOn == null || it.dependsOn !in entries) }
         .sortedBy { it.createdAt }
         .take(limit)
+
+    /** Without the asset of a handover, which only Room knows. */
+    override suspend fun queue(): List<QueuedEntry> = entries.values.map { QueuedEntry(it, it.entityKey) }
 
     override suspend fun markInFlight(clientId: String, now: Long) = update(clientId) { it.copy(state = OutboxState.InFlight, attempts = it.attempts + 1, updatedAt = now) }
     override suspend fun markRetry(clientId: String, message: String?, now: Long) =

@@ -606,10 +606,20 @@ internal class DefaultHandoverRepository @Inject constructor(
     override suspend fun retry(key: String) {
         currentSettings() ?: return
         val handover = dao.getHandover(key) ?: return
-        if (outboxDao.retryFailedForEntity(handover.clientId, clock.now().toEpochMilli()) > 0) {
-            dao.setSyncState(handover.clientId, RowSyncState.Pending, null)
-            syncScheduler.requestPush()
+        val clientId = handover.clientId
+        val isQueued = transaction.run {
+            val isRetried = outboxDao.retryFailedForEntity(clientId, clock.now().toEpochMilli()) > 0
+            if (isRetried) {
+                // A cancellation did not wait for the refused answer before it. Sent again, they go in order.
+                val queued = outboxDao.entriesForEntity(clientId)
+                val answer = queued.firstOrNull { it.type == OutboxType.RespondToHandover }
+                val cancellation = queued.firstOrNull { it.type == OutboxType.CancelHandover }
+                if (answer != null && cancellation != null) outboxDao.update(cancellation.copy(dependsOn = answer.clientId))
+                dao.setSyncState(clientId, RowSyncState.Pending, null)
+            }
+            isRetried
         }
+        if (isQueued) syncScheduler.requestPush()
     }
 
     override suspend fun discard(key: String): Outcome<Unit> {

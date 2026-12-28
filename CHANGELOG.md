@@ -24,6 +24,8 @@ merged; the app is in device testing with optimized preview builds.
 - Profile: totals, and a choice between light, dark and following the phone.
 - One word for each state everywhere: "Not sent yet" until the server has a record, "Refused" when it did not accept it,
   "Could not be sent" with Retry when it failed for another reason.
+- One record that never gets through no longer keeps other records from being sent; only later work on the same asset
+  waits for it.
 - "Get started" at the end of the introduction opens "Create your account"; "Skip" still opens sign-in.
 - After sign-up the app no longer claims that an email was sent when the address may already have an account.
 - Dependencies: Kotlin 2.5.0, KSP 2.3.16, Ktor 3.6.3, ZXing 3.6.0, AndroidX Core 1.20.0 and new major versions of
