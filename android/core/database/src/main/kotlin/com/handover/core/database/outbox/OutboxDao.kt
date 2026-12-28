@@ -1,6 +1,8 @@
 package com.handover.core.database.outbox
 
+import androidx.room.ColumnInfo
 import androidx.room.Dao
+import androidx.room.Embedded
 import androidx.room.Insert
 import androidx.room.OnConflictStrategy
 import androidx.room.Query
@@ -28,6 +30,21 @@ interface OutboxDao {
         """,
     )
     suspend fun nextReady(limit: Int): List<OutboxEntity>
+
+    /**
+     * Everything in the queue, in the order it was queued. The subject is the asset an entry concerns:
+     * a handover's asset, by the same key as the asset's own entries, else the record itself.
+     */
+    @Query(
+        """
+        SELECT o.*, COALESCE(a.client_id, h.asset_id, o.entity_key) AS subject
+        FROM outbox o
+        LEFT JOIN handovers h ON h.client_id = o.entity_key
+        LEFT JOIN assets a ON a.id = h.asset_id OR a.client_id = h.asset_id
+        ORDER BY o.rowid ASC
+        """,
+    )
+    suspend fun queue(): List<QueuedEntry>
 
     @Query("UPDATE outbox SET state = 'InFlight', attempts = attempts + 1, updated_at = :now WHERE client_id = :clientId")
     suspend fun markInFlight(clientId: String, now: Long)
@@ -140,3 +157,6 @@ interface OutboxDao {
  * of the refused ones failed for another reason than a refusal by the server.
  */
 data class UnsentRecords(val waiting: Int, val refused: Int, val unexplained: Int = 0)
+
+/** An entry and the asset it concerns; [subject] is null when it concerns no record. */
+data class QueuedEntry(@Embedded val entry: OutboxEntity, @ColumnInfo(name = "subject") val subject: String?)

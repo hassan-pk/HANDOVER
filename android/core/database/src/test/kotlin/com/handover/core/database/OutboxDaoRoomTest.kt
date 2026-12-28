@@ -238,4 +238,15 @@ class OutboxDaoRoomTest {
 
         assertEquals(types.map { it.name } + "text null", dao.refusedWithoutSession().map { it.clientId })
     }
+
+    @Test
+    fun theQueueNamesTheRecordOfEachEntryInTheOrderTheyWereQueued() = runTest {
+        // The asset of a handover on this phone: StuckEntryRoomTest in core:data.
+        dao.enqueue(entry("later", 30))
+        dao.enqueue(entry("earlier", 10, entityKey = "asset-2"))
+        dao.enqueue(entry("read", 20, entityKey = null))
+        dao.markFailed("earlier", "ASSET_TAG_TAKEN", null, 40)
+
+        assertEquals(listOf("later" to "asset-1", "earlier" to "asset-2", "read" to null), dao.queue().map { it.entry.clientId to it.subject })
+    }
 }

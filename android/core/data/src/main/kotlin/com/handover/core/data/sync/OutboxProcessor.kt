@@ -83,8 +83,10 @@ enum class DrainResult {
 }
 
 /**
- * Drains the outbox in order: oldest first, an entry only after the entry it depends on is
- * confirmed. One drain at a time. Nothing is sent, and no attempt counted, without a valid session.
+ * Drains the outbox, one entry after the other in the order of [OutboxOrder], until nothing is ready
+ * or an entry gets no answer. The next drain then starts with another entry, so a server that is
+ * down gets one request per drain, and one entry that never gets through does not hold up the rest.
+ * One drain at a time. Nothing is sent, and no attempt counted, without a valid session.
  */
 @Singleton
 class OutboxProcessor @Inject internal constructor(
@@ -95,6 +97,7 @@ class OutboxProcessor @Inject internal constructor(
     private val clock: Clock,
 ) {
     private val mutex = Mutex()
+    private val order = OutboxOrder(outboxDao)
 
     /** [onAnswered] is called for each entry the server confirmed or refused. */
     suspend fun drain(onAnswered: () -> Unit = {}): DrainResult = mutex.withLock { drainLocked(onAnswered) }
@@ -110,14 +113,20 @@ class OutboxProcessor @Inject internal constructor(
         outboxDao.resetInFlight()
         requeueRefusedWithoutSession()
         while (true) {
-            val batch = outboxDao.nextReady(BATCH_SIZE)
-            if (batch.isEmpty()) return DrainResult.Drained
-            for (entry in batch) {
+            val next = order.next()
+            if (next.isEmpty()) return DrainResult.Drained
+            for (entry in next) {
                 // For each entry: a drain with photos can outlast the session.
                 if (sessions.ensureSession() is Outcome.Failure) return DrainResult.NoSession
-                outboxDao.markInFlight(entry.clientId, now())
-                // Read again: the user may have dropped or changed it since the batch was read.
-                val attempt = outboxDao.get(entry.clientId) ?: continue
+                // Looked at again: the user may have dropped or changed it, or what it builds on, since.
+                val attempt = transaction.run {
+                    if (order.isReady(entry.clientId)) {
+                        outboxDao.markInFlight(entry.clientId, now())
+                        outboxDao.get(entry.clientId)
+                    } else {
+                        null
+                    }
+                } ?: continue
                 when (val result = handler.handle(attempt)) {
                     HandlerResult.Done -> outboxDao.delete(entry.clientId).also { onAnswered() }
                     is HandlerResult.Retry -> {
@@ -126,6 +135,7 @@ class OutboxProcessor @Inject internal constructor(
                         } else {
                             outboxDao.markNotSent(entry.clientId, now())
                         }
+                        // The entry or the server? That shows when the next drain starts with another entry.
                         return DrainResult.RetryLater
                     }
                     is HandlerResult.Fail -> transaction.run {
@@ -149,8 +159,4 @@ class OutboxProcessor @Inject internal constructor(
     }
 
     private fun now() = clock.now().toEpochMilli()
-
-    private companion object {
-        const val BATCH_SIZE = 20
-    }
 }
