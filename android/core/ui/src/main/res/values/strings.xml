@@ -176,10 +176,17 @@
     <string name="sign_out_message">All your records have been sent. Drafts you haven’t finished will be removed from this phone.</string>
     <string name="sign_out_confirm">Sign out</string>
     <string name="sign_out_cancel">Cancel</string>
-    <plurals name="sign_out_unsent_title">
-        <item quantity="one">Sign out and lose %1$d record?</item>
-        <item quantity="other">Sign out and lose %1$d records?</item>
+    <!-- 1: work_left_* -->
+    <string name="sign_out_unsent_title">Sign out and lose %1$s?</string>
+    <plurals name="work_left_records">
+        <item quantity="one">%1$d record</item>
+        <item quantity="other">%1$d records</item>
     </plurals>
+    <plurals name="work_left_unfinished">
+        <item quantity="one">%1$d unfinished handover</item>
+        <item quantity="other">%1$d unfinished handovers</item>
+    </plurals>
+    <string name="work_left_both">%1$s and %2$s</string>
     <plurals name="sign_out_waiting">
         <item quantity="one">%1$d record hasn’t been sent yet.</item>
         <item quantity="other">%1$d records haven’t been sent yet.</item>
@@ -191,6 +198,10 @@
     <plurals name="sign_out_unexplained">
         <item quantity="one">%1$d record could not be sent.</item>
         <item quantity="other">%1$d records could not be sent.</item>
+    </plurals>
+    <plurals name="sign_out_unfinished">
+        <item quantity="one">%1$d handover is unfinished.</item>
+        <item quantity="other">%1$d handovers are unfinished.</item>
     </plurals>
     <plurals name="sign_out_loss">
         <item quantity="one">It is only on this phone. Signing out deletes it for good.</item>

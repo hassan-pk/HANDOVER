@@ -47,8 +47,8 @@ sealed interface RootState {
 
     data object SignedOut : RootState
 
-    /** Someone signed in, but the phone holds unsent records of another account. Nothing else is shown until that is settled. */
-    data class OtherAccount(val unsentRecords: Int) : RootState
+    /** Someone signed in, but the phone holds unsent records or unfinished handovers of another account. Nothing else is shown until that is settled. */
+    data class OtherAccount(val unsentRecords: Int, val unfinished: Int = 0) : RootState
 
     /** The user opened a password reset link and must choose a new password. */
     data object PasswordRecovery : RootState
@@ -131,7 +131,7 @@ class AppViewModel @Inject constructor(
                 when {
                     session is SessionState.Loading -> flowOf(RootState.Loading)
                     session is SessionState.SignedOut -> flowOf(if (onboarded) RootState.SignedOut else RootState.NeedsOnboarding)
-                    session is SessionState.OtherAccount -> flowOf(RootState.OtherAccount(session.unsentRecords))
+                    session is SessionState.OtherAccount -> flowOf(RootState.OtherAccount(session.unsentRecords, session.unfinished))
                     recovery -> flowOf(RootState.PasswordRecovery)
                     else -> organizationState()
                 }

@@ -183,7 +183,7 @@ internal fun ProfileScreen(
     }
     if (confirmSignOut) {
         SignOutDialog(
-            uiState.unsent.waiting, uiState.unsent.refused, uiState.unsent.unexplained,
+            uiState.unsent.waiting, uiState.unsent.refused, uiState.unsent.unexplained, uiState.unsent.unfinished,
             onSignOut = {
                 confirmSignOut = false
                 onSignOut()

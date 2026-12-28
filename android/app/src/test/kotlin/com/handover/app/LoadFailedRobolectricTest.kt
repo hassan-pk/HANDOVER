@@ -48,6 +48,14 @@ class LoadFailedRobolectricTest {
     }
 
     @Test
+    fun anUnfinishedHandoverIsWarnedAboutToo() {
+        show(UnsentWork(unfinished = 1))
+        compose.onNodeWithText("Sign out").performClick()
+        compose.onNodeWithText("Sign out and lose 1 unfinished handover?").assertIsDisplayed()
+        assertEquals(0, signOuts)
+    }
+
+    @Test
     fun withNothingToLoseItSignsOutAtOnce() {
         show(UnsentWork())
         compose.onNodeWithText("Sign out").performClick()

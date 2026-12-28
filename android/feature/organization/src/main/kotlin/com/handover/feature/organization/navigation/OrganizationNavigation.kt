@@ -129,7 +129,7 @@ fun OrganizationSetupFlow(
     }
     if (confirmSignOut) {
         SignOutDialog(
-            unsent.waiting, unsent.refused, unsent.unexplained,
+            unsent.waiting, unsent.refused, unsent.unexplained, unsent.unfinished,
             onSignOut = {
                 confirmSignOut = false
                 viewModel.signOut()

@@ -20,15 +20,27 @@
         <item quantity="one">This phone still holds %d record of another account that was not sent. To send it, sign in with that account. You will be signed out here first.</item>
         <item quantity="other">This phone still holds %d records of another account that were not sent. To send them, sign in with that account. You will be signed out here first.</item>
     </plurals>
+    <plurals name="other_account_unfinished_message">
+        <item quantity="one">This phone still holds %d unfinished handover of another account. To finish it, sign in with that account. You will be signed out here first.</item>
+        <item quantity="other">This phone still holds %d unfinished handovers of another account. To finish them, sign in with that account. You will be signed out here first.</item>
+    </plurals>
+    <!-- 1: other_account_not_sent, 2: other_account_unfinished -->
+    <string name="other_account_both_message">This phone still holds work of another account: %1$s and %2$s. To send and finish it, sign in with that account. You will be signed out here first.</string>
+    <plurals name="other_account_not_sent">
+        <item quantity="one">%d record was not sent</item>
+        <item quantity="other">%d records were not sent</item>
+    </plurals>
+    <plurals name="other_account_unfinished">
+        <item quantity="one">%d handover is unfinished</item>
+        <item quantity="other">%d handovers are unfinished</item>
+    </plurals>
     <string name="other_account_sign_in">Sign in with the other account</string>
     <plurals name="other_account_delete">
         <item quantity="one">Delete it and continue</item>
         <item quantity="other">Delete them and continue</item>
     </plurals>
-    <plurals name="other_account_confirm_title">
-        <item quantity="one">Delete %d record for good?</item>
-        <item quantity="other">Delete %d records for good?</item>
-    </plurals>
+    <!-- 1: for example "2 records and 1 unfinished handover" -->
+    <string name="other_account_confirm_title">Delete %1$s for good?</string>
     <plurals name="other_account_confirm_message">
         <item quantity="one">It is only on this phone. Once deleted, nobody can get it back.</item>
         <item quantity="other">They are only on this phone. Once deleted, nobody can get them back.</item>

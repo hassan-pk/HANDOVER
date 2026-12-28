@@ -12,7 +12,6 @@ import androidx.work.testing.TestListenableWorkerBuilder
 import com.handover.core.common.result.Outcome
 import com.handover.core.common.time.Clock
 import com.handover.core.data.DefaultLocalSessionData
-import com.handover.core.data.FakeHandoverFileStore
 import com.handover.core.data.FakeLocalOwnerStore
 import com.handover.core.data.LocalSessionData
 import com.handover.core.data.auth.DefaultAuthRepository
@@ -29,6 +28,8 @@ import com.handover.core.database.organization.MembershipEntity
 import com.handover.core.database.organization.OrganizationEntity
 import com.handover.core.database.outbox.OutboxState
 import com.handover.core.model.AssetDraft
+import com.handover.core.model.HandoverDraft
+import com.handover.core.model.HandoverIntent
 import com.handover.core.model.SyncState
 import com.handover.core.network.NetworkConfig
 import com.handover.core.network.remote.AssetRemoteDataSource
@@ -49,6 +50,7 @@ import io.ktor.http.HttpHeaders
 import io.ktor.http.HttpStatusCode
 import io.ktor.http.content.OutgoingContent
 import io.ktor.http.headersOf
+import java.io.File
 import java.io.IOException
 import java.lang.reflect.Proxy
 import java.time.Instant
@@ -168,10 +170,10 @@ class SessionAndOutboxRoomTest {
     private val h = RoomSyncHarness(connection = assetsOfTheRunningApp to SessionGate { app.sessions.ensureSession() })
     private val factory = HandoverWorkerFactory(Provider { h.organizations }, Provider { h.pullSyncer }, Provider { h.processor })
     private var whatClears: LocalSessionData = realLocalData()
-    private val owner = LocalDataOwner(ownerStore, RoomStoredAccounts(h.db, Dispatchers.IO), h.outboxDao, { whatClears })
+    private val owner = LocalDataOwner(ownerStore, RoomStoredAccounts(h.db, Dispatchers.IO), h.outboxDao, h.unfinishedHandovers, { whatClears })
 
     private fun realLocalData(): LocalSessionData = DefaultLocalSessionData(
-        LocalDataCleaner(h.db, Dispatchers.IO), FakeActiveOrganizationStore(), h.scheduler, h.processor, h.pullSyncer, h.files, FakeHandoverFileStore(),
+        LocalDataCleaner(h.db, Dispatchers.IO), FakeActiveOrganizationStore(), h.scheduler, h.processor, h.pullSyncer, h.files, h.handoverFiles,
     )
 
     private var activity: ActivityController<Activity>? = null
@@ -607,6 +609,61 @@ class SessionAndOutboxRoomTest {
         assertEquals("only the one that was on its way, in its owner's name", listOf("stored"), creates.map { it.token })
         assertTrue(run { h.assetDao.observeAssets("org-1").first() }.isEmpty())
         assertEquals(ben, sessionState())
+    }
+
+    /** Mia began to hand something over and took a photo. */
+    private fun beginHandover(assetKey: String? = "asset-1") = run {
+        val photo = h.handovers.keepPhoto("draft-1", File("/cache/1.jpg"))
+        HandoverDraft(
+            "draft-1", HandoverIntent.HandOver, assetKey, receiverMemberId = null, locationId = null, condition = null, accessories = emptyList(),
+            accessoriesPrefilled = false, photoPaths = listOf(photo), notes = "", step = 0,
+        ).also { h.handovers.saveDraft(it) }
+    }
+
+    private fun storedDraft() = run { h.db.handoverDao().getDraft("draft-1") }
+
+    @Test
+    fun anUnfinishedHandoverIsKeptUntilItsPersonIsBack() {
+        sessionOfMiaEnds()
+        val draft = beginHandover()
+        benSignsIn()
+        assertEquals(SessionState.OtherAccount(unsentRecords = 0, unfinished = 1), sessionState())
+
+        run { otherAccountData().keepAndSignOut() }
+        assertEquals(SessionState.SignedOut, sessionState())
+        miaSignsIn()
+
+        assertEquals(mia, sessionState())
+        assertEquals(draft, run { h.handovers.loadDraft("draft-1") })
+        assertEquals(draft.photoPaths.toSet(), h.handoverFiles.files.keys)
+    }
+
+    @Test
+    fun anUnfinishedHandoverIsDeletedOnlyAfterTheAnswer() {
+        sessionOfMiaEnds()
+        beginHandover()
+        createAsset()
+        benSignsIn()
+        assertEquals(SessionState.OtherAccount(unsentRecords = 1, unfinished = 1), sessionState())
+        assertTrue(storedDraft() != null)
+
+        run { otherAccountData().delete() }
+
+        assertEquals(ben, sessionState())
+        assertNull(storedDraft())
+        assertTrue(h.handoverFiles.files.isEmpty())
+        assertTrue(creates.isEmpty())
+    }
+
+    @Test
+    fun aHandoverThatWasOnlyOpenedStopsNobody() {
+        sessionOfMiaEnds()
+        beginHandover(assetKey = null)
+
+        benSignsIn()
+
+        assertEquals(ben, sessionState())
+        assertNull(storedDraft())
     }
 
     // ── Data from a version that did not know its owner ──────────────────────

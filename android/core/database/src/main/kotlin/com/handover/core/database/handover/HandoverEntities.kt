@@ -5,6 +5,7 @@ import androidx.room.Embedded
 import androidx.room.Entity
 import androidx.room.Index
 import androidx.room.PrimaryKey
+import androidx.room.Relation
 import com.handover.core.database.asset.RowSyncState
 
 // Local copies of the M3 handover ledger (docs/api/handovers.md). Enum columns hold the
@@ -152,6 +153,18 @@ data class HandoverDraftEntity(
     @ColumnInfo(name = "kind") val kind: String,
     @ColumnInfo(name = "state") val state: String,
     @ColumnInfo(name = "updated_at") val updatedAt: Long,
+)
+
+/** A draft with what the sender of the handover it answers recorded (null and empty for a handover being created). */
+data class DraftWithHandover(
+    @ColumnInfo(name = "kind") val kind: String,
+    @ColumnInfo(name = "state") val state: String,
+    @ColumnInfo(name = "handover_client_id") val handoverClientId: String?,
+    @ColumnInfo(name = "handover_status") val handoverStatus: String?,
+    @ColumnInfo(name = "handover_expires_at") val handoverExpiresAt: Long?,
+    @ColumnInfo(name = "sender_condition") val senderCondition: String?,
+    @Relation(parentColumn = "handover_client_id", entityColumn = "handover_client_id")
+    val accessories: List<HandoverAccessoryEntity>,
 )
 
 /** The last answer of an online-only read (dashboard, activity feed), shown while offline. */

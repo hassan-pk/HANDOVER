@@ -5,16 +5,20 @@ import androidx.room.withTransaction
 import androidx.test.core.app.ApplicationProvider
 import com.handover.core.common.result.Outcome
 import com.handover.core.data.FakeAssetRemote
+import com.handover.core.data.FakeHandoverFileStore
 import com.handover.core.data.FakeHandoverRemote
 import com.handover.core.data.FakeOrganizationRemote
 import com.handover.core.data.FakePhotoFileStore
 import com.handover.core.data.FakeSessionGate
 import com.handover.core.data.FakeSyncScheduler
+import com.handover.core.data.TestDeviceInfo
 import com.handover.core.data.asset.AssetOutboxHandler
 import com.handover.core.data.asset.DefaultAssetRepository
 import com.handover.core.data.dashboardSnapshot
+import com.handover.core.data.handover.DefaultHandoverRepository
 import com.handover.core.data.handover.HandoverLocalWriter
 import com.handover.core.data.handover.HandoverPullSyncer
+import com.handover.core.data.handover.UnfinishedHandovers
 import com.handover.core.data.sync.OutboxProcessor
 import com.handover.core.data.sync.PullSyncer
 import com.handover.core.database.HandoverDatabase
@@ -85,6 +89,12 @@ internal class RoomSyncHarness(
         organizations, assetDao, db.locationDao(), outboxDao, remote, pullSyncer, scheduler, files, transaction, cursorDao, clock,
         SequentialIdGenerator(), json,
     )
+    val handoverFiles = FakeHandoverFileStore()
+    val handovers = DefaultHandoverRepository(
+        organizations, db.handoverDao(), assetDao, outboxDao, handoverRemote, HandoverLocalWriter(db.handoverDao()), pullSyncer, scheduler,
+        handoverFiles, TestDeviceInfo, transaction, clock, SequentialIdGenerator(), json,
+    )
+    val unfinishedHandovers = UnfinishedHandovers(db.handoverDao(), json, clock)
     val sessions = FakeSessionGate()
     val processor = OutboxProcessor(outboxDao, AssetOutboxHandler(remote, assetDao, outboxDao, files, json), transaction, connection?.second ?: sessions, clock)
 

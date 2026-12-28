@@ -24,13 +24,14 @@ import com.handover.core.designsystem.component.HoButton
 import com.handover.core.designsystem.component.HoButtonStyle
 import com.handover.core.designsystem.icon.HoIcons
 import com.handover.core.designsystem.theme.Spacing
+import com.handover.core.ui.account.workLeft
 
 /**
- * Someone signed in on a phone that still holds records of another account. Says how many, and
- * nothing about whose they are. Keeping them is the main choice; deleting them asks once more.
+ * Someone signed in on a phone that still holds unsent records or unfinished handovers of another account.
+ * Says how many, and nothing about whose they are. Keeping them is the main choice; deleting them asks once more.
  */
 @Composable
-internal fun OtherAccountScreen(unsentRecords: Int, isBusy: Boolean, onUseOtherAccount: () -> Unit, onDelete: () -> Unit) {
+internal fun OtherAccountScreen(unsentRecords: Int, unfinished: Int, isBusy: Boolean, onUseOtherAccount: () -> Unit, onDelete: () -> Unit) {
     var confirmDelete by rememberSaveable { mutableStateOf(false) }
     Column(
         modifier = Modifier.fillMaxSize().safeDrawingPadding().verticalScroll(rememberScrollState()).padding(Spacing.screen),
@@ -40,12 +41,12 @@ internal fun OtherAccountScreen(unsentRecords: Int, isBusy: Boolean, onUseOtherA
         EmptyState(
             icon = HoIcons.Lock,
             title = stringResource(R.string.other_account_title),
-            message = pluralStringResource(R.plurals.other_account_message, unsentRecords, unsentRecords),
+            message = otherAccountMessage(unsentRecords, unfinished),
             scrolls = false,
         )
         HoButton(stringResource(R.string.other_account_sign_in), onUseOtherAccount, enabled = !isBusy)
         HoButton(
-            pluralStringResource(R.plurals.other_account_delete, unsentRecords),
+            pluralStringResource(R.plurals.other_account_delete, unsentRecords + unfinished),
             { confirmDelete = true },
             style = HoButtonStyle.TextDestructive,
             enabled = !isBusy,
@@ -53,21 +54,36 @@ internal fun OtherAccountScreen(unsentRecords: Int, isBusy: Boolean, onUseOtherA
         )
     }
     if (confirmDelete) {
-        AlertDialog(
-            onDismissRequest = { confirmDelete = false },
-            title = { Text(pluralStringResource(R.plurals.other_account_confirm_title, unsentRecords, unsentRecords)) },
-            text = { Text(pluralStringResource(R.plurals.other_account_confirm_message, unsentRecords)) },
-            confirmButton = { HoButton(pluralStringResource(R.plurals.other_account_keep, unsentRecords), { confirmDelete = false }) },
-            dismissButton = {
-                HoButton(
-                    stringResource(R.string.other_account_confirm_delete),
-                    {
-                        confirmDelete = false
-                        onDelete()
-                    },
-                    style = HoButtonStyle.TextDestructive,
-                )
+        DeleteWorkDialog(
+            unsentRecords, unfinished,
+            onDelete = {
+                confirmDelete = false
+                onDelete()
             },
+            onKeep = { confirmDelete = false },
         )
     }
+}
+
+@Composable
+internal fun DeleteWorkDialog(unsentRecords: Int, unfinished: Int, onDelete: () -> Unit, onKeep: () -> Unit) {
+    val total = unsentRecords + unfinished
+    AlertDialog(
+        onDismissRequest = onKeep,
+        title = { Text(stringResource(R.string.other_account_confirm_title, workLeft(unsentRecords, unfinished))) },
+        text = { Text(pluralStringResource(R.plurals.other_account_confirm_message, total)) },
+        confirmButton = { HoButton(pluralStringResource(R.plurals.other_account_keep, total), onKeep) },
+        dismissButton = { HoButton(stringResource(R.string.other_account_confirm_delete), onDelete, style = HoButtonStyle.TextDestructive) },
+    )
+}
+
+@Composable
+private fun otherAccountMessage(unsentRecords: Int, unfinished: Int): String = when {
+    unfinished == 0 -> pluralStringResource(R.plurals.other_account_message, unsentRecords, unsentRecords)
+    unsentRecords == 0 -> pluralStringResource(R.plurals.other_account_unfinished_message, unfinished, unfinished)
+    else -> stringResource(
+        R.string.other_account_both_message,
+        pluralStringResource(R.plurals.other_account_not_sent, unsentRecords, unsentRecords),
+        pluralStringResource(R.plurals.other_account_unfinished, unfinished, unfinished),
+    )
 }

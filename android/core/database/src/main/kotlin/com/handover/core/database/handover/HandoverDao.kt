@@ -241,6 +241,23 @@ abstract class HandoverDao {
     @Query("SELECT * FROM handover_drafts WHERE organization_id = :organizationId AND kind = :kind ORDER BY updated_at DESC")
     abstract suspend fun getDrafts(organizationId: String, kind: String): List<HandoverDraftEntity>
 
+    /**
+     * The drafts of every organization on this device. An answer comes with the handover it answers;
+     * its draft id is [responsePrefix] and that handover's client id or server id.
+     */
+    @Transaction
+    @Query(
+        """
+        SELECT d.kind, d.state, h.client_id AS handover_client_id, h.status AS handover_status, h.expires_at AS handover_expires_at,
+               s.condition AS sender_condition
+        FROM handover_drafts d
+        LEFT JOIN handovers h ON h.client_id = substr(d.draft_id, length(:responsePrefix) + 1)
+            OR h.id = substr(d.draft_id, length(:responsePrefix) + 1)
+        LEFT JOIN handover_acknowledgements s ON s.handover_client_id = h.client_id AND s.party = 'sender'
+        """,
+    )
+    abstract fun observeAllDrafts(responsePrefix: String): Flow<List<DraftWithHandover>>
+
     @Upsert
     abstract suspend fun upsertDraft(draft: HandoverDraftEntity)
 

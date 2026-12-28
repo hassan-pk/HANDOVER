@@ -12,6 +12,7 @@ import com.handover.core.model.HandoverAcknowledgement
 import com.handover.core.model.HandoverDetails
 import com.handover.core.model.HandoverStatus
 import com.handover.core.model.PartyRole
+import com.handover.core.model.ResponseDraft
 import com.handover.core.model.SyncState
 import com.handover.core.testing.MainDispatcherRule
 import com.handover.core.testing.data.FakeHandoverRepository
@@ -54,6 +55,17 @@ class RespondViewModelTest {
         RespondViewModel(SavedStateHandle(mapOf(RespondViewModel.HANDOVER_KEY_ARG to "h1")), repository).also { vm ->
             backgroundScope.launch(UnconfinedTestDispatcher(testScheduler)) { vm.uiState.collect {} }
         }
+
+    /** What core:data takes for an answer nobody has touched (UnfinishedHandovers). */
+    @Test
+    fun `an answer that was only opened is saved as everything received as sent`() = runTest {
+        repository.handovers.value = listOf(details())
+        viewModel()
+        assertEquals(
+            ResponseDraft("h1", AssetCondition.Fair, mapOf("acc-1" to 1, "acc-2" to 0), emptyList(), emptyList(), notes = "", step = 0),
+            repository.responseDrafts.getValue("h1"),
+        )
+    }
 
     @Test
     fun `the fast path confirms what the sender recorded`() = runTest {
