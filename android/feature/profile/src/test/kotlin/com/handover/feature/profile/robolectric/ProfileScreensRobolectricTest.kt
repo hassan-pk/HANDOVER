@@ -43,6 +43,14 @@ class ProfileScreensRobolectricTest : ScreenTest() {
     fun signOutWithUnsentRecords() = draw("sign-out", dialog = true) { SignOutDialog(waiting = 2, refused = 1, onSignOut = {}, onDismiss = {}) }
 
     @Test
+    fun signOutWithAnUnfinishedHandover() =
+        draw("sign-out-unfinished", dialog = true) { SignOutDialog(waiting = 0, refused = 0, unfinished = 1, onSignOut = {}, onDismiss = {}) }
+
+    @Test
+    fun signOutWithBoth() =
+        draw("sign-out-both", dialog = true) { SignOutDialog(waiting = 2, refused = 1, unfinished = 1, onSignOut = {}, onDismiss = {}) }
+
+    @Test
     fun editName() = draw("edit-name", dialog = true) { NameDialog(NameEditState(), TextFieldState("Omar Said"), onSave = {}, onDismiss = {}) }
 
     @Test
@@ -76,6 +84,17 @@ class ProfileScreensRobolectricTest : ScreenTest() {
                 TextFieldState(), false, "handover.example", {}, {}, {}, unsentCount = 3,
             )
         }
-        compose.onNodeWithText("3 records on this phone never reached the server.", substring = true).assertExists()
+        compose.onNodeWithText("3 records on this phone never reached the server. They are not kept", substring = true).assertExists()
+    }
+
+    @Test
+    fun deleteAccountWithUnfinishedHandovers() {
+        draw("delete-account-unfinished") {
+            DeleteAccountScreen(
+                DeleteAccountUiState(isLoading = false, preflight = DeletionPreflight(true, false, emptyList(), emptyList(), 0, 0)),
+                TextFieldState(), false, "handover.example", {}, {}, {}, unsentCount = 1, unfinishedCount = 1,
+            )
+        }
+        compose.onNodeWithText("1 record on this phone never reached the server. 1 handover is unfinished. They are not kept", substring = true).assertExists()
     }
 }

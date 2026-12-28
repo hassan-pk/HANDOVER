@@ -1,6 +1,7 @@
 package com.handover.core.data.auth
 
 import com.handover.core.data.LocalSessionData
+import com.handover.core.data.handover.UnfinishedHandovers
 import com.handover.core.data.preferences.LocalOwnerStore
 import com.handover.core.database.StoredAccounts
 import com.handover.core.database.outbox.OutboxDao
@@ -15,7 +16,6 @@ import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.emitAll
 import kotlinx.coroutines.flow.first
-import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.transformLatest
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
@@ -34,6 +34,7 @@ internal class LocalDataOwner @Inject constructor(
     private val store: LocalOwnerStore,
     private val accounts: StoredAccounts,
     private val outboxDao: OutboxDao,
+    private val unfinishedHandovers: UnfinishedHandovers,
     private val localData: Provider<LocalSessionData>,
 ) : SessionOwner {
 
@@ -60,18 +61,18 @@ internal class LocalDataOwner @Inject constructor(
                 } else {
                     emit(SessionState.Loading)
                     // A new owner is stored, which starts this over.
-                    if (!moveIn(session.userId)) emitAll(unsentRecords().map(SessionState::OtherAccount))
+                    if (!moveIn(session.userId)) emitAll(workLeft())
                 }
             }
         }.distinctUntilChanged()
 
     override suspend fun isOwner(userId: String): Boolean = identify(signedIn = userId) == userId
 
-    /** [userId] becomes the owner, unless there is unsent work of another account. Returns whether that is so. */
+    /** [userId] becomes the owner, unless work of another account is left: unsent records or unfinished handovers. Returns whether that is so. */
     private suspend fun moveIn(userId: String): Boolean = changing.withLock {
         when {
             isOwner(userId) -> true
-            unsentRecords().first() > 0 -> false
+            hasWorkLeft() -> false
             else -> {
                 replaceOwner(userId)
                 true
@@ -79,7 +80,7 @@ internal class LocalDataOwner @Inject constructor(
         }
     }
 
-    /** Deletes what another account left here, unsent work included. */
+    /** Deletes what another account left here, unsent and unfinished work included. */
     suspend fun deleteOthersDataFor(userId: String) = changing.withLock {
         if (!isOwner(userId)) replaceOwner(userId)
     }
@@ -105,14 +106,20 @@ internal class LocalDataOwner @Inject constructor(
             val owner = when {
                 signedIn in stored -> signedIn
                 stored.size == 1 -> stored.single()
-                stored.isNotEmpty() || unsentRecords().first() > 0 -> UNKNOWN
+                stored.isNotEmpty() || hasWorkLeft() -> UNKNOWN
                 else -> signedIn
             }
             owner?.also { store.setLocalDataOwner(it) }
         }
     }
 
-    private fun unsentRecords(): Flow<Int> = outboxDao.observeUnsentRecords(organizationId = null).map { it.waiting + it.refused }
+    /** What would be lost with the data on this device. */
+    private fun workLeft(): Flow<SessionState.OtherAccount> =
+        combine(outboxDao.observeUnsentRecords(organizationId = null), unfinishedHandovers.observeAll()) { records, unfinished ->
+            SessionState.OtherAccount(records.waiting + records.refused, unfinished)
+        }
+
+    private suspend fun hasWorkLeft(): Boolean = workLeft().first().let { it.unsentRecords > 0 || it.unfinished > 0 }
 
     private companion object {
         /** Someone, but nobody can say who: nobody's id. */

@@ -92,6 +92,8 @@ merged; the app is in device testing with optimized preview builds.
 - Offline work is never stuck: editing a refused change corrects and resends it, changes that do not build on
   a refused one are sent, and discarding drops nothing until the server's version has been read.
 - Signing out and deleting the account warn when records on the phone never reached the server.
+- Unfinished handovers and answers are no longer deleted without a question when someone else signs in on the phone,
+  and signing out or deleting the account says how many there are.
 - Unsent and refused handovers were called "Waiting for response".
 - The handover wizard crashed when there was nobody to hand to.
 - "Handover sent" and "on record" appear only after the server has confirmed; before, the page says "Saved on this

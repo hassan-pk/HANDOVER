@@ -40,6 +40,7 @@ import com.handover.core.model.DeletionBlockerCode
 import com.handover.core.model.DeletionPreflight
 import com.handover.core.ui.FormScreen
 import com.handover.core.ui.MessageBanner
+import com.handover.core.ui.R as CoreUiR
 import com.handover.core.ui.message
 import com.handover.feature.profile.R
 import kotlinx.serialization.Serializable
@@ -64,7 +65,8 @@ internal fun DeleteAccountRoute(onBack: () -> Unit, viewModel: DeleteAccountView
         onDelete = viewModel::delete,
         onReload = viewModel::loadPreflight,
         onBack = onBack,
-        unsentCount = unsent.waiting + unsent.refused,
+        unsentCount = unsent.records,
+        unfinishedCount = unsent.unfinished,
     )
 }
 
@@ -78,6 +80,7 @@ internal fun DeleteAccountScreen(
     onReload: () -> Unit,
     onBack: () -> Unit,
     unsentCount: Int = 0,
+    unfinishedCount: Int = 0,
 ) {
     FormScreen(heading = stringResource(R.string.delete_title), onBack = onBack) {
         val preflight = uiState.preflight
@@ -92,7 +95,7 @@ internal fun DeleteAccountScreen(
                 HoButton(stringResource(R.string.delete_try_again), onReload)
             }
             uiState.isBlocked -> Blocked(uiState, webHost, onReload)
-            preflight != null -> ReadyToDelete(uiState, preflight, unsentCount, confirmation, isConfirmed, onDelete)
+            preflight != null -> ReadyToDelete(uiState, preflight, unsentCount, unfinishedCount, confirmation, isConfirmed, onDelete)
         }
     }
 }
@@ -140,6 +143,7 @@ private fun ReadyToDelete(
     uiState: DeleteAccountUiState,
     preflight: DeletionPreflight,
     unsentCount: Int,
+    unfinishedCount: Int,
     confirmation: TextFieldState,
     isConfirmed: Boolean,
     onDelete: () -> Unit,
@@ -161,7 +165,15 @@ private fun ReadyToDelete(
     SectionHeader(stringResource(R.string.delete_what_is_kept))
     Bullet(stringResource(R.string.delete_kept_records))
 
-    if (unsentCount > 0) MessageBanner(pluralStringResource(R.plurals.delete_unsent, unsentCount, unsentCount))
+    if (unsentCount + unfinishedCount > 0) {
+        MessageBanner(
+            listOfNotNull(
+                if (unsentCount > 0) pluralStringResource(R.plurals.delete_unsent, unsentCount, unsentCount) else null,
+                if (unfinishedCount > 0) pluralStringResource(CoreUiR.plurals.sign_out_unfinished, unfinishedCount, unfinishedCount) else null,
+                pluralStringResource(R.plurals.delete_loss, unsentCount + unfinishedCount),
+            ).joinToString(" "),
+        )
+    }
     if (uiState.isIncomplete) {
         MessageBanner(stringResource(R.string.delete_incomplete))
     } else {

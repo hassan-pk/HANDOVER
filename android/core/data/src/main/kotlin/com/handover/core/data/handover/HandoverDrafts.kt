@@ -18,8 +18,10 @@ internal object DraftKinds {
     const val CREATE = "create"
     const val RESPOND = "respond"
 
+    const val RESPONSE_PREFIX = "respond:"
+
     /** A receiver has at most one response draft per handover. */
-    fun responseDraftId(handoverKey: String) = "respond:$handoverKey"
+    fun responseDraftId(handoverKey: String) = RESPONSE_PREFIX + handoverKey
 }
 
 @Serializable

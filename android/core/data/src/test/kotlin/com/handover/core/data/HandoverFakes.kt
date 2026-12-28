@@ -10,6 +10,7 @@ import com.handover.core.data.handover.HandoverPullSyncer
 import com.handover.core.database.TransactionRunner
 import com.handover.core.database.asset.RowSyncState
 import com.handover.core.database.handover.AssetAssignmentEntity
+import com.handover.core.database.handover.DraftWithHandover
 import com.handover.core.database.handover.HandoverAccessoryEntity
 import com.handover.core.database.handover.HandoverAcknowledgementEntity
 import com.handover.core.database.handover.HandoverDao
@@ -206,6 +207,18 @@ internal class FakeHandoverDao : HandoverDao() {
 
     override suspend fun getDrafts(organizationId: String, kind: String): List<HandoverDraftEntity> =
         drafts.value.values.filter { it.organizationId == organizationId && it.kind == kind }.sortedByDescending { it.updatedAt }
+
+    override fun observeAllDrafts(responsePrefix: String): Flow<List<DraftWithHandover>> = drafts.map { all ->
+        all.values.map { draft ->
+            val key = draft.draftId.removePrefix(responsePrefix)
+            val handover = handovers.value.values.firstOrNull { it.clientId == key || it.id == key }
+            DraftWithHandover(
+                draft.kind, draft.state, handover?.clientId, handover?.status, handover?.expiresAt,
+                acknowledgements.value.values.firstOrNull { it.handoverClientId == handover?.clientId && it.party == "sender" }?.condition,
+                accessories.value.values.filter { it.handoverClientId == handover?.clientId },
+            )
+        }
+    }
 
     override suspend fun upsertDraft(draft: HandoverDraftEntity) {
         drafts.value += draft.draftId to draft

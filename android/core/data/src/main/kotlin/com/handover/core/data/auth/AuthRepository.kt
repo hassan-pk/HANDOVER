@@ -14,9 +14,9 @@ sealed interface SessionState {
 
     /**
      * Someone signed in, but this device still holds [unsentRecords] records of another account that
-     * never reached the server. Until [OtherAccountData] has settled it, there is nothing to show or send.
+     * never reached the server, and [unfinished] handovers it began and did not submit. Until [OtherAccountData] has settled it, there is nothing to show or send.
      */
-    data class OtherAccount(val unsentRecords: Int) : SessionState
+    data class OtherAccount(val unsentRecords: Int, val unfinished: Int = 0) : SessionState
 }
 
 enum class SignUpResult {

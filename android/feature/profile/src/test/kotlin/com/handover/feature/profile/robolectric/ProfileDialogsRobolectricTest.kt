@@ -62,6 +62,24 @@ class ProfileDialogsRobolectricTest {
     }
 
     @Test
+    fun oneUnfinishedHandoverIsNamed() {
+        show(UnsentWork(unfinished = 1))
+        compose.onNodeWithText("Sign out").performScrollTo().performClick()
+        compose.onNodeWithText("Sign out and lose 1 unfinished handover?").assertIsDisplayed()
+        compose.onNodeWithText("1 handover is unfinished. It is only on this phone. Signing out deletes it for good.").assertIsDisplayed()
+        compose.onNodeWithText("Sign out and delete it").performClick()
+        assertEquals(1, signOuts)
+    }
+
+    @Test
+    fun recordsAndUnfinishedHandoversAreToldApart() {
+        show(UnsentWork(waiting = 1, unfinished = 2))
+        compose.onNodeWithText("Sign out").performScrollTo().performClick()
+        compose.onNodeWithText("Sign out and lose 1 record and 2 unfinished handovers?").assertIsDisplayed()
+        compose.onNodeWithText("1 record hasn’t been sent yet. 2 handovers are unfinished. They are only on this phone.", substring = true).assertIsDisplayed()
+    }
+
+    @Test
     fun withoutUnsentRecordsTheQuestionIsShort() {
         show(UnsentWork())
         compose.onNodeWithText("Sign out").performScrollTo().performClick()

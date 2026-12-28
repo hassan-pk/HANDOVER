@@ -7,11 +7,14 @@ import com.handover.core.data.auth.DefaultAuthRepository
 import com.handover.core.data.auth.LocalDataOwner
 import com.handover.core.data.auth.SessionState
 import com.handover.core.data.auth.SignUpResult
+import com.handover.core.data.handover.UnfinishedHandovers
 import com.handover.core.database.outbox.UnsentRecords
 import com.handover.core.network.NetworkConfig
 import com.handover.core.network.remote.RemoteSession
+import com.handover.core.testing.FakeClock
 import kotlinx.coroutines.flow.flowOf
 import kotlinx.coroutines.test.runTest
+import kotlinx.serialization.json.Json
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNull
 import org.junit.Test
@@ -21,7 +24,7 @@ class DefaultAuthRepositoryTest {
     private val remote = FakeAuthRemote()
     private val local = FakeLocalSessionData()
     private val outbox = FakeOutboxDao().apply { unsentRecords = flowOf(UnsentRecords(waiting = 0, refused = 0)) }
-    private val owner = LocalDataOwner(FakeLocalOwnerStore(), { emptySet() }, outbox, { local })
+    private val owner = LocalDataOwner(FakeLocalOwnerStore(), { emptySet() }, outbox, UnfinishedHandovers(FakeHandoverDao(), Json, FakeClock()), { local })
     private fun repository(googleClientId: String = "web-id") =
         DefaultAuthRepository(remote, owner, NetworkConfig("https://x.supabase.co", "anon", googleClientId))
 

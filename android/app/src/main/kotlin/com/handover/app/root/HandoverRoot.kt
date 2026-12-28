@@ -94,7 +94,7 @@ fun HandoverRoot(viewModel: AppViewModel) {
                     onRegisterOpened = { openRegister = false },
                 )
                 RootPart.OtherAccount -> (screen.state as? RootState.OtherAccount)?.let {
-                    OtherAccountScreen(it.unsentRecords, isSettlingAccount, viewModel::useOtherAccount, viewModel::deleteOtherAccountData)
+                    OtherAccountScreen(it.unsentRecords, it.unfinished, isSettlingAccount, viewModel::useOtherAccount, viewModel::deleteOtherAccountData)
                 }
                 RootPart.PasswordRecovery -> SetNewPasswordRoute(
                     onDone = viewModel::onPasswordRecoveryFinished,
@@ -172,7 +172,7 @@ internal fun LoadFailed(state: RootState.LoadFailed, unsent: UnsentWork, onRetry
     }
     if (confirmSignOut) {
         SignOutDialog(
-            unsent.waiting, unsent.refused, unsent.unexplained,
+            unsent.waiting, unsent.refused, unsent.unexplained, unsent.unfinished,
             onSignOut = {
                 confirmSignOut = false
                 onSignOut()

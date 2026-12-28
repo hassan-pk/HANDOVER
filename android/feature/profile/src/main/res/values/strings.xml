@@ -45,8 +45,12 @@
     <string name="delete_what_is_kept">What is kept</string>
     <string name="delete_kept_records">Completed handover records you took part in, including confirmations, photos, signatures and receipts, stay with each organization as its records and show you as “Deleted user”.</string>
     <plurals name="delete_unsent">
-        <item quantity="one">%1$d record on this phone never reached the server. It is not kept: deleting your account deletes it.</item>
-        <item quantity="other">%1$d records on this phone never reached the server. They are not kept: deleting your account deletes them.</item>
+        <item quantity="one">%1$d record on this phone never reached the server.</item>
+        <item quantity="other">%1$d records on this phone never reached the server.</item>
+    </plurals>
+    <plurals name="delete_loss">
+        <item quantity="one">It is not kept: deleting your account deletes it.</item>
+        <item quantity="other">They are not kept: deleting your account deletes them.</item>
     </plurals>
     <string name="delete_confirm_label">Type DELETE to confirm</string>
     <string name="delete_confirm_hint">This can’t be undone.</string>

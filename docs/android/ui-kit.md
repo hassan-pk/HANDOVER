@@ -122,7 +122,7 @@ screens instead of calling the `NavController`: a double tap then opens one scre
 
 ### SignOutDialog
 
-`SignOutDialog(waiting, refused, onSignOut, onDismiss)` says how many records would be lost. Use it for every
+`SignOutDialog(waiting, refused, unexplained, unfinished, onSignOut, onDismiss)` says how many records and unfinished handovers would be lost. Use it for every
 sign-out, with the counts of `UnsentWorkRepository.observeAll()`.
 
 ### RefreshNote and BottomActions

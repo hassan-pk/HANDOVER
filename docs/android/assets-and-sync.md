@@ -54,9 +54,10 @@ on working; queued work waits. Calls in the user's name go through a client that
 
 The data on a phone belongs to one account (`LocalDataOwner`). Only that person counts as signed in, and only their
 session gets a token for a request, so nobody else sees, changes or sends it. A session can end without a sign-out,
-which keeps the data for its owner. When someone else then signs in, data without unsent work is cleared. If
-unsent records are left, one page (`OtherAccountScreen`) says how many, without saying whose: the person signs out so
-that the other account can send them, or deletes them after a second question. Data of an earlier version without an
+which keeps the data for its owner. When someone else then signs in, data without unsent or unfinished work is
+cleared. If unsent records or unfinished handovers are left, one page (`OtherAccountScreen`) says how many of each,
+without saying whose: the person signs out so that the other account can go on with them, or deletes them after a
+second question. Data of an earlier version without an
 owner is assigned from the accounts stored on the phone.
 
 ## Push (`OutboxProcessor`, `OutboxWorker`)
@@ -99,7 +100,10 @@ Captured photos are processed into the cache by `ImageProcessor`, copied to `fil
 they are queued, and moved to `files/asset-photos/<storage path>` once the server confirms them.
 Sign-out (and account deletion) cancels all sync work and deletes those files with the database.
 `UnsentWorkRepository` counts what never reached the server; every sign-out warns with `SignOutDialog` when that
-is not zero, across all organizations on the device.
+is not zero, across all organizations on the device. For signing out it also counts what was begun and not submitted
+(`UnfinishedHandovers`, from `handover_drafts`): a handover once its asset is chosen, an answer once it differs from
+“all as sent” and while its handover can still be answered. Drafts are saved as soon as a screen opens, so untouched ones do not count.
+They are never part of “Not sent yet”. The asset form is kept only in the screen's saved state and is not counted.
 
 WorkManager uses `HandoverWorkerFactory`; the app disables the default initializer and provides
 the configuration from `HandoverApplication`.

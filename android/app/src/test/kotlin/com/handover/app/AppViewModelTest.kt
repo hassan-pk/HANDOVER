@@ -117,9 +117,9 @@ class AppViewModelTest {
         organizations.memberships.value = listOf(membership())
         val vm = viewModel()
         vm.onDeepLink(DeepLink.AuthCallback(isPasswordRecovery = true, errorCode = null))
-        auth.session.value = SessionState.OtherAccount(3)
+        auth.session.value = SessionState.OtherAccount(3, unfinished = 1)
 
-        assertEquals(RootState.OtherAccount(3), vm.uiState.value)
+        assertEquals(RootState.OtherAccount(3, unfinished = 1), vm.uiState.value)
         assertEquals("nothing is synced", 0, sync.pushes + sync.pulls)
         assertEquals(0, organizations.refreshCount)
 

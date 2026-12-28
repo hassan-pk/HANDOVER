@@ -10,7 +10,7 @@ interface OtherAccountData {
     /** Signs out the person who just signed in. What the other account left on this device stays. */
     suspend fun keepAndSignOut()
 
-    /** Deletes what the other account left on this device, unsent records included. The signed-in person goes on. */
+    /** Deletes what the other account left on this device, unsent records and unfinished handovers included. The signed-in person goes on. */
     suspend fun delete()
 }
 
