@@ -7,7 +7,7 @@
 [![Web CI](https://github.com/hassan-pk/handover/actions/workflows/web.yml/badge.svg)](https://github.com/hassan-pk/handover/actions/workflows/web.yml)
 [![Android E2E](https://github.com/hassan-pk/handover/actions/workflows/android-e2e.yml/badge.svg)](https://github.com/hassan-pk/handover/actions/workflows/android-e2e.yml)
 [![License: MIT](https://img.shields.io/badge/license-MIT-blue.svg)](LICENSE)
-[![Kotlin](https://img.shields.io/badge/Kotlin-2.4-7F52FF.svg?logo=kotlin&logoColor=white)](https://kotlinlang.org)
+[![Kotlin](https://img.shields.io/badge/Kotlin-2.5-7F52FF.svg?logo=kotlin&logoColor=white)](https://kotlinlang.org)
 [![minSdk 26](https://img.shields.io/badge/minSdk-26-3DDC84.svg?logo=android&logoColor=white)](https://developer.android.com/about/versions/oreo)
 
 Handover is an Android app with a Supabase backend that records every transfer of a physical item
@@ -39,12 +39,13 @@ Typical uses:
 | Invitations: emailed link, web landing page, one-step join (set a password and you're in), App Links | Done; emails need an email provider ([setup](docs/ops/email.md)) |
 | Asset register with photos, QR labels (share and print) and an in-app QR scanner | Done |
 | Handover engine: issue, transfer, return; receiver accepts or rejects; conflicts and expiry | Done |
-| Handover flows in the app: inspection, condition, photos, notes | Done |
+| Handover flows in the app: inspection, condition, photos, notes, problems, drawn or typed signature | Done |
 | Server-generated PDF receipts with a SHA-256 hash; asset history | Done |
 | Offline-first: Room database, outbox with idempotent `client_id`, background sync | Done |
 | Web dashboard: assets, handovers, team, reports, import/export, branding, labels | Done ([live](https://handover-web-brown.vercel.app)) |
 | Account deletion (keeps the ledger, anonymizes the person) | Done |
-| Physically based motion system and liquid "Add asset" button | Done ([docs](docs/android/motion.md)) |
+| App design in light and dark, large text, screen reader support | Done ([UI kit](docs/android/ui-kit.md)) |
+| Physically based motion system, with a reduced-motion mode | Done ([docs](docs/android/motion.md)) |
 | Push notifications | Server side built; the Android app does not receive push yet. |
 | Paid plans with Google Play Billing | Built; needs a Play Console account to deploy |
 
@@ -107,7 +108,7 @@ A concise overview is in [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md); the full 
 | Build | Gradle (Kotlin DSL), version catalog, convention plugins in `build-logic` |
 | Android | minSdk 26, compileSdk/targetSdk 37 |
 | Backend | Supabase: PostgreSQL, row-level security, Auth, Storage, Edge Functions |
-| Testing | JUnit 4, Turbine, kotlinx-coroutines-test, AndroidX Test; pgTAP for the database |
+| Testing | JUnit 4, Turbine, kotlinx-coroutines-test, Robolectric, AndroidX Test, Maestro; pgTAP for the database |
 | CI | GitHub Actions |
 
 ## Repository layout
@@ -140,8 +141,8 @@ handover/
 | `app` | Application, activity, navigation, dependency wiring |
 | `core:model` | Domain models and enums (pure Kotlin) |
 | `core:common` | Errors (`AppError`, `RuleCode`), `Outcome`, dispatchers, clock and ID generation |
-| `core:designsystem` | Theme, components and the motion system (springs, transitions, liquid FAB) |
-| `core:ui` | Shared screen pieces: error messages, confirmation mark, receipt status |
+| `core:designsystem` | Theme, components and the motion system (springs, transitions) |
+| `core:ui` | Shared screen pieces: handover thread, printed receipt, signature pad, condition scale, messages |
 | `core:database` | Room database: entities, DAOs, outbox, sync cursors, migrations |
 | `core:network` | Supabase client, remote data sources and error mapping |
 | `core:data` | Repositories, outbox processing, pull sync, WorkManager scheduling |

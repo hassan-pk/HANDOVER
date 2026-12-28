@@ -26,6 +26,8 @@ merged; the app is in device testing with optimized preview builds.
   "Could not be sent" with Retry when it failed for another reason.
 - "Get started" at the end of the introduction opens "Create your account"; "Skip" still opens sign-in.
 - After sign-up the app no longer claims that an email was sent when the address may already have an account.
+- Dependencies: Kotlin 2.5.0, KSP 2.3.16, Ktor 3.6.3, ZXing 3.6.0, AndroidX Core 1.20.0 and new major versions of
+  the GitHub Actions, with the open-source Gradle cache.
 - The push notification status is corrected: only the server side exists; the Android app does not receive push yet.
 
 ### Added
@@ -34,7 +36,7 @@ merged; the app is in device testing with optimized preview builds.
   many assets a filter shows, and whom to ask for an item.
 - **Handovers:** search over asset, tag, serial number, person and receipt number; deadlines, receipt numbers and open
   problems in the list; a strip of times on the receipt.
-- **Signature:** type your full name instead of drawing. The receipt PDF labels both "Signature" (not deployed yet).
+- **Signature:** type your full name instead of drawing. The receipt PDF labels both "Signature".
 - A condition worse than the sender recorded is reported as a problem automatically.
 - A signature is removed, and the page says so, when something it stood for changes after signing.
 - **Cancel handover** also works before it is sent.

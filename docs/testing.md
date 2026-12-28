@@ -246,41 +246,23 @@ With an emulator running and the app installed (as above), an agent can inspect 
 to find the exact texts to select, try steps interactively, and then write them down as a flow in
 `.maestro/flows`. The flow file in the repository, run by CI, remains the test of record.
 
-## Status on 2026-12-11 (before the redesign)
+## Status on 2026-12-26
 
+Run [51889659017](https://github.com/hassan-pk/HANDOVER/actions/runs/51889659017) on `main` (commit `1345355`), with the
+preview (R8) build: 37 passed, 0 failed, 1 not run.
 
-Run [48889407883](https://github.com/hassan-pk/HANDOVER/actions/runs/48889407883) on `claude/e2e-ci`
-(commit `c87f80a`), 2026-12-11. Emulator: API 34 `google_apis` x86_64, `pixel_6`.
+| Suite | Result |
+|---|---|
+| Maestro | 18 of 18 flows PASSED |
+| Instrumented (`core:database`) | 11 of 11 PASSED |
+| Backend checks (receipts, account deletion) | 8 of 8 PASSED |
+| QR scan with the real camera | NOT RUN: the emulator camera cannot see a label |
 
-| Suite | Test / flow | `main` (this commit) | `m4-preview` (`claude/m4-android@9ccc321`) |
-|---|---|---|---|
-| Instrumented (`core:database`) | `AssetDaoTest` (2), `OutboxDaoTest` (4), `MigrationTest` 1→2, 2→3, all migrations | PASSED (9/9) | PASSED (10/10, includes `migrate3To4…`) |
-| Maestro | `01_registration` | PASSED | PASSED |
-| Maestro | `02_organization_setup` | PASSED | PASSED |
-| Maestro | `03_invite_join` | PASSED | PASSED |
-| Maestro | `04_asset_creation` | PASSED | PASSED |
-| Maestro | `05_qr_deep_link` | PASSED | PASSED |
-| Maestro | `06_handover_initiation` | NOT RUN: feature not merged | PASSED |
-| Maestro | `07_receiver_acceptance` | NOT RUN: feature not merged | PASSED |
-| Maestro | `08_rejection` | NOT RUN: feature not merged | PASSED |
-| Maestro | `09_return` | NOT RUN: feature not merged | PASSED |
-| Maestro | `10_receipt_generation` | NOT RUN: feature not merged | PASSED |
-| Maestro | `11_offline_asset` | PASSED | PASSED |
-| Maestro | `12_duplicate_submission` | PASSED | PASSED |
-| Maestro | `13_member_permissions` | PASSED | PASSED |
-| Maestro | `14_conflicting_handovers` | NOT RUN: feature not merged | PASSED |
-| Maestro | `15_accessibility_labels` | **FAILED** (app issue 1) | **FAILED** (app issue 1) |
-| Maestro | `16_timezone_default` | **FAILED** (app issue 2) | **FAILED** (app issue 2) |
-| Manual only | QR scan with the real camera | NOT RUN: emulator camera cannot see a label | NOT RUN: same |
-| Backend | `receipt_for_completed_handover` | PASSED | PASSED |
-| Backend | `receipt_pdf_hash_matches` | PASSED | PASSED |
-| Backend | `receipt_for_rejected_handover` | PASSED | PASSED |
-| Backend | `delete_account_edge_function` | PASSED | PASSED |
+Not covered by any automated run on a device: a login that expires while offline, a second person signing in
+on the same phone, updating an installed older version, and the release workflow. The first two have unit
+tests with the real login library.
 
-The job is red because of the two app issues below; the flows that find them are left failing on
-purpose. Every other flow and test passed in both variants.
-
-## Known app issues (found by the E2E suite)
+## App issues found by the E2E suite
 
 1. **"Add asset" button has no accessibility label.** Fixed: the button was replaced in the redesign and
    the flow finds it by name. As found: Assets tab, signed in as a manager: the
@@ -292,7 +274,7 @@ purpose. Every other flow and test passed in both variants.
    `feature/assets/.../list/AssetsListScreen.kt` (`ExtendedFloatingActionButton` with
    `text = { Text(stringResource(R.string.assets_add)) }`). Observed on API 34 with animations
    disabled.
-2. **Organization form pre-fills a time zone it then rejects.** Organization setup › Create an
+2. **Organization form pre-fills a time zone it then rejects.** Fixed; flow 16 passes. As found: Organization setup › Create an
    organization on a device whose zone is `Etc/UTC` (the CI emulator): the Time zone field is
    pre-filled with `Etc/UTC` (`ZoneId.systemDefault()`), and "Create organization" fails with
    "Choose a time zone from the list." because `TimeZones.all` drops every `Etc/*` id.
