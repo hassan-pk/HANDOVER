@@ -1,0 +1,82 @@
+.stacked-table tbody tr {
+  border-top: 1px solid var(--color-line);
+}
+
+@container (min-width: 48rem) {
+  .stacked-table {
+    min-width: var(--table-min);
+  }
+}
+
+@container (max-width: 47.99rem) {
+  .stacked-table,
+  .stacked-table tbody,
+  .stacked-table tr {
+    display: block;
+  }
+  .stacked-table thead {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+    clip-path: inset(50%);
+  }
+  .stacked-table tr {
+    position: relative;
+    padding: 0.875rem 1.25rem;
+  }
+  .stacked-table td,
+  .stacked-table tbody th {
+    display: flow-root;
+    max-width: none;
+    padding: 0.25rem 0;
+    text-align: right;
+    white-space: normal;
+    overflow-wrap: anywhere;
+  }
+  .stacked-table td::before,
+  .stacked-table tbody th::before {
+    content: attr(data-label);
+    float: left;
+    margin-right: 1rem;
+    color: var(--color-ink-muted);
+    text-align: left;
+  }
+  /* The name of the row: its own line, without the column name. */
+  .stacked-table :is(td, th):first-child,
+  .stacked-table .stack-title {
+    padding-bottom: 0.375rem;
+    font-size: 1.0625rem;
+    text-align: left;
+  }
+  .stacked-table :is(td, th):first-child::before,
+  .stacked-table .stack-title::before,
+  .stacked-table [data-label='']::before {
+    content: none;
+  }
+  /* A box to tick sits in the corner of its row. */
+  .stacked-table .stack-check {
+    position: absolute;
+    top: 0.5rem;
+    right: 0.75rem;
+    width: auto;
+    padding: 0;
+  }
+  .stacked-table .stack-check ~ .stack-title {
+    padding-right: 2.5rem;
+  }
+}
+
+/* Enough room for two values next to each other, e.g. on a tablet. */
+@container (min-width: 36rem) and (max-width: 47.99rem) {
+  .stacked-table tr {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    column-gap: 2.5rem;
+    padding-inline: 1.75rem;
+  }
+  .stacked-table :is(td, th):first-child,
+  .stacked-table .stack-title {
+    grid-column: 1 / -1;
+  }
+}

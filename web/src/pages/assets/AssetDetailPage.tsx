@@ -44,7 +44,7 @@ export default function AssetDetailPage() {
   if (asset.isPending) {
     return (
       <div className="flex justify-center py-24 text-brand-600">
-        <Spinner size="lg" label="Loading asset" />
+        <Spinner size="lg" label="Loading item" />
       </div>
     );
   }
@@ -52,10 +52,10 @@ export default function AssetDetailPage() {
   if (!asset.data) {
     return (
       <EmptyState
-        title="Asset not found"
+        title="Item not found"
         action={
-          <Link to="/assets" className={buttonClasses('secondary')}>
-            Back to assets
+          <Link to="/items" className={buttonClasses('secondary')}>
+            Back to items
           </Link>
         }
       >
@@ -109,11 +109,11 @@ function AssetDetail({ asset }: { asset: AssetRow }) {
       <PageHeader
         back={
           <Link
-            to="/assets"
-            className="inline-flex items-center gap-1 text-sm font-medium text-brand-700 hover:underline"
+            to="/items"
+            className="-ml-1 inline-flex min-h-11 items-center gap-1 font-semibold text-blue hover:text-blue-deep"
           >
             <Icon name="chevronLeft" className="size-4" />
-            Assets
+            Items
           </Link>
         }
         title={
@@ -125,7 +125,7 @@ function AssetDetail({ asset }: { asset: AssetRow }) {
         }
         description={
           <>
-            <span className="font-mono">{asset.asset_tag}</span> · {asset.category}
+            {asset.asset_tag} · {asset.category}
           </>
         }
         actions={
@@ -137,7 +137,7 @@ function AssetDetail({ asset }: { asset: AssetRow }) {
             {canManage && (
               <>
                 {!archived && (
-                  <Link to={`/assets/${asset.id}/edit`} className={buttonClasses('secondary')}>
+                  <Link to={`/items/${asset.id}/edit`} className={buttonClasses('secondary')}>
                     <Icon name="edit" className="size-4" />
                     Edit
                   </Link>
@@ -173,7 +173,7 @@ function AssetDetail({ asset }: { asset: AssetRow }) {
         {archive.isError && <ErrorAlert error={archive.error} />}
         {rotate.isError && <ErrorAlert error={rotate.error} />}
         {archived && (
-          <Alert tone="warning" title="This asset is archived">
+          <Alert tone="warning" title="This item is archived">
             It no longer counts toward your plan and can’t be handed over.
             {canManage && ' Restore it to track it again.'}
           </Alert>
@@ -184,9 +184,7 @@ function AssetDetail({ asset }: { asset: AssetRow }) {
         <div className="space-y-6">
           <Card title="Details">
             <dl className="grid gap-x-6 gap-y-4 sm:grid-cols-2">
-              <Detail label="Asset tag" mono>
-                {asset.asset_tag}
-              </Detail>
+              <Detail label="Tag">{asset.asset_tag}</Detail>
               <Detail label="Category">{asset.category}</Detail>
               <Detail label="Brand">{asset.brand}</Detail>
               <Detail label="Model">{asset.model}</Detail>
@@ -205,8 +203,10 @@ function AssetDetail({ asset }: { asset: AssetRow }) {
               <Detail label="Last updated">{formatDateTime(asset.updated_at)}</Detail>
               {asset.description && (
                 <div className="sm:col-span-2">
-                  <dt className="text-xs font-medium text-ink-muted">Description</dt>
-                  <dd className="mt-1 text-sm whitespace-pre-line text-ink">{asset.description}</dd>
+                  <dt className="text-sm font-medium text-ink-muted">Description</dt>
+                  <dd className="mt-1 text-[15px] whitespace-pre-line text-ink">
+                    {asset.description}
+                  </dd>
                 </div>
               )}
             </dl>
@@ -227,7 +227,7 @@ function AssetDetail({ asset }: { asset: AssetRow }) {
                   className="size-40"
                 />
               </div>
-              <p className="font-mono text-xs text-ink-muted">{asset.asset_tag}</p>
+              <p className="text-sm text-ink-muted">{asset.asset_tag}</p>
             </div>
             {pngError != null && (
               <div className="mt-3">
@@ -275,7 +275,7 @@ function AssetDetail({ asset }: { asset: AssetRow }) {
             {
               onSuccess: () => {
                 setConfirm(null);
-                setNotice(archived ? 'Asset restored.' : 'Asset archived.');
+                setNotice(archived ? 'Item restored.' : 'Item archived.');
               },
               onError: () => setConfirm(null),
             },
@@ -283,10 +283,10 @@ function AssetDetail({ asset }: { asset: AssetRow }) {
         }
       >
         {archived ? (
-          <p>The asset becomes active again and counts toward your plan’s asset limit.</p>
+          <p>The item becomes active again and counts toward your plan’s item limit.</p>
         ) : (
           <p>
-            Archived assets are hidden from lists and can’t be handed over. Their history is kept,
+            Archived items are hidden from lists and can’t be handed over. Their history is kept,
             and you can restore them later.
           </p>
         )}
@@ -311,9 +311,9 @@ function AssetDetail({ asset }: { asset: AssetRow }) {
       >
         <p>
           <strong className="text-ink">
-            Labels already printed for this asset will stop working immediately.
+            Labels already printed for this item will stop working immediately.
           </strong>{' '}
-          Scanning them will show “asset not found”.
+          Scanning them will show “item not found”.
         </p>
         <p>
           Do this when a label was lost, copied or shared outside your organization. You’ll need to
@@ -336,9 +336,9 @@ function Detail({
   const empty = children === null || children === undefined || children === '';
   return (
     <div>
-      <dt className="text-xs font-medium text-ink-muted">{label}</dt>
+      <dt className="text-sm font-medium text-ink-muted">{label}</dt>
       <dd
-        className={`mt-1 text-sm ${empty ? 'text-ink-muted' : 'text-ink'} ${mono && !empty ? 'font-mono' : ''}`}
+        className={`mt-1 text-[15px] ${empty ? 'text-ink-muted' : 'text-ink'} ${mono && !empty ? 'font-mono' : ''}`}
       >
         {empty ? '—' : children}
       </dd>
@@ -414,7 +414,7 @@ function Photos({ assetId, archived }: { assetId: string; archived: boolean }) {
       ) : photos.isError ? (
         <ErrorAlert error={photos.error} />
       ) : photos.data.length === 0 ? (
-        <p className="text-sm text-ink-muted">No photos yet.</p>
+        <p className="text-[15px] text-ink-muted">No photos yet.</p>
       ) : (
         <ul className="grid grid-cols-2 gap-3 sm:grid-cols-3 xl:grid-cols-4">
           {photos.data.map((photo, index) => (
@@ -435,7 +435,7 @@ function Photos({ assetId, archived }: { assetId: string; archived: boolean }) {
                     />
                   </a>
                 ) : (
-                  <div className="flex size-full items-center justify-center text-xs text-ink-muted">
+                  <div className="flex size-full items-center justify-center text-sm text-ink-muted">
                     Unavailable
                   </div>
                 )}
@@ -451,7 +451,7 @@ function Photos({ assetId, archived }: { assetId: string; archived: boolean }) {
                     <Button
                       size="sm"
                       variant="ghost"
-                      className="h-7 px-1.5 text-xs"
+                      className="h-7 px-1.5 text-sm"
                       loading={setPrimary.isPending && setPrimary.variables.photoId === photo.id}
                       onClick={() => setPrimary.mutate({ assetId, photoId: photo.id })}
                       aria-label={`Make photo ${index + 1} the main photo`}
@@ -463,7 +463,7 @@ function Photos({ assetId, archived }: { assetId: string; archived: boolean }) {
                   <Button
                     size="sm"
                     variant="ghost"
-                    className="h-7 px-1.5 text-xs"
+                    className="h-7 px-1.5 text-sm"
                     onClick={() => setRemoveTarget(photo)}
                     aria-label={`Remove photo ${index + 1}`}
                   >
@@ -492,8 +492,8 @@ function Photos({ assetId, archived }: { assetId: string; archived: boolean }) {
         }}
       >
         <p>
-          The asset’s history records that a photo was removed. Photos taken during handovers are
-          not affected.
+          The item’s history records that a photo was removed. Photos taken during handovers are not
+          affected.
         </p>
       </ConfirmDialog>
     </Card>
@@ -510,7 +510,7 @@ function History({ assetId }: { assetId: string }) {
   return (
     <Card
       title="History"
-      description="Every change to this asset, newest first. History can’t be edited."
+      description="Every change to this item, newest first. History can’t be edited."
     >
       {history.isPending ? (
         <div className="flex justify-center py-6 text-brand-600">
@@ -519,7 +519,7 @@ function History({ assetId }: { assetId: string }) {
       ) : history.isError ? (
         <ErrorAlert error={history.error} />
       ) : history.data.length === 0 ? (
-        <p className="text-sm text-ink-muted">No history yet.</p>
+        <p className="text-[15px] text-ink-muted">No history yet.</p>
       ) : (
         <ol className="relative space-y-5 pl-6">
           <span
@@ -538,10 +538,10 @@ function History({ assetId }: { assetId: string }) {
                 }`}
                 aria-hidden="true"
               />
-              <p className="text-sm font-medium text-ink">
+              <p className="text-[15px] font-medium text-ink">
                 {describeHistoryEvent(row.event, row.details)}
               </p>
-              <p className="text-xs text-ink-muted">
+              <p className="text-sm text-ink-muted">
                 <time dateTime={row.occurred_at} title={formatDateTime(row.occurred_at)}>
                   {formatRelative(row.occurred_at)}
                 </time>
@@ -553,7 +553,7 @@ function History({ assetId }: { assetId: string }) {
                     {' · '}
                     <Link
                       to={`/handovers/${row.handover_id}`}
-                      className="font-medium text-brand-700 hover:underline"
+                      className="font-semibold text-blue-deep hover:underline"
                     >
                       View handover
                     </Link>

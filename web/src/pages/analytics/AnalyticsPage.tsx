@@ -56,7 +56,7 @@ export default function AnalyticsPage() {
         description={`How handovers are going. Dates are in ${tz.replace(/_/g, ' ')}, the organization’s time zone.`}
       />
       <div
-        className="mb-6 flex flex-wrap items-center gap-2 rounded-card border border-outline-variant bg-surface p-3 shadow-xs"
+        className="mb-6 flex flex-wrap items-center gap-2 rounded-panel bg-white p-3 shadow-xs"
         role="group"
         aria-label="Date range"
       >
@@ -91,7 +91,7 @@ export default function AnalyticsPage() {
           </Button>
         ))}
         {error && (
-          <p className="w-full text-sm text-error-700" role="alert">
+          <p className="w-full text-[15px] text-error-700" role="alert">
             {error}
           </p>
         )}
@@ -112,19 +112,19 @@ export default function AnalyticsPage() {
                 <Stat
                   label="Utilisation"
                   value={formatRate(data.utilisation_rate)}
-                  hint="Assigned assets ÷ assets that are not archived or retired."
+                  hint="Assigned items ÷ items that are not archived or retired."
                 />
                 <Stat
                   label="Idle over 90 days"
                   value={String(data.assets_idle_over_90_days)}
-                  hint="Assets in use that haven’t changed hands for 90 days."
+                  hint="Items in use that haven’t changed hands for 90 days."
                 />
               </dl>
               <Link
                 to="/reports/assets"
-                className="mt-4 inline-block text-sm font-medium text-brand-700 hover:underline"
+                className="mt-4 inline-block text-[15px] font-semibold text-blue-deep hover:underline"
               >
-                See every asset in the assets report
+                See every item in the items report
               </Link>
             </Card>
           </div>
@@ -137,9 +137,9 @@ export default function AnalyticsPage() {
 function Stat({ label, value, hint }: { label: string; value: string; hint?: string }) {
   return (
     <div>
-      <dt className="text-sm text-ink-muted">{label}</dt>
-      <dd className="mt-1 text-2xl font-semibold text-ink tabular-nums">{value}</dd>
-      {hint && <dd className="mt-1 text-xs text-ink-muted">{hint}</dd>}
+      <dt className="text-[15px] text-ink-muted">{label}</dt>
+      <dd className="mt-1 text-[28px] leading-tight font-bold text-ink tabular-nums">{value}</dd>
+      {hint && <dd className="mt-1 text-sm text-ink-muted">{hint}</dd>}
     </div>
   );
 }
@@ -170,10 +170,7 @@ function Stats({ data }: { data: AnalyticsOverview }) {
           hint: `${t.cancelled} cancelled · ${t.expired} expired`,
         },
       ].map((s) => (
-        <div
-          key={s.label}
-          className="rounded-card border border-outline-variant bg-surface p-4 shadow-xs"
-        >
+        <div key={s.label} className="rounded-panel bg-white p-4 shadow-xs">
           <Stat {...s} />
         </div>
       ))}
@@ -200,7 +197,7 @@ function Movement({ data }: { data: AnalyticsOverview }) {
         />
       )}
       <details className="mt-4">
-        <summary className="cursor-pointer text-sm font-medium text-brand-700">
+        <summary className="cursor-pointer text-[15px] font-semibold text-blue-deep">
           Show the data as a table
         </summary>
         <div className="mt-3 rounded-lg border border-outline-variant">
@@ -249,12 +246,12 @@ function TopCategories({ data }: { data: AnalyticsOverview }) {
   return (
     <Card title="Most moved categories" description="Completed handovers in the range.">
       {list.length === 0 ? (
-        <p className="text-sm text-ink-muted">Nothing moved in this range.</p>
+        <p className="text-[15px] text-ink-muted">Nothing moved in this range.</p>
       ) : (
         <ol className="space-y-3">
           {list.map((c) => (
             <li key={c.category}>
-              <div className="flex justify-between text-sm text-ink">
+              <div className="flex justify-between text-[15px] text-ink">
                 <span>{c.category}</span>
                 <span className="tabular-nums">{c.handovers}</span>
               </div>

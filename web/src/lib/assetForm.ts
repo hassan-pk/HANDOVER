@@ -72,7 +72,7 @@ export function validateAssetForm(
   else if (category.length > ASSET_LIMITS.category)
     errors.category = `Use at most ${ASSET_LIMITS.category} characters.`;
 
-  if (mode === 'edit' && !tag) errors.asset_tag = 'The asset tag can’t be blank.';
+  if (mode === 'edit' && !tag) errors.asset_tag = 'The tag can’t be blank.';
   else if (tag.length > ASSET_LIMITS.asset_tag)
     errors.asset_tag = `Use at most ${ASSET_LIMITS.asset_tag} characters.`;
 

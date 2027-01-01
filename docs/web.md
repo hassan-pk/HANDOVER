@@ -56,6 +56,8 @@ Both are read at build time and embedded in the JavaScript bundle. Both are publ
 |---|---|---|
 | `VITE_SUPABASE_URL` | `https://abcd.supabase.co` | Project URL (Project Settings → API) |
 | `VITE_SUPABASE_ANON_KEY` | `eyJ…` / `sb_publishable_…` | The **anon / publishable** key only |
+| `VITE_SITE_URL` | `https://example.com` | Optional. The public website with the contact form; texts about changing the plan link to it. Without it they name the website without a link |
+| `VITE_DEMO` | `1` | Optional. Builds the Desk with sample data, without sign-in and network (docs/desk.md) |
 
 `.env.local` is git-ignored. Never commit real values. The app refuses to start if the key is a
 service-role JWT or an `sb_secret_…` key.
@@ -76,15 +78,17 @@ Cloudflare Pages, Vercel, S3 with CloudFront, or nginx.
 - **SPA fallback:** serve `index.html` for every path that is not a file (so that, for example,
   `/assets/123` works on reload). `public/_redirects` already does this on Netlify and Cloudflare
   Pages. On nginx, use `try_files $uri /index.html;`.
-- **Caching:** files under `/assets/` have content hashes in their names and can be cached forever.
-  Do not cache `index.html`.
+- **Caching:** files under `/static/` have content hashes in their names and can be cached forever.
+  Do not cache `index.html`, and answer a missing `/static/` file with 404, not with `index.html`.
 - **HTTPS is required.** The app uses `crypto.randomUUID()` and the clipboard API, which browsers
   only allow in secure contexts (`localhost` counts as secure).
 - Set the two `VITE_…` variables in the host's build settings and rebuild whenever they change.
-- Recommended headers: `Content-Security-Policy` with `connect-src 'self' https://<project>.supabase.co`
-  and `img-src 'self' data: https://<project>.supabase.co` (data URLs are needed for QR codes, the
-  Supabase URL for signed photo URLs), `frame-ancestors 'none'`, and
-  `Referrer-Policy: strict-origin-when-cross-origin`.
+- **Headers:** [`web/vercel.json`](../web/vercel.json) is the reference, checked by
+  `src/lib/hosting.test.ts`. Its `Content-Security-Policy` allows scripts, styles and fonts from the
+  site itself only, pictures also as `data:` and `blob:` (QR codes, signatures, previews), and
+  requests and signed photo URLs at `*.supabase.co`. With your own domain for Supabase, add it to
+  `connect-src` (also as `wss:`) and `img-src`. Signing and invitation links (`/s/…`, `/invite/…`)
+  are secrets in the address, so they get `Referrer-Policy: no-referrer`, `no-store` and `noindex`.
 
 ## Security notes
 
@@ -126,6 +130,37 @@ Cloudflare Pages, Vercel, S3 with CloudFront, or nginx.
   plain-language messages in `src/lib/errors.ts`. The server's detail text is shown as the
   explanation. Raw SQL errors are never shown on their own.
 
+## Guest signing (`/s/<token>`)
+
+Someone without an account checks an item and signs for it, mostly on a phone
+([docs/desk.md](desk.md)). `main.tsx` renders `src/pages/guest/GuestPage` without the router, the
+sign-in and supabase-js; `src/desk/guestApi.ts` calls the two RPCs with `fetch`.
+
+- Sign by drawing, or by typing the full name. A typed name is sent as a picture that says "Typed
+  name", as the app does, so it also works where an organization requires a signature.
+- Slide to accept, or use the button below it (keyboard, screen readers, anyone who can't slide).
+- What was filled in survives a lost connection and a reload (`sessionStorage`, this tab only). When
+  an answer got lost and the link turns out to be used on the next try, the page shows the record
+  instead of an error.
+- The receipt can be saved as a picture (share sheet on a phone, download elsewhere) or printed.
+- In a `VITE_DEMO=1` build: `/s/demo-loan-to-sign`, `demo-return-to-sign`, `demo-already-signed`,
+  `demo-link-expired`, `demo-link-was-used`, `demo-link-invalid`, `demo-not-reachable`,
+  `demo-fails-at-first`.
+
+## Handover HQ (`/hq`)
+
+The product owner's console: counts per account, early-access requests, who pays. Only rows in
+`platform_admins` see it; everyone else gets the ordinary "not found" page, and `hq_data` refuses them
+anyway. "Invite" opens the owner's own mail program and remembers the status; the console sends
+nothing. Support has no data source yet, and the page says so.
+
+## Answers from the server
+
+`src/desk/decoders.ts` checks every answer of the Desk's RPCs and translates snake_case. A missing or
+wrong value stops with a clear message (`BAD_RESPONSE`, the place is in the error, the value is not).
+The tests read `supabase/tests/fixtures/desk_contract.json`, which the database tests write from a
+real answer.
+
 ## Features (foundation)
 
 | Area | What works |
@@ -137,7 +172,7 @@ Cloudflare Pages, Vercel, S3 with CloudFront, or nginx.
 | Asset detail | All fields, photos (signed URLs), full history timeline with actor names, QR code, archive and restore, replace QR code |
 | Create / edit | Manager+ form with client-side validation that matches the database limits, a category autocomplete (`asset_categories`) and friendly server errors |
 | QR labels | Select assets in the list, then print an A4 sheet of 3 × 8 labels (70 × 37 mm) with QR code, name, tag and organization. Choose the starting position to reuse a partly printed sheet. Download a 300 dpi PNG of a single label |
-| Team | Members with role, department, status and join date. Owners and admins also see pending invitations (with revoke) and can create invitations (role and department) |
+| Team | Members with role, department, status and join date. Owners and admins also see pending invitations (with revoke) and can create invitations (role and department; only the owner can invite an admin). A copied link asks the person to confirm their email address, the emailed one does not |
 | Settings | Organization name, time zone, receipt prefix, peer transfers, signature requirement, pending-handover expiry (owner/admin). Current plan. Create and rename departments (owner/admin) and locations (manager+) |
 
 Layout: a left sidebar (a drawer below 1024 px), a top bar with the organization switcher and user
@@ -158,7 +193,7 @@ Colours follow the Android theme (`android/core/designsystem/.../Color.kt`). Fil
 | Analytics | `analytics_overview` with date range (at most 366 days), bucket (day/week/month) and presets: completed, median and p90 time to confirm, rejection and discrepancy rates, a stacked bar chart of issued / transferred / returned per period (focusable bars, tooltip, legend, data table), top categories, idle assets and utilisation |
 | Team | `team_overview`: seats used against the plan limit, pending invitations, counts by role, assets held, removed members on request. A *Manage* dialog follows the role matrix in [team.md](api/team.md): owners and admins edit department, job title and employee code; roles (admins: manager ↔ member only; owners: also admin); suspend, remove and reactivate (with a warning when the person holds assets); owner-only **transfer ownership** confirmed by typing the person's name. Actions the caller may not take are hidden and the reason is shown |
 | Departments and locations | Archive and restore (`archive_*` / `restore_*` RPCs), with a *show archived* toggle |
-| Import / export | Choose a CSV → parsed in the browser (strict UTF-8, BOM stripped, header names matched case-insensitively, unknown columns dropped with a notice, empty lines skipped, at most 1000 rows) → `import_assets` dry run → summary and per-row error table → **Import** with the same `import_id` → result. A new file gets a new `import_id`; re-checking the same file keeps it, so a retry never creates duplicates. Template download. Export via `export_assets`, optionally with archived assets |
+| Import / export | Choose a CSV → parsed in the browser (strict UTF-8, BOM stripped, separated by commas, semicolons or tabs, header names matched case-insensitively, unknown columns dropped with a notice, empty lines skipped, at most 1000 rows) → `import_assets` dry run → summary and per-row error table → **Import** with the same `import_id` → result. A new file gets a new `import_id`; re-checking the same file keeps it, so a retry never creates duplicates. Template download. Export via `export_assets`, optionally with archived assets |
 | Settings | Plan and usage from `billing_status` (tier, status, members and assets against the limits) and a Branding card (logo upload/replace/remove, brand colour with preview and contrast hint). On a free plan the card explains that branding needs Pro and keeps stored values |
 | Asset photos | Add (up to 10), remove and set the main photo on the asset detail page (managers) |
 | Account | Profile summary and **Delete account**: `account_deletion_preflight` blockers (with links to fix them), organizations that will be archived and pending handovers that will be cancelled or rejected, typed `DELETE`, then the `delete-account` function and sign-out |

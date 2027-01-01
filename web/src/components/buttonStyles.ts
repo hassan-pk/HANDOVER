@@ -1,19 +1,18 @@
-export type ButtonVariant = 'primary' | 'secondary' | 'ghost' | 'danger';
+export type ButtonVariant = 'main' | 'primary' | 'secondary' | 'ghost' | 'danger';
 export type ButtonSize = 'sm' | 'md';
 
 const VARIANTS: Record<ButtonVariant, string> = {
-  // White on brand-600 (#3977D5) is 4.4:1, just under AA for body text, so filled buttons use
-  // brand-700 (5.9:1). brand-600 stays the accent for icons, focus rings and highlights.
-  primary: 'bg-brand-700 text-white hover:bg-[#22549f] disabled:bg-brand-300 shadow-sm',
-  secondary:
-    'bg-surface text-ink border border-outline hover:bg-surface-variant disabled:text-ink-muted shadow-sm',
-  ghost: 'text-ink hover:bg-surface-variant disabled:text-ink-muted',
-  danger: 'bg-error-700 text-white hover:bg-[#a52224] disabled:opacity-60 shadow-sm',
+  // The one orange action of a page; `primary` saves or confirms inside it.
+  main: 'bg-orange text-on-orange font-bold hover:bg-orange-hover disabled:opacity-60',
+  primary: 'bg-blue text-white font-bold hover:bg-blue-deep disabled:opacity-60',
+  secondary: 'is-secondary bg-mist text-ink font-semibold hover:bg-[#d9dfee] disabled:opacity-60',
+  ghost: 'text-blue-deep font-semibold hover:bg-blue-50 disabled:text-ink-muted',
+  danger: 'bg-error-700 text-white font-bold hover:bg-[#971f18] disabled:opacity-60',
 };
 
 const SIZES: Record<ButtonSize, string> = {
-  sm: 'h-8 px-3 text-sm gap-1.5',
-  md: 'h-10 px-4 text-sm gap-2',
+  sm: 'min-h-11 px-4 rounded-[14px] text-[15px] gap-2',
+  md: 'min-h-12 px-[22px] rounded-control gap-2.5',
 };
 
 export function buttonClasses(
@@ -22,8 +21,8 @@ export function buttonClasses(
   extra = '',
 ): string {
   return [
-    'inline-flex items-center justify-center rounded-lg font-medium whitespace-nowrap transition-colors',
-    'disabled:cursor-not-allowed focus-visible:outline-2 focus-visible:outline-offset-2',
+    'inline-flex items-center justify-center py-2 text-center leading-tight transition-colors',
+    'disabled:cursor-not-allowed',
     VARIANTS[variant],
     SIZES[size],
     extra,

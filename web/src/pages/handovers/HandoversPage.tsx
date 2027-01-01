@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState } from 'react';
+import { useMemo } from 'react';
 import { Link, useSearchParams } from 'react-router';
 import { useOrg } from '../../org/OrgContext';
 import { useHandoverList } from '../../data/handovers';
@@ -15,13 +15,14 @@ import {
 import { HANDOVER_STATUS_LABEL, HANDOVER_TYPE_LABEL, MOBILE_ONLY_NOTE } from '../../lib/handovers';
 import { formatDateTime, formatRelative } from '../../lib/format';
 import { can } from '../../lib/roles';
+import { useSearchDraft } from '../../lib/useSearchDraft';
 import { EmptyState, PageHeader } from '../../components/Card';
 import { InlineDate, InlineSelect } from '../../components/Field';
 import { Alert, ErrorAlert } from '../../components/Alert';
 import { Badge, HandoverStatusBadge } from '../../components/Badge';
 import { Button } from '../../components/Button';
-import { Icon } from '../../components/Icon';
 import { Pagination } from '../../components/Pagination';
+import { SearchField } from '../../desk/ui';
 import { Spinner } from '../../components/Spinner';
 import { Table, TD, TH } from '../../components/Table';
 
@@ -36,7 +37,6 @@ function HandoverList() {
   const manager = can.viewReports(current.role);
   const [params, setParams] = useSearchParams();
   const filters = useMemo(() => handoverFiltersFromSearchParams(params), [params]);
-  const [searchDraft, setSearchDraft] = useState(filters.search);
   const list = useHandoverList(orgId, filters, current.organization.timezone);
   const team = useTeamOverview(orgId);
   const asset = useAsset(orgId, filters.asset);
@@ -50,15 +50,9 @@ function HandoverList() {
     setParams(handoverFiltersToSearchParams({ ...filters, page: 1, ...patch }), { replace: true });
   }
 
-  useEffect(() => {
-    if (searchDraft === filters.search) return;
-    const timer = setTimeout(() => {
-      setParams(handoverFiltersToSearchParams({ ...filters, search: searchDraft, page: 1 }), {
-        replace: true,
-      });
-    }, 300);
-    return () => clearTimeout(timer);
-  }, [searchDraft, filters, setParams]);
+  const [searchDraft, setSearchDraft] = useSearchDraft(filters.search, (search) =>
+    update({ search }),
+  );
 
   const rows = list.data?.rows ?? [];
   const total = list.data?.total ?? 0;
@@ -82,29 +76,19 @@ function HandoverList() {
             : 'Handovers you sent or received.'
         }
       />
-      <div className="mb-4">
+      <div className="mb-5">
         <Alert tone="info">{MOBILE_ONLY_NOTE}</Alert>
       </div>
 
-      <div className="rounded-card border border-outline-variant bg-surface shadow-xs">
-        <div
-          className="flex flex-wrap items-center gap-2 border-b border-outline-variant p-3"
-          role="search"
-        >
-          <label className="relative min-w-[14rem] flex-1">
-            <span className="sr-only">Search by receipt number</span>
-            <Icon
-              name="search"
-              className="pointer-events-none absolute top-1/2 left-3 size-4 -translate-y-1/2 text-ink-muted"
-            />
-            <input
-              type="search"
-              value={searchDraft}
-              onChange={(e) => setSearchDraft(e.target.value)}
-              placeholder="Search receipt number"
-              className="h-9 w-full rounded-lg border border-outline bg-surface pr-3 pl-9 text-sm text-ink placeholder:text-ink-muted focus:border-brand-600 focus:ring-2 focus:ring-brand-600/40 focus:outline-none"
-            />
-          </label>
+      <div className="rounded-panel bg-white">
+        <div className="flex flex-wrap items-center gap-2 p-4 sm:px-5 sm:pt-5" role="search">
+          <SearchField
+            label="Search by receipt number"
+            value={searchDraft}
+            onChange={setSearchDraft}
+            placeholder="Receipt number"
+            className="min-w-[14rem] flex-1"
+          />
           <InlineSelect
             label="Type"
             value={filters.type}
@@ -146,11 +130,11 @@ function HandoverList() {
           <InlineDate label="To" value={filters.to} onChange={(to) => update({ to })} />
         </div>
         {(filters.asset || rangeError) && (
-          <div className="flex flex-wrap items-center gap-2 border-b border-outline-variant px-3 py-2 text-sm">
+          <div className="flex flex-wrap items-center gap-2 px-5 pb-3 text-[15px]">
             {filters.asset && (
               <span className="inline-flex items-center gap-2">
                 <Badge tone="info">
-                  Asset: {asset.data ? `${asset.data.name} (${asset.data.asset_tag})` : '…'}
+                  Item: {asset.data ? `${asset.data.name} (${asset.data.asset_tag})` : '…'}
                 </Badge>
                 <Button size="sm" variant="ghost" onClick={() => update({ asset: '' })}>
                   Clear
@@ -162,7 +146,7 @@ function HandoverList() {
         )}
 
         {list.isError ? (
-          <div className="p-5">
+          <div className="p-5 sm:px-7">
             <ErrorAlert
               error={list.error}
               action={
@@ -183,10 +167,7 @@ function HandoverList() {
               hasFilters && (
                 <Button
                   variant="secondary"
-                  onClick={() => {
-                    setSearchDraft('');
-                    setParams(new URLSearchParams(), { replace: true });
-                  }}
+                  onClick={() => setParams(new URLSearchParams(), { replace: true })}
                 >
                   Clear filters
                 </Button>
@@ -207,7 +188,7 @@ function HandoverList() {
                   Handover
                 </th>
                 <th scope="col" className={TH}>
-                  Asset
+                  Item
                 </th>
                 <th scope="col" className={TH}>
                   From → to
@@ -222,7 +203,7 @@ function HandoverList() {
             }
           >
             {rows.map((h) => (
-              <tr key={h.id} className="hover:bg-surface-variant/50">
+              <tr key={h.id} className="sm:hover:bg-canvas">
                 <td className={TD}>
                   <Link
                     to={`/handovers/${h.id}`}
@@ -230,15 +211,13 @@ function HandoverList() {
                   >
                     {HANDOVER_TYPE_LABEL[h.type]}
                   </Link>
-                  <p className="font-mono text-xs text-ink-muted">
+                  <p className="text-sm text-ink-muted">
                     {h.receipt_number ?? 'No receipt number'}
                   </p>
                 </td>
                 <td className={`${TD} max-w-xs`}>
-                  <span className="text-ink">{h.asset?.name ?? 'Asset'}</span>
-                  {h.asset && (
-                    <p className="font-mono text-xs text-ink-muted">{h.asset.asset_tag}</p>
-                  )}
+                  <span className="text-ink">{h.asset?.name ?? 'Item'}</span>
+                  {h.asset && <p className="text-sm text-ink-muted">{h.asset.asset_tag}</p>}
                 </td>
                 <td className={`${TD} text-ink`}>
                   {names.get(h.sender_member_id) ?? '…'}{' '}

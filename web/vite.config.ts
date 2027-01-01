@@ -37,6 +37,8 @@ export default defineConfig({
   server: { port: 5173, strictPort: false },
   build: {
     target: 'es2022',
+    // Not `assets`: /assets/… was an address of the app and still leads to /items/….
+    assetsDir: 'static',
     sourcemap: false,
   },
   test: {

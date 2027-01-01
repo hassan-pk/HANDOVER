@@ -41,13 +41,13 @@ export default function OverviewPage() {
   return (
     <>
       <PageHeader
-        title="Overview"
+        title="Activity"
         description={`What’s happening in ${current.organization.name}.`}
         actions={
           can.manageAssets(current.role) && (
-            <Link to="/assets/new" className={buttonClasses('primary')}>
+            <Link to="/items/new" className={buttonClasses('main')}>
               <Icon name="plus" className="size-4" />
-              Add asset
+              Add item
             </Link>
           )
         }
@@ -76,7 +76,7 @@ export default function OverviewPage() {
                 hint="Not yet answered or expired"
               />
               <ActionTile
-                label="Assets you hold"
+                label="Items you hold"
                 value={s?.my_assets}
                 href={`/handovers?person=${current.memberId}`}
                 hint="Assigned to you right now"
@@ -86,16 +86,16 @@ export default function OverviewPage() {
 
           <section aria-labelledby="by-status" className="mb-8">
             <h2 id="by-status" className="sr-only">
-              Assets by status
+              Items by status
             </h2>
             <div className="grid grid-cols-2 gap-4 md:grid-cols-3 xl:grid-cols-6">
-              <StatTile label="Active assets" value={s?.total_assets} href="/assets" emphasis />
+              <StatTile label="Active items" value={s?.total_assets} href="/items" emphasis />
               {ASSET_STATUSES.map((status) => (
                 <StatTile
                   key={status}
                   label={STATUS_LABEL[status]}
                   value={s?.[status]}
-                  href={`/assets?status=${status}`}
+                  href={`/items?status=${status}`}
                   tone={STATUS_TONE[status]}
                   total={s?.total_assets}
                 />
@@ -120,23 +120,26 @@ export default function OverviewPage() {
           <LoadingBlock label="Loading recent activity" />
         ) : !s ? null : s.recent.length === 0 ? (
           <EmptyState title="No activity yet">
-            Changes to assets and handovers will show up here.
+            Changes to items and handovers will show up here.
           </EmptyState>
         ) : (
           <ul className="divide-y divide-outline-variant">
             {s.recent.map((row) => (
-              <li key={row.id} className="flex flex-wrap items-baseline gap-x-4 gap-y-1 px-5 py-3">
+              <li
+                key={row.id}
+                className="flex flex-wrap items-baseline gap-x-4 gap-y-1 px-5 py-3 sm:px-7"
+              >
                 <div className="min-w-0 flex-1">
-                  <p className="text-sm text-ink">
+                  <p className="text-[15px] text-ink">
                     <Link
-                      to={`/assets/${row.asset_id}`}
-                      className="font-medium text-brand-700 hover:underline"
+                      to={`/items/${row.asset_id}`}
+                      className="font-semibold text-blue-deep hover:underline"
                     >
                       {row.asset_name}
                     </Link>{' '}
-                    <span className="font-mono text-xs text-ink-muted">{row.asset_tag}</span>
+                    <span className="text-sm text-ink-muted">{row.asset_tag}</span>
                   </p>
-                  <p className="text-sm text-ink-muted">
+                  <p className="text-[15px] text-ink-muted">
                     {row.handover_id ? (
                       <Link to={`/handovers/${row.handover_id}`} className="hover:underline">
                         {describeHistoryEvent(row.event, row.details)}
@@ -152,7 +155,7 @@ export default function OverviewPage() {
                 <time
                   dateTime={row.occurred_at}
                   title={formatDateTime(row.occurred_at)}
-                  className="text-xs text-ink-muted"
+                  className="text-sm text-ink-muted"
                 >
                   {formatRelative(row.occurred_at)}
                 </time>
@@ -194,7 +197,7 @@ function ManagerInsights() {
         <h2 id="insights" className="text-base font-semibold text-ink">
           Last 30 days
         </h2>
-        <Link to="/analytics" className="text-sm font-medium text-brand-700 hover:underline">
+        <Link to="/analytics" className="text-[15px] font-semibold text-blue-deep hover:underline">
           Open analytics
         </Link>
       </div>
@@ -203,26 +206,23 @@ function ManagerInsights() {
       ) : (
         <div className="grid grid-cols-2 gap-4 xl:grid-cols-5">
           {tiles.map((t) => (
-            <div
-              key={t.label}
-              className="rounded-card border border-outline-variant bg-surface p-4 shadow-xs"
-            >
-              <p className="text-sm text-ink-muted">{t.label}</p>
-              <p className="mt-1 text-2xl font-semibold text-ink tabular-nums">
+            <div key={t.label} className="rounded-card bg-surface p-4">
+              <p className="text-[15px] text-ink-muted">{t.label}</p>
+              <p className="mt-1 text-[28px] leading-tight font-bold text-ink tabular-nums">
                 {t.value ?? <Placeholder />}
               </p>
             </div>
           ))}
           <Link
             to="/discrepancies"
-            className={`col-span-2 rounded-card border p-4 shadow-xs transition-colors xl:col-span-1 ${
+            className={`col-span-2 rounded-card border p-4 transition-colors xl:col-span-1 ${
               open.data && open.data.length > 0
                 ? 'border-warning-700/30 bg-warning-50 hover:border-warning-700'
-                : 'border-outline-variant bg-surface hover:border-brand-300'
+                : 'border-transparent bg-surface hover:border-brand-300'
             }`}
           >
-            <p className="text-sm text-ink-muted">Open discrepancies</p>
-            <p className="mt-1 flex items-center gap-2 text-2xl font-semibold text-ink tabular-nums">
+            <p className="text-[15px] text-ink-muted">Open discrepancies</p>
+            <p className="mt-1 flex items-center gap-2 text-[28px] leading-tight font-bold text-ink tabular-nums">
               {open.data ? open.data.length : <Placeholder />}
               {open.data && open.data.length > 0 && (
                 <Icon name="alert" className="size-5 text-warning-700" />
@@ -255,17 +255,17 @@ function ActionTile({
   return (
     <Link
       to={href}
-      className={`rounded-card border p-4 shadow-xs transition-colors ${
+      className={`rounded-card border p-4 transition-colors ${
         highlight
           ? 'border-brand-700 bg-brand-50 hover:border-brand-600'
-          : 'border-outline-variant bg-surface hover:border-brand-300'
+          : 'border-transparent bg-surface hover:border-brand-300'
       }`}
     >
-      <p className="text-sm text-ink-muted">{label}</p>
-      <p className="mt-1 text-2xl font-semibold text-ink tabular-nums">
+      <p className="text-[15px] text-ink-muted">{label}</p>
+      <p className="mt-1 text-[28px] leading-tight font-bold text-ink tabular-nums">
         {value === undefined ? <Placeholder /> : value}
       </p>
-      <p className="mt-1 text-xs text-ink-muted">{hint}</p>
+      <p className="mt-1 text-sm text-ink-muted">{hint}</p>
     </Link>
   );
 }
@@ -289,14 +289,14 @@ function StatTile({
   return (
     <Link
       to={href}
-      className={`group rounded-card border p-4 shadow-xs transition-colors ${
+      className={`group rounded-card border p-4 transition-colors ${
         emphasis
           ? 'border-navy-900 bg-navy-900 text-white'
-          : 'border-outline-variant bg-surface hover:border-brand-300'
+          : 'border-transparent bg-surface hover:border-brand-300'
       }`}
     >
-      <p className={`text-sm ${emphasis ? 'text-navy-100' : 'text-ink-muted'}`}>{label}</p>
-      <p className="mt-1 text-2xl font-semibold tabular-nums">
+      <p className={`text-[15px] ${emphasis ? 'text-navy-100' : 'text-ink-muted'}`}>{label}</p>
+      <p className="mt-1 text-[28px] leading-tight font-bold tabular-nums">
         {value === undefined ? <Placeholder /> : value}
       </p>
       {tone && (

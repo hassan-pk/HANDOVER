@@ -24,7 +24,7 @@ function setup(overrides: Partial<AssetFormProps> = {}) {
 describe('AssetForm', () => {
   it('requires a name and a category', async () => {
     const { onSubmit, user } = setup();
-    await user.click(screen.getByRole('button', { name: 'Add asset' }));
+    await user.click(screen.getByRole('button', { name: 'Add item' }));
     expect(screen.getByText('Enter a name.')).toBeInTheDocument();
     expect(screen.getByText('Enter a category, e.g. Laptop.')).toBeInTheDocument();
     expect(screen.getByRole('textbox', { name: /Name/ })).toHaveFocus();
@@ -33,7 +33,7 @@ describe('AssetForm', () => {
 
   it('clears a field error as soon as the field is edited', async () => {
     const { user } = setup();
-    await user.click(screen.getByRole('button', { name: 'Add asset' }));
+    await user.click(screen.getByRole('button', { name: 'Add item' }));
     await user.type(screen.getByRole('textbox', { name: /Name/ }), 'D');
     expect(screen.queryByText('Enter a name.')).not.toBeInTheDocument();
     expect(screen.getByText('Enter a category, e.g. Laptop.')).toBeInTheDocument();
@@ -45,7 +45,7 @@ describe('AssetForm', () => {
     await user.type(screen.getByRole('combobox', { name: /Category/ }), 'Laptop');
     await user.type(screen.getByRole('textbox', { name: /Serial number/ }), 'SN-1');
     await user.selectOptions(screen.getByRole('combobox', { name: 'Location' }), 'loc-1');
-    await user.click(screen.getByRole('button', { name: 'Add asset' }));
+    await user.click(screen.getByRole('button', { name: 'Add item' }));
     expect(onSubmit).toHaveBeenCalledTimes(1);
     expect(onSubmit.mock.calls[0]![0]).toMatchObject({
       name: 'Dell XPS 13',
@@ -62,16 +62,16 @@ describe('AssetForm', () => {
         Promise.reject(
           Object.assign(new Error('ASSET_TAG_TAKEN'), {
             code: 'P0001',
-            details: 'Asset tag AST-1 is already used.',
+            details: 'Tag AST-1 is already used.',
           }),
         ),
     });
     await user.type(screen.getByRole('textbox', { name: /Name/ }), 'Phone');
     await user.type(screen.getByRole('combobox', { name: /Category/ }), 'Phone');
-    await user.click(screen.getByRole('button', { name: 'Add asset' }));
+    await user.click(screen.getByRole('button', { name: 'Add item' }));
     const alert = await screen.findByRole('alert');
-    expect(within(alert).getByText('That asset tag is already in use.')).toBeInTheDocument();
-    expect(within(alert).getByText('Asset tag AST-1 is already used.')).toBeInTheDocument();
+    expect(within(alert).getByText('That tag is already in use.')).toBeInTheDocument();
+    expect(within(alert).getByText('Tag AST-1 is already used.')).toBeInTheDocument();
   });
 
   it('requires a tag when editing and locks the assigned status', async () => {
@@ -86,9 +86,9 @@ describe('AssetForm', () => {
       },
     });
     expect(screen.getByRole('combobox', { name: /Status/ })).toBeDisabled();
-    await user.clear(screen.getByRole('textbox', { name: /Asset tag/ }));
+    await user.clear(screen.getByRole('textbox', { name: /^Tag/ }));
     await user.click(screen.getByRole('button', { name: 'Save changes' }));
-    expect(screen.getByText('The asset tag can’t be blank.')).toBeInTheDocument();
+    expect(screen.getByText('The tag can’t be blank.')).toBeInTheDocument();
     expect(onSubmit).not.toHaveBeenCalled();
   });
 });

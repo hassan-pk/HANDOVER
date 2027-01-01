@@ -64,7 +64,7 @@ export function validatePhotoFile(
   existingCount: number,
 ): string | undefined {
   if (existingCount >= MAX_ASSET_PHOTOS) {
-    return `An asset can have at most ${MAX_ASSET_PHOTOS} photos. Remove one first.`;
+    return `An item can have at most ${MAX_ASSET_PHOTOS} photos. Remove one first.`;
   }
   if (!(file.type in IMAGE_EXT)) return 'Choose a JPEG, PNG or WebP photo.';
   // Larger originals are fine: they are resized below 5 MB before upload.

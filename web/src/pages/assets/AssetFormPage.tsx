@@ -31,13 +31,13 @@ export default function AssetFormPage() {
   // One idempotency key per form visit, so a double submit or retry can't create two assets.
   const clientId = useRef<string>(crypto.randomUUID());
 
-  const back = assetId ? `/assets/${assetId}` : '/assets';
+  const back = assetId ? `/items/${assetId}` : '/items';
 
   if (mode === 'edit') {
     if (asset.isPending) {
       return (
         <div className="flex justify-center py-24 text-brand-600">
-          <Spinner size="lg" label="Loading asset" />
+          <Spinner size="lg" label="Loading item" />
         </div>
       );
     }
@@ -45,10 +45,10 @@ export default function AssetFormPage() {
     if (!asset.data) {
       return (
         <EmptyState
-          title="Asset not found"
+          title="Item not found"
           action={
-            <Link to="/assets" className={buttonClasses('secondary')}>
-              Back to assets
+            <Link to="/items" className={buttonClasses('secondary')}>
+              Back to items
             </Link>
           }
         />
@@ -57,10 +57,10 @@ export default function AssetFormPage() {
     if (asset.data.archived_at) {
       return (
         <EmptyState
-          title="Archived assets can’t be edited"
+          title="Archived items can’t be edited"
           action={
             <Link to={back} className={buttonClasses('secondary')}>
-              Back to asset
+              Back to item
             </Link>
           }
         >
@@ -78,16 +78,16 @@ export default function AssetFormPage() {
         back={
           <Link
             to={back}
-            className="inline-flex items-center gap-1 text-sm font-medium text-brand-700 hover:underline"
+            className="-ml-1 inline-flex min-h-11 items-center gap-1 font-semibold text-blue hover:text-blue-deep"
           >
             <Icon name="chevronLeft" className="size-4" />
-            {mode === 'edit' ? existing?.name : 'Assets'}
+            {mode === 'edit' ? existing?.name : 'Items'}
           </Link>
         }
-        title={mode === 'create' ? 'Add asset' : 'Edit asset'}
+        title={mode === 'create' ? 'Add item' : 'Edit item'}
         description={
           mode === 'create'
-            ? 'It gets a QR code automatically — print the label afterwards.'
+            ? 'It gets its own QR code. You can print the label afterwards.'
             : undefined
         }
       />
@@ -104,13 +104,13 @@ export default function AssetFormPage() {
             const created = await create.mutateAsync(
               toCreatePayload(values, orgId, clientId.current),
             );
-            void navigate(`/assets/${created.id}`, { replace: true });
+            void navigate(`/items/${created.id}`, { replace: true });
           } else if (existing) {
             await update.mutateAsync({
               id: existing.id,
               update: toUpdatePayload(values, existing),
             });
-            void navigate(`/assets/${existing.id}`, { replace: true });
+            void navigate(`/items/${existing.id}`, { replace: true });
           }
         }}
       />

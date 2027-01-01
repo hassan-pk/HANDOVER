@@ -4,10 +4,10 @@ import { friendly } from '../lib/errors';
 type Tone = 'info' | 'success' | 'warning' | 'error';
 
 const STYLES: Record<Tone, string> = {
-  info: 'bg-brand-50 border-brand-300/60 text-navy-900',
-  success: 'bg-success-50 border-success-700/25 text-success-700',
-  warning: 'bg-warning-50 border-warning-700/25 text-warning-700',
-  error: 'bg-error-50 border-error-700/25 text-error-700',
+  info: 'bg-blue-50',
+  success: 'bg-green-100',
+  warning: 'bg-yellow-100',
+  error: 'bg-orange-50',
 };
 
 const ICONS: Record<Tone, ReactNode> = {
@@ -31,7 +31,7 @@ export function Alert({
   return (
     <div
       role={tone === 'error' ? 'alert' : 'status'}
-      className={`flex gap-3 rounded-lg border px-4 py-3 text-sm ${STYLES[tone]}`}
+      className={`flex flex-wrap items-start gap-3 rounded-[20px] px-5 py-3.5 text-ink ${STYLES[tone]}`}
     >
       <svg
         className="mt-px size-5 shrink-0"
@@ -46,9 +46,9 @@ export function Alert({
         <circle cx="12" cy="12" r="9" />
         {ICONS[tone]}
       </svg>
-      <div className="min-w-0 flex-1">
+      <div className="min-w-0 flex-[1_1_200px]">
         {title && <p className="font-semibold">{title}</p>}
-        {children && <div className={title ? 'mt-0.5' : ''}>{children}</div>}
+        {children && <div className={title ? 'text-[15px]' : ''}>{children}</div>}
       </div>
       {action && <div className="shrink-0">{action}</div>}
     </div>

@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState } from 'react';
+import { useMemo, useState } from 'react';
 import { Link, useNavigate, useSearchParams } from 'react-router';
 import { useOrg } from '../../org/OrgContext';
 import { useAssetList, useCategories } from '../../data/assets';
@@ -8,7 +8,6 @@ import {
   filtersFromSearchParams,
   filtersToSearchParams,
   NO_LOCATION,
-  PAGE_SIZES,
   pageCount,
   SORT_FIELDS,
   type AssetListFilters,
@@ -16,6 +15,7 @@ import {
 } from '../../lib/assetQuery';
 import { formatRelative, formatDateTime, STATUS_LABEL } from '../../lib/format';
 import { can } from '../../lib/roles';
+import { useSearchDraft } from '../../lib/useSearchDraft';
 import { LABEL_SELECTION_MAX, saveLabelSelection } from '../../lib/labelSelection';
 import { PageHeader, EmptyState } from '../../components/Card';
 import { InlineSelect } from '../../components/Field';
@@ -24,11 +24,14 @@ import { ErrorAlert } from '../../components/Alert';
 import { Button } from '../../components/Button';
 import { buttonClasses } from '../../components/buttonStyles';
 import { Icon } from '../../components/Icon';
+import { Pagination } from '../../components/Pagination';
+import { Table, TD, TH } from '../../components/Table';
+import { SearchField } from '../../desk/ui';
 import { Spinner } from '../../components/Spinner';
 
 const SORT_LABEL: Record<SortField, string> = {
   name: 'Name',
-  asset_tag: 'Asset tag',
+  asset_tag: 'Tag',
   category: 'Category',
   status: 'Status',
   updated_at: 'Last updated',
@@ -48,7 +51,6 @@ function AssetList() {
   const navigate = useNavigate();
   const [params, setParams] = useSearchParams();
   const filters = useMemo(() => filtersFromSearchParams(params), [params]);
-  const [searchDraft, setSearchDraft] = useState(filters.search);
   const [selected, setSelected] = useState<Set<string>>(() => new Set());
 
   const list = useAssetList(orgId, filters);
@@ -64,16 +66,9 @@ function AssetList() {
     setParams(filtersToSearchParams(next), { replace: true });
   }
 
-  // Debounce the search box into the URL.
-  useEffect(() => {
-    if (searchDraft === filters.search) return;
-    const timer = setTimeout(() => {
-      setParams(filtersToSearchParams({ ...filters, search: searchDraft, page: 1 }), {
-        replace: true,
-      });
-    }, 300);
-    return () => clearTimeout(timer);
-  }, [searchDraft, filters, setParams]);
+  const [searchDraft, setSearchDraft] = useSearchDraft(filters.search, (search) =>
+    update({ search }),
+  );
 
   const rows = list.data?.rows ?? [];
   const total = list.data?.total ?? 0;
@@ -109,10 +104,10 @@ function AssetList() {
   return (
     <>
       <PageHeader
-        title="Assets"
+        title="Items"
         description={
           filters.archived
-            ? 'Archived assets. Restore one to track it again.'
+            ? 'Archived items. Restore one to track it again.'
             : 'Everything your organization tracks.'
         }
         actions={
@@ -124,38 +119,28 @@ function AssetList() {
                   Print {selected.size} label{selected.size === 1 ? '' : 's'}
                 </Button>
               )}
-              <Link to="/assets/import" className={buttonClasses('secondary')}>
+              <Link to="/items/import" className={buttonClasses('secondary')}>
                 <Icon name="upload" className="size-4" />
                 Import / export
               </Link>
-              <Link to="/assets/new" className={buttonClasses('primary')}>
+              <Link to="/items/new" className={buttonClasses('main')}>
                 <Icon name="plus" className="size-4" />
-                Add asset
+                Add item
               </Link>
             </>
           )
         }
       />
 
-      <div className="rounded-card border border-outline-variant bg-surface shadow-xs">
-        <div
-          className="flex flex-wrap items-center gap-2 border-b border-outline-variant p-3"
-          role="search"
-        >
-          <label className="relative min-w-[16rem] flex-1">
-            <span className="sr-only">Search assets</span>
-            <Icon
-              name="search"
-              className="pointer-events-none absolute top-1/2 left-3 size-4 -translate-y-1/2 text-ink-muted"
-            />
-            <input
-              type="search"
-              value={searchDraft}
-              onChange={(e) => setSearchDraft(e.target.value)}
-              placeholder="Search name, tag, serial, brand or model"
-              className="h-9 w-full rounded-lg border border-outline bg-surface pr-3 pl-9 text-sm text-ink placeholder:text-ink-muted focus:border-brand-600 focus:ring-2 focus:ring-brand-600/40 focus:outline-none"
-            />
-          </label>
+      <div className="rounded-panel bg-white">
+        <div className="flex flex-wrap items-center gap-2 p-4 sm:px-5 sm:pt-5" role="search">
+          <SearchField
+            label="Search items"
+            value={searchDraft}
+            onChange={setSearchDraft}
+            placeholder="Name, tag, serial, brand or model"
+            className="min-w-[16rem] flex-1"
+          />
           <InlineSelect
             label="Status"
             value={filters.status}
@@ -224,7 +209,7 @@ function AssetList() {
         </div>
 
         {list.isError ? (
-          <div className="p-5">
+          <div className="p-5 sm:px-7">
             <ErrorAlert
               error={list.error}
               action={
@@ -236,7 +221,7 @@ function AssetList() {
           </div>
         ) : list.isPending ? (
           <div className="flex justify-center py-16 text-brand-600">
-            <Spinner size="lg" label="Loading assets" />
+            <Spinner size="lg" label="Loading items" />
           </div>
         ) : rows.length === 0 && filters.page > 1 ? (
           <EmptyState
@@ -253,17 +238,16 @@ function AssetList() {
           <EmptyState
             title={
               hasFilters
-                ? 'No assets match'
+                ? 'No items match'
                 : filters.archived
-                  ? 'No archived assets'
-                  : 'No assets yet'
+                  ? 'No archived items'
+                  : 'No items yet'
             }
             action={
               hasFilters ? (
                 <Button
                   variant="secondary"
                   onClick={() => {
-                    setSearchDraft('');
                     update({
                       search: '',
                       status: '',
@@ -277,8 +261,8 @@ function AssetList() {
               ) : (
                 canManage &&
                 !filters.archived && (
-                  <Link to="/assets/new" className={buttonClasses('primary')}>
-                    Add your first asset
+                  <Link to="/items/new" className={buttonClasses('primary')}>
+                    Add your first item
                   </Link>
                 )
               )
@@ -286,144 +270,85 @@ function AssetList() {
           >
             {hasFilters
               ? 'Try a different search or clear the filters.'
-              : !filters.archived && 'Add assets here or in the Handover app.'}
+              : !filters.archived && 'Add items here or in the Handover app.'}
           </EmptyState>
         ) : (
-          <div className="overflow-x-auto">
-            <table className="w-full min-w-[44rem] text-left text-sm">
-              <caption className="sr-only">
-                Assets, page {filters.page} of {pages}
-              </caption>
-              <thead className="border-b border-outline-variant bg-surface-variant/60 text-xs font-semibold tracking-wide text-ink-muted uppercase">
-                <tr>
-                  {canManage && (
-                    <th scope="col" className="w-10 py-2.5 pl-4">
-                      <input
-                        type="checkbox"
-                        className="size-4 accent-brand-600"
-                        checked={allOnPageSelected}
-                        onChange={togglePage}
-                        aria-label="Select all assets on this page"
-                      />
-                    </th>
-                  )}
-                  <th scope="col" className="px-4 py-2.5">
-                    Name
+          <Table
+            caption={`Items, page ${filters.page} of ${pages}`}
+            dimmed={list.isPlaceholderData}
+            head={
+              <>
+                {canManage && (
+                  <th scope="col" className={`${TH} w-10`}>
+                    <input
+                      type="checkbox"
+                      className="size-5 accent-brand-600"
+                      checked={allOnPageSelected}
+                      onChange={togglePage}
+                      aria-label="Select all items on this page"
+                    />
                   </th>
-                  <th scope="col" className="px-4 py-2.5">
-                    Tag
+                )}
+                {['Name', 'Tag', 'Category', 'Status', 'Location', 'Updated'].map((name) => (
+                  <th key={name} scope="col" className={TH}>
+                    {name}
                   </th>
-                  <th scope="col" className="px-4 py-2.5">
-                    Category
-                  </th>
-                  <th scope="col" className="px-4 py-2.5">
-                    Status
-                  </th>
-                  <th scope="col" className="px-4 py-2.5">
-                    Location
-                  </th>
-                  <th scope="col" className="px-4 py-2.5">
-                    Updated
-                  </th>
-                </tr>
-              </thead>
-              <tbody
-                className={`divide-y divide-outline-variant ${list.isPlaceholderData ? 'opacity-60' : ''}`}
-              >
-                {rows.map((asset) => (
-                  <tr key={asset.id} className="hover:bg-surface-variant/50">
-                    {canManage && (
-                      <td className="py-3 pl-4">
-                        <input
-                          type="checkbox"
-                          className="size-4 accent-brand-600"
-                          checked={selected.has(asset.id)}
-                          onChange={() => toggle(asset.id)}
-                          aria-label={`Select ${asset.name}`}
-                        />
-                      </td>
-                    )}
-                    <td className="max-w-xs px-4 py-3">
-                      <Link
-                        to={`/assets/${asset.id}`}
-                        className="font-medium text-ink hover:text-brand-700 hover:underline"
-                      >
-                        {asset.name}
-                      </Link>
-                      {(asset.brand || asset.model) && (
-                        <p className="truncate text-xs text-ink-muted">
-                          {[asset.brand, asset.model].filter(Boolean).join(' · ')}
-                        </p>
-                      )}
-                    </td>
-                    <td className="px-4 py-3 font-mono text-xs whitespace-nowrap text-ink">
-                      {asset.asset_tag}
-                    </td>
-                    <td className="px-4 py-3 text-ink">{asset.category}</td>
-                    <td className="px-4 py-3">
-                      <StatusBadge status={asset.status} />
-                    </td>
-                    <td className="px-4 py-3 text-ink-muted">
-                      {asset.location_id ? (locationName.get(asset.location_id) ?? '—') : '—'}
-                    </td>
-                    <td className="px-4 py-3 whitespace-nowrap text-ink-muted">
-                      <time dateTime={asset.updated_at} title={formatDateTime(asset.updated_at)}>
-                        {formatRelative(asset.updated_at)}
-                      </time>
-                    </td>
-                  </tr>
                 ))}
-              </tbody>
-            </table>
-          </div>
+              </>
+            }
+          >
+            {rows.map((asset) => (
+              <tr key={asset.id} className="sm:hover:bg-canvas">
+                {canManage && (
+                  <td className={`${TD} stack-check w-10`}>
+                    <input
+                      type="checkbox"
+                      className="size-5 accent-brand-600"
+                      checked={selected.has(asset.id)}
+                      onChange={() => toggle(asset.id)}
+                      aria-label={`Select ${asset.name}`}
+                    />
+                  </td>
+                )}
+                <td className={`${TD} stack-title max-w-xs`}>
+                  <Link
+                    to={`/items/${asset.id}`}
+                    className="font-medium text-ink hover:text-brand-700 hover:underline"
+                  >
+                    {asset.name}
+                  </Link>
+                  {(asset.brand || asset.model) && (
+                    <p className="truncate text-sm text-ink-muted">
+                      {[asset.brand, asset.model].filter(Boolean).join(' · ')}
+                    </p>
+                  )}
+                </td>
+                <td className={`${TD} text-sm whitespace-nowrap text-ink`}>{asset.asset_tag}</td>
+                <td className={`${TD} text-ink`}>{asset.category}</td>
+                <td className={TD}>
+                  <StatusBadge status={asset.status} />
+                </td>
+                <td className={`${TD} text-ink-muted`}>
+                  {asset.location_id ? (locationName.get(asset.location_id) ?? '—') : '—'}
+                </td>
+                <td className={`${TD} whitespace-nowrap text-ink-muted`}>
+                  <time dateTime={asset.updated_at} title={formatDateTime(asset.updated_at)}>
+                    {formatRelative(asset.updated_at)}
+                  </time>
+                </td>
+              </tr>
+            ))}
+          </Table>
         )}
 
-        {total > 0 && (
-          <nav
-            aria-label="Pagination"
-            className="flex flex-wrap items-center justify-between gap-3 border-t border-outline-variant px-4 py-3 text-sm text-ink-muted"
-          >
-            <p aria-live="polite">
-              {(filters.page - 1) * filters.pageSize + 1}–
-              {Math.min(filters.page * filters.pageSize, total)} of {total}
-              {selected.size > 0 && <> · {selected.size} selected</>}
-            </p>
-            <div className="flex items-center gap-2">
-              <InlineSelect
-                label="Rows per page"
-                value={String(filters.pageSize)}
-                onChange={(e) => update({ pageSize: Number(e.target.value) })}
-              >
-                {PAGE_SIZES.map((n) => (
-                  <option key={n} value={n}>
-                    {n} per page
-                  </option>
-                ))}
-              </InlineSelect>
-              <Button
-                size="sm"
-                variant="secondary"
-                disabled={filters.page <= 1}
-                onClick={() => update({ page: filters.page - 1 })}
-                aria-label="Previous page"
-              >
-                <Icon name="chevronLeft" className="size-4" />
-              </Button>
-              <span className="tabular-nums">
-                Page {Math.min(filters.page, pages)} of {pages}
-              </span>
-              <Button
-                size="sm"
-                variant="secondary"
-                disabled={filters.page >= pages}
-                onClick={() => update({ page: filters.page + 1 })}
-                aria-label="Next page"
-              >
-                <Icon name="chevronRight" className="size-4" />
-              </Button>
-            </div>
-          </nav>
-        )}
+        <Pagination
+          page={filters.page}
+          pageSize={filters.pageSize}
+          total={total}
+          onPage={(page) => update({ page })}
+          onPageSize={(pageSize) => update({ pageSize })}
+          {...(selected.size > 0 ? { extra: `${selected.size} selected` } : {})}
+        />
       </div>
     </>
   );

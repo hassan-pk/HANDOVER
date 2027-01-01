@@ -37,7 +37,7 @@ export default function SettingsPage() {
           <NamedList
             kind="locations"
             title="Locations"
-            description="Where assets are kept. Managers and above manage locations."
+            description="Where items are kept. Managers and above manage locations."
             canEdit={can.manageLocations(current.role)}
           />
         </div>

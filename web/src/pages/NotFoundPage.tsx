@@ -5,7 +5,11 @@ import { buttonClasses } from '../components/buttonStyles';
 export default function NotFoundPage() {
   return (
     <EmptyState
-      title="Page not found"
+      title={
+        <span role="heading" aria-level={1}>
+          Page not found
+        </span>
+      }
       action={
         <Link to="/" className={buttonClasses('secondary')}>
           Go to overview

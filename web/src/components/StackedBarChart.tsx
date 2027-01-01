@@ -47,7 +47,7 @@ export function StackedBarChart({
 
   return (
     <div>
-      <ul className="mb-3 flex flex-wrap gap-4 text-sm text-ink" aria-label="Legend">
+      <ul className="mb-3 flex flex-wrap gap-4 text-[15px] text-ink" aria-label="Legend">
         {MOVE_SERIES.map((s) => (
           <li key={s.key} className="inline-flex items-center gap-2">
             <span
@@ -80,7 +80,7 @@ export function StackedBarChart({
                 x2={width - PAD.right}
                 y1={y(t)}
                 y2={y(t)}
-                stroke="#E3E7EC"
+                stroke="#DFE3EE"
                 strokeWidth={1}
               />
               <text
@@ -89,7 +89,7 @@ export function StackedBarChart({
                 dy="0.32em"
                 textAnchor="end"
                 fontSize={11}
-                fill="#5E6C84"
+                fill="#56617F"
               >
                 {Number.isInteger(t) ? t : ''}
               </text>
@@ -122,7 +122,7 @@ export function StackedBarChart({
                   y={PAD.top}
                   width={slot}
                   height={plotH}
-                  fill={active === i ? 'rgba(23,43,77,0.05)' : 'transparent'}
+                  fill={active === i ? 'rgba(12,22,51,0.05)' : 'transparent'}
                   strokeWidth={2}
                 />
                 {visible.map((s, j) => {
@@ -146,7 +146,7 @@ export function StackedBarChart({
                     y={HEIGHT - PAD.bottom + 16}
                     textAnchor="middle"
                     fontSize={11}
-                    fill="#5E6C84"
+                    fill="#56617F"
                     aria-hidden="true"
                   >
                     {bar.label.replace(/^Week of /, '')}
@@ -160,13 +160,13 @@ export function StackedBarChart({
             x2={width - PAD.right}
             y1={y(0)}
             y2={y(0)}
-            stroke="#C9CFD8"
+            stroke="#B9C1D6"
             aria-hidden="true"
           />
         </svg>
         {activeBar && active !== null && (
           <div
-            className="pointer-events-none absolute z-10 rounded-lg border border-outline-variant bg-surface px-3 py-2 text-xs shadow-lg"
+            className="pointer-events-none absolute z-10 rounded-lg border border-outline-variant bg-surface px-3 py-2 text-sm shadow-lg"
             style={{
               left: Math.min(width - 170, Math.max(0, PAD.left + slot * active + slot / 2 - 80)),
               top: 0,

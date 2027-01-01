@@ -80,7 +80,7 @@ export function NamedList({
       }
     >
       {archive.isError && (
-        <div className="p-5 pb-0">
+        <div className="px-5 pt-3 sm:px-7">
           <ErrorAlert error={archive.error} />
         </div>
       )}
@@ -89,16 +89,16 @@ export function NamedList({
           <Spinner label={`Loading ${kind}`} />
         </div>
       ) : query.isError ? (
-        <div className="p-5">
+        <div className="p-5 sm:px-7">
           <ErrorAlert error={query.error} />
         </div>
       ) : items.length === 0 ? (
-        <p className="px-5 py-5 text-sm text-ink-muted">No {kind} yet.</p>
+        <p className="px-5 py-5 sm:px-7 text-[15px] text-ink-muted">No {kind} yet.</p>
       ) : (
         <ul className="divide-y divide-outline-variant">
           {items.map((item) =>
             editingId === item.id ? (
-              <li key={item.id} className="px-5 py-3">
+              <li key={item.id} className="px-5 py-3 sm:px-7">
                 <RenameRow
                   kind={kind}
                   item={item}
@@ -107,9 +107,9 @@ export function NamedList({
                 />
               </li>
             ) : (
-              <li key={item.id} className="flex items-center gap-3 px-5 py-3">
+              <li key={item.id} className="flex items-center gap-3 px-5 py-3 sm:px-7">
                 <div className="min-w-0 flex-1">
-                  <p className="truncate text-sm font-medium text-ink">
+                  <p className="truncate text-[15px] font-medium text-ink">
                     {item.name}
                     {item.archived_at && (
                       <span className="ml-2">
@@ -118,7 +118,7 @@ export function NamedList({
                     )}
                   </p>
                   {item.address && (
-                    <p className="truncate text-xs text-ink-muted">{item.address}</p>
+                    <p className="truncate text-sm text-ink-muted">{item.address}</p>
                   )}
                 </div>
                 {canEdit && !item.archived_at && (
@@ -158,7 +158,11 @@ export function NamedList({
         </ul>
       )}
       {canEdit && (
-        <form noValidate onSubmit={add} className="space-y-3 border-t border-outline-variant p-5">
+        <form
+          noValidate
+          onSubmit={add}
+          className="space-y-3 border-t border-outline-variant p-5 sm:px-7"
+        >
           {create.isError && <ErrorAlert error={create.error} />}
           <div className="flex flex-wrap items-start gap-2">
             <TextField
@@ -209,7 +213,7 @@ export function NamedList({
           </p>
         ) : (
           <p>
-            It can’t be chosen for new assets or handovers. Assets already there keep it. You can
+            It can’t be chosen for new items or handovers. Items already there keep it. You can
             restore it later.
           </p>
         )}

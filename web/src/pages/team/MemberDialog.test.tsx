@@ -75,11 +75,11 @@ describe('MemberDialog role gating', () => {
     expect(confirm).toBeEnabled();
   });
 
-  it('warns before suspending someone who holds assets', async () => {
+  it('warns before suspending someone who holds items', async () => {
     const user = userEvent.setup();
     open('owner', member('member', { assets_held: 2 }));
     await user.click(screen.getByRole('button', { name: 'Suspend' }));
-    expect(screen.getByText('Dana Field holds 2 assets')).toBeInTheDocument();
+    expect(screen.getByText('Dana Field holds 2 items')).toBeInTheDocument();
   });
 
   it('only offers reactivation for removed members', () => {

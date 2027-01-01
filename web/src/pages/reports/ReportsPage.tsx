@@ -39,7 +39,7 @@ import { Table, TD, TH } from '../../components/Table';
 import NotFoundPage from '../NotFoundPage';
 
 const KIND_LABEL: Record<ReportKind, string> = {
-  assets: 'Assets',
+  assets: 'Items',
   members: 'Members',
   departments: 'Departments',
   handovers: 'Handovers',
@@ -47,7 +47,7 @@ const KIND_LABEL: Record<ReportKind, string> = {
 
 const KIND_DESCRIPTION: Record<ReportKind, string> = {
   assets:
-    'Every asset with its holder, time with the current holder and activity. The date range only scopes “handovers in range”.',
+    'Every item with its holder, time with the current holder and activity. The date range only scopes “handovers in range”.',
   members:
     'Every member with what they hold and their handover activity. The date range scopes the activity counts.',
   departments:
@@ -74,7 +74,10 @@ function Report({ kind }: { kind: ReportKind }) {
   const filters = useMemo(() => buildReportFilters(kind, values), [kind, values]);
   const report = useReport(kind, orgId, filters, valid);
   const [page, setPage] = useState(1);
-  const rows = report.data ?? [];
+  // While a changed filter loads, or is invalid, `report.data` still holds the previous rows. They
+  // stay on screen (dimmed), but must not be exported as if they matched the filters shown.
+  const ready = valid && report.isSuccess && !report.isPlaceholderData;
+  const rows = valid && !report.isError ? (report.data ?? []) : [];
   const visible = rows.slice((page - 1) * PAGE_SIZE, page * PAGE_SIZE);
 
   function update(patch: Partial<ReportFilterValues>) {
@@ -83,6 +86,7 @@ function Report({ kind }: { kind: ReportKind }) {
   }
 
   function download() {
+    if (!ready) return;
     const columns = REPORT_COLUMNS[kind].map((key) => ({ key }));
     downloadBlob(
       csvBlob(toCsv(rows as unknown as Record<string, string>[], columns)),
@@ -96,11 +100,7 @@ function Report({ kind }: { kind: ReportKind }) {
         title="Reports"
         description="Read-only reports over the handover ledger. Times are in your local time zone; date filters use the organization’s."
         actions={
-          <Button
-            variant="secondary"
-            onClick={download}
-            disabled={!report.data || rows.length === 0}
-          >
+          <Button variant="secondary" onClick={download} disabled={!ready || rows.length === 0}>
             <Icon name="download" className="size-4" />
             Download CSV
           </Button>
@@ -108,17 +108,15 @@ function Report({ kind }: { kind: ReportKind }) {
       />
       <nav
         aria-label="Report"
-        className="mb-4 flex flex-wrap gap-1 border-b border-outline-variant"
+        className="-mx-1 mb-3 flex [scrollbar-width:none] gap-1.5 overflow-x-auto px-1 py-1"
       >
         {REPORT_KINDS.map((k) => (
           <NavLink
             key={k}
             to={`/reports/${k}`}
             className={({ isActive }) =>
-              `-mb-px border-b-2 px-4 py-2 text-sm font-medium ${
-                isActive
-                  ? 'border-brand-700 text-brand-700'
-                  : 'border-transparent text-ink-muted hover:text-ink'
+              `inline-flex min-h-11 shrink-0 items-center rounded-[13px] px-4 text-[15px] font-semibold ${
+                isActive ? 'bg-blue text-white' : 'text-ink-soft hover:bg-white'
               }`
             }
           >
@@ -126,15 +124,18 @@ function Report({ kind }: { kind: ReportKind }) {
           </NavLink>
         ))}
       </nav>
-      <p className="mb-4 text-sm text-ink-muted">{KIND_DESCRIPTION[kind]}</p>
+      <p className="mb-4 text-[15px] text-ink-muted">{KIND_DESCRIPTION[kind]}</p>
 
-      <div className="rounded-card border border-outline-variant bg-surface shadow-xs">
-        <Filters kind={kind} values={values} update={update} />
+      <div className="rounded-panel bg-white">
+        <Filters
+          // The category box keeps a draft; a new value from the URL replaces it.
+          key={values.category}
+          kind={kind}
+          values={values}
+          update={update}
+        />
         {Object.values(errors).length > 0 && (
-          <p
-            className="border-b border-outline-variant px-3 py-2 text-sm text-error-700"
-            role="alert"
-          >
+          <p className="px-5 pb-3 text-[15px] text-error-700" role="alert">
             {Object.values(errors).join(' ')}
           </p>
         )}
@@ -182,7 +183,7 @@ function Filters({
   const has = (k: (typeof keys)[number]) => keys.includes(k);
 
   return (
-    <div className="flex flex-wrap items-center gap-2 border-b border-outline-variant p-3">
+    <div className="flex flex-wrap items-center gap-2 p-4 sm:px-5 sm:pt-5">
       <InlineDate label="From" value={values.from} onChange={(from) => update({ from })} />
       <InlineDate label="To" value={values.to} onChange={(to) => update({ to })} />
       {has('department_id') && (
@@ -221,9 +222,9 @@ function Filters({
             e.preventDefault();
             update({ category });
           }}
-          className="inline-flex"
+          className="inline-flex max-sm:flex-[1_1_44%]"
         >
-          <label className="inline-flex">
+          <label className="inline-flex w-full">
             <span className="sr-only">Category</span>
             <input
               list={`${kind}-categories`}
@@ -232,7 +233,7 @@ function Filters({
               placeholder="Any category"
               onChange={(e) => setCategory(e.target.value)}
               onBlur={() => category !== values.category && update({ category })}
-              className="h-9 w-40 rounded-lg border border-outline bg-surface px-3 text-sm text-ink focus:border-brand-600 focus:ring-2 focus:ring-brand-600/40 focus:outline-none"
+              className="h-12 w-44 rounded-[14px] border border-outline bg-white px-4 text-ink placeholder:text-ink-muted focus:border-blue focus:ring-2 focus:ring-blue/30 max-sm:w-full focus:outline-none"
             />
           </label>
           <datalist id={`${kind}-categories`}>
@@ -290,16 +291,16 @@ const num = (n: number | null) => (n === null ? dash : n);
 
 const ASSET_COLUMNS: Col<ReportRowMap['assets']>[] = [
   {
-    label: 'Asset',
+    label: 'Item',
     cell: (r) => (
       <>
         <Link
-          to={`/assets/${r.asset_id}`}
+          to={`/items/${r.asset_id}`}
           className="font-medium text-ink hover:text-brand-700 hover:underline"
         >
           {r.name}
         </Link>
-        <p className="font-mono text-xs text-ink-muted">{r.asset_tag}</p>
+        <p className="text-sm text-ink-muted">{r.asset_tag}</p>
       </>
     ),
   },
@@ -331,7 +332,7 @@ const MEMBER_COLUMNS: Col<ReportRowMap['members']>[] = [
     cell: (r) => (
       <>
         <span className="font-medium text-ink">{r.full_name}</span>
-        <p className="text-xs text-ink-muted">{r.email ?? ''}</p>
+        <p className="text-sm text-ink-muted">{r.email ?? ''}</p>
       </>
     ),
   },
@@ -340,11 +341,9 @@ const MEMBER_COLUMNS: Col<ReportRowMap['members']>[] = [
     label: 'Status',
     cell: (r) =>
       r.status === 'active' ? (
-        <Badge tone="success" dot>
-          Active
-        </Badge>
+        <Badge tone="success">Active</Badge>
       ) : (
-        <Badge tone={r.status === 'suspended' ? 'warning' : 'neutral'} dot>
+        <Badge tone={r.status === 'suspended' ? 'warning' : 'neutral'}>
           {r.status === 'suspended' ? 'Suspended' : 'Removed'}
         </Badge>
       ),
@@ -381,7 +380,7 @@ const DEPARTMENT_COLUMNS: Col<ReportRowMap['departments']>[] = [
       ),
   },
   { label: 'Active members', cell: (r) => r.members, numeric: true },
-  { label: 'Assets held', cell: (r) => r.assets_held, numeric: true },
+  { label: 'Items held', cell: (r) => r.assets_held, numeric: true },
   { label: 'Handovers in range', cell: (r) => r.handovers_in_range, numeric: true },
   { label: 'Open issues', cell: (r) => r.open_discrepancies, numeric: true },
 ];
@@ -397,18 +396,16 @@ const HANDOVER_COLUMNS: Col<ReportRowMap['handovers']>[] = [
         >
           {HANDOVER_TYPE_LABEL[r.type]}
         </Link>
-        <p className="font-mono text-xs whitespace-nowrap text-ink-muted">
-          {r.receipt_number ?? '—'}
-        </p>
+        <p className="text-sm whitespace-nowrap text-ink-muted">{r.receipt_number ?? '—'}</p>
       </>
     ),
   },
   {
-    label: 'Asset',
+    label: 'Item',
     cell: (r) => (
       <>
         {r.asset_name}
-        <p className="font-mono text-xs text-ink-muted">{r.asset_tag}</p>
+        <p className="text-sm text-ink-muted">{r.asset_tag}</p>
       </>
     ),
   },
@@ -465,7 +462,7 @@ function ReportTable({
       ))}
     >
       {rows.map((row, i) => (
-        <tr key={i} className="hover:bg-surface-variant/50">
+        <tr key={i} className="sm:hover:bg-canvas">
           {columns.map((c) => (
             <td
               key={c.label}

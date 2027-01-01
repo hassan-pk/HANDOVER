@@ -134,6 +134,8 @@ export type InvitationPublicPreview =
       role: MemberRole;
       email_masked: string | null;
       expires_at: string;
+      /** True for a copied link: unlike the emailed one, it does not prove whose inbox it is. */
+      email_confirmation_required?: boolean;
     }
   | { status: 'invalid' | 'expired' | 'accepted' | 'revoked' };
 
@@ -618,6 +620,37 @@ type ReadOnlyTable<Row> = {
   Relationships: Rel[];
 };
 
+type DeskPayload = Record<string, unknown>;
+type Rpc<Args> = { Args: Args; Returns: unknown };
+
+/**
+ * RPCs of Handover Desk and the owner console (docs/desk.md). Their answers are `unknown` on
+ * purpose: src/desk/decoders.ts checks them before a page sees them. The two RPCs for guests are
+ * called without this client, see src/desk/guestApi.ts.
+ */
+export type DeskFunctions = {
+  desk_data: Rpc<{ p_organization_id: string }>;
+  save_company: Rpc<{ p: DeskPayload }>;
+  save_contact: Rpc<{ p: DeskPayload }>;
+  erase_contact: Rpc<{ p_contact_id: string }>;
+  add_contact_entry: Rpc<{ p: DeskPayload }>;
+  ask_for_loan: Rpc<{ p: DeskPayload }>;
+  move_loan: Rpc<{ p_loan_id: string; p_to: string; p: DeskPayload }>;
+  extend_loan: Rpc<{ p_loan_id: string; p_due_on: string }>;
+  create_loan_link: Rpc<{ p_loan_id: string; p_kind: 'out' | 'back' }>;
+  save_journey: Rpc<{ p: DeskPayload }>;
+  save_journey_item: Rpc<{ p: DeskPayload }>;
+  remove_journey_item: Rpc<{ p_id: string }>;
+  finish_journey: Rpc<{ p_id: string }>;
+  take_back_asset: Rpc<{ p_asset_id: string; p: DeskPayload }>;
+  open_case: Rpc<{ p: DeskPayload }>;
+  decide_case: Rpc<{ p_case_id: string; p: DeskPayload }>;
+  close_case: Rpc<{ p_case_id: string; p_condition: AssetCondition }>;
+  is_platform_admin: Rpc<Record<PropertyKey, never>>;
+  hq_data: Rpc<Record<PropertyKey, never>>;
+  set_early_access_status: Rpc<{ p_id: string; p_status: string }>;
+};
+
 export type Database = {
   __InternalSupabase: { PostgrestVersion: '12' };
   public: {
@@ -758,7 +791,7 @@ export type Database = {
       };
     };
     Views: Record<never, never>;
-    Functions: {
+    Functions: DeskFunctions & {
       create_asset: { Args: { p: CreateAssetPayload }; Returns: AssetRow };
       rotate_qr_token: { Args: { p_asset_id: string }; Returns: { qr_token: string } };
       resolve_qr: {

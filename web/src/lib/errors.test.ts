@@ -11,7 +11,7 @@ describe('toFriendlyError', () => {
 
   it('uses a fallback explanation when the server sends no detail', () => {
     const f = toFriendlyError({ code: 'P0001', message: 'ASSET_ASSIGNED', details: null });
-    expect(f.title).toBe('Assigned assets can’t be archived.');
+    expect(f.title).toBe('Assigned items can’t be archived.');
     expect(f.description).toMatch(/return/i);
   });
 
@@ -80,7 +80,7 @@ describe('unwrap', () => {
     } catch (e) {
       expect(e).toBeInstanceOf(AppError);
       expect(friendly(e)).toEqual({
-        title: 'That asset tag is already in use.',
+        title: 'That tag is already in use.',
         description: 'AST-1 is used.',
         code: 'ASSET_TAG_TAKEN',
       });

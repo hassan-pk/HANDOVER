@@ -77,7 +77,7 @@ export function AssetForm({
       noValidate
       onSubmit={handleSubmit}
       className="space-y-6"
-      aria-label={mode === 'create' ? 'Add asset' : 'Edit asset'}
+      aria-label={mode === 'create' ? 'Add item' : 'Edit item'}
     >
       {submitError != null && <ErrorAlert error={submitError} />}
 
@@ -112,7 +112,7 @@ export function AssetForm({
           </datalist>
           <TextField
             id={fid('asset_tag')}
-            label="Asset tag"
+            label="Tag"
             required={mode === 'edit'}
             maxLength={ASSET_LIMITS.asset_tag}
             value={values.asset_tag}
@@ -146,7 +146,7 @@ export function AssetForm({
               onChange={(e) => set('status', e.target.value as AssetStatus)}
               hint={
                 assigned
-                  ? 'Assigned assets change status through handovers in the app.'
+                  ? 'Assigned items change status through handovers in the app.'
                   : '“Assigned” is set by handovers only.'
               }
             >
@@ -238,7 +238,7 @@ export function AssetForm({
           Cancel
         </Button>
         <Button type="submit" loading={busy}>
-          {mode === 'create' ? 'Add asset' : 'Save changes'}
+          {mode === 'create' ? 'Add item' : 'Save changes'}
         </Button>
       </div>
     </form>

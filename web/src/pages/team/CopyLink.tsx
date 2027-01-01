@@ -8,7 +8,7 @@ export function CopyLink({ label, link, hint }: { label: string; link: string; h
   const [copied, setCopied] = useState(false);
   return (
     <div>
-      <label htmlFor={id} className="mb-1.5 block text-sm font-medium text-ink">
+      <label htmlFor={id} className="mb-1.5 block text-[15px] font-medium text-ink">
         {label}
       </label>
       <div className="flex gap-2">
@@ -17,7 +17,7 @@ export function CopyLink({ label, link, hint }: { label: string; link: string; h
           readOnly
           value={link}
           onFocus={(e) => e.target.select()}
-          className="h-10 min-w-0 flex-1 rounded-lg border border-outline bg-surface-variant px-3 font-mono text-sm text-ink"
+          className="h-12 min-w-0 flex-1 rounded-lg border border-outline bg-surface-variant px-3 font-mono text-[15px] text-ink"
         />
         <Button
           variant="secondary"
@@ -32,7 +32,7 @@ export function CopyLink({ label, link, hint }: { label: string; link: string; h
           {copied ? 'Copied' : 'Copy'}
         </Button>
       </div>
-      <p className="mt-1.5 text-xs text-ink-muted" aria-live="polite">
+      <p className="mt-1.5 text-sm text-ink-muted" aria-live="polite">
         {copied ? 'Link copied to the clipboard. ' : ''}
         {hint}
       </p>

@@ -92,6 +92,13 @@ export function InviteView({
       <p className="mt-1 text-sm text-ink-muted">
         The invitation expires {formatDateTime(data.expires_at)}.
       </p>
+      {data.email_confirmation_required && (
+        <p className="mt-3 rounded-lg bg-brand-50 px-4 py-3 text-sm text-ink">
+          Because this link was shared with you directly, the app asks you to confirm{' '}
+          {data.email_masked ? <strong>{data.email_masked}</strong> : 'your email address'} before
+          you join. Keep that inbox at hand.
+        </p>
+      )}
 
       <div className="mt-8">
         {android ? (
@@ -156,7 +163,7 @@ function InstallSteps({
           Accept invitation
         </a>
         <p className="mt-2 text-sm text-ink-muted">
-          The app opens with your invitation. Choose a password and you’re in.
+          The app opens with your invitation and takes you through the rest.
         </p>
         <p className="mt-2 text-xs text-ink-muted">
           Using a test build of the app?{' '}

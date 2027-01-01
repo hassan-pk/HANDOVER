@@ -48,6 +48,8 @@ export interface Item {
   /** When the present holder got it. */
   heldSince: string | null;
   warrantyUntil: string | null;
+  /** The secret in the item's label (`handover://a/<token>`). Opens the item in the app. */
+  qrToken?: string | null;
 }
 
 /** Someone who can borrow: staff or an outside contact. Exactly one id is set. */
@@ -166,6 +168,8 @@ export interface DeskData {
   organizationName: string;
   timeZone: string;
   staff: Staff[];
+  /** People who left, so that records can name them. Never offer them as borrowers. */
+  formerStaff?: Staff[];
   companies: Company[];
   contacts: Contact[];
   items: Item[];

@@ -28,6 +28,11 @@ export interface DeskApi {
     organizationId: string,
     contact: Partial<Contact> & Pick<Contact, 'name'>,
   ): Promise<string>;
+  /**
+   * Removes an outside contact's personal details, signatures and entries for good; loans stay as
+   * "Former contact". CONTACT_HOLDS_ITEMS while they still have something.
+   */
+  eraseContact(contactId: string): Promise<void>;
   addEntry(
     organizationId: string,
     entry: Pick<Entry, 'kind' | 'title'> &
@@ -80,6 +85,8 @@ export interface DeskApi {
       decision: CaseDecision;
       note?: string;
       costCents?: number | null;
+      /** ISO 4217 code of the cost; unchanged when left out. */
+      currency?: string;
       supplierId?: string | null;
       dueOn?: string | null;
     },

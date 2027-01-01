@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { canResendAt, emailStatusView } from './invitationEmail';
+import { canResendAt, emailStatusView, resentView } from './invitationEmail';
 
 describe('emailStatusView', () => {
   it.each([
@@ -14,6 +14,20 @@ describe('emailStatusView', () => {
 
   it('explains failures with their code', () => {
     expect(emailStatusView('failed', 'RESEND_HTTP_422').hint).toContain('(RESEND_HTTP_422)');
+  });
+});
+
+describe('wording', () => {
+  it('never claims that an email arrived', () => {
+    expect(emailStatusView('sent').hint).not.toMatch(/delivered/i);
+  });
+
+  it('says so when a resend only made a new link', () => {
+    expect(resentView('a@b.co', 'queued').tone).toBe('success');
+    for (const status of ['not_configured', 'failed', undefined] as const) {
+      expect(resentView('a@b.co', status)).toMatchObject({ tone: 'warning' });
+      expect(resentView('a@b.co', status).title).toMatch(/no email was sent/);
+    }
   });
 });
 

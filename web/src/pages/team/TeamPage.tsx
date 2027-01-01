@@ -6,11 +6,17 @@ import {
   useResendInvitation,
   useRevokeInvitation,
 } from '../../data/organization';
-import { canResendAt, emailStatusView } from '../../lib/invitationEmail';
+import {
+  canResendAt,
+  copiedLinkHint,
+  emailStatusView,
+  resentView,
+} from '../../lib/invitationEmail';
+import { useNow } from '../../lib/useNow';
 import { inviteLink } from '../../lib/qr';
 import { CopyLink } from './CopyLink';
 import { useTeamOverview } from '../../data/team';
-import { can, ROLE_LABEL } from '../../lib/roles';
+import { can, invitableRoles, ROLE_LABEL } from '../../lib/roles';
 import { formatDate, formatDateTime } from '../../lib/format';
 import { Card, EmptyState, PageHeader } from '../../components/Card';
 import { Badge, RoleBadge } from '../../components/Badge';
@@ -22,7 +28,10 @@ import { Button } from '../../components/Button';
 import { ConfirmDialog } from '../../components/ConfirmDialog';
 import { Spinner } from '../../components/Spinner';
 import { InviteForm } from './InviteForm';
+import { Avatar } from '../../desk/ui';
+import { PlanHelp } from '../account/PlanHelp';
 import type {
+  InvitationEmailStatus,
   MemberStatus,
   OrganizationInvitationRow,
   TeamOverview,
@@ -55,7 +64,11 @@ export default function TeamPage() {
         }
         actions={
           canManageTeam &&
-          !inviting && <Button onClick={() => setInviting(true)}>Invite someone</Button>
+          !inviting && (
+            <Button variant="main" onClick={() => setInviting(true)}>
+              Invite someone
+            </Button>
+          )
         }
       />
 
@@ -102,7 +115,7 @@ export default function TeamPage() {
               <Spinner label="Loading members" />
             </div>
           ) : team.isError ? (
-            <div className="p-5">
+            <div className="p-5 sm:px-7">
               <ErrorAlert error={team.error} />
             </div>
           ) : members.length === 0 ? (
@@ -132,7 +145,8 @@ export default function TeamPage() {
                     Joined
                   </th>
                   {canManageTeam && (
-                    <th scope="col" className={TH}>
+                    // `relative` keeps the hidden word inside the table’s own scroll area.
+                    <th scope="col" className={`${TH} relative`}>
                       <span className="sr-only">Actions</span>
                     </th>
                   )}
@@ -143,20 +157,15 @@ export default function TeamPage() {
                 <tr key={m.member_id} className={m.status === 'removed' ? 'text-ink-muted' : ''}>
                   <td className={TD}>
                     <div className="flex items-center gap-3">
-                      <span
-                        className="flex size-8 shrink-0 items-center justify-center rounded-full bg-navy-100 text-xs font-semibold text-navy-900"
-                        aria-hidden="true"
-                      >
-                        {initials(m.full_name)}
-                      </span>
+                      <Avatar name={m.full_name} me={m.member_id === current.memberId} size={44} />
                       <div className="min-w-0">
                         <p className="font-medium text-ink">
                           {m.full_name}
                           {m.member_id === current.memberId && (
-                            <span className="ml-1 text-xs font-normal text-ink-muted">(you)</span>
+                            <span className="ml-1 text-sm font-normal text-ink-muted">(you)</span>
                           )}
                         </p>
-                        <p className="truncate text-xs text-ink-muted">
+                        <p className="truncate text-sm text-ink-muted">
                           {[m.email, m.job_title, m.employee_code].filter(Boolean).join(' · ')}
                         </p>
                       </div>
@@ -219,23 +228,9 @@ export default function TeamPage() {
 }
 
 function MemberStatusBadge({ status }: { status: MemberStatus }) {
-  if (status === 'active')
-    return (
-      <Badge tone="success" dot>
-        Active
-      </Badge>
-    );
-  if (status === 'suspended')
-    return (
-      <Badge tone="warning" dot>
-        Suspended
-      </Badge>
-    );
-  return (
-    <Badge tone="neutral" dot>
-      Removed
-    </Badge>
-  );
+  if (status === 'active') return <Badge tone="success">Active</Badge>;
+  if (status === 'suspended') return <Badge tone="warning">Suspended</Badge>;
+  return <Badge tone="neutral">Removed</Badge>;
 }
 
 function PlanUsage({ overview }: { overview: TeamOverview }) {
@@ -247,8 +242,10 @@ function PlanUsage({ overview }: { overview: TeamOverview }) {
     <Card title="Seats">
       <div className="grid gap-6 md:grid-cols-[minmax(0,1fr)_auto]">
         <div>
-          <p className="text-sm text-ink">
-            <span className="text-2xl font-semibold tabular-nums">{plan.members_active}</span>{' '}
+          <p className="text-[15px] text-ink">
+            <span className="text-[28px] leading-tight font-bold tabular-nums">
+              {plan.members_active}
+            </span>{' '}
             {limit === null ? 'active members (unlimited plan)' : `of ${limit} active members`}
             {plan.invitations_pending > 0 && (
               <span className="text-ink-muted">
@@ -274,15 +271,15 @@ function PlanUsage({ overview }: { overview: TeamOverview }) {
             </div>
           )}
           {limit !== null && used >= limit && (
-            <p className="mt-2 text-xs text-warning-700">
-              Your plan is full. Upgrade in the Handover app to add more people.
+            <p className="mt-2 text-sm text-warning-700">
+              Your plan is full, so nobody else can join. <PlanHelp />
             </p>
           )}
         </div>
-        <dl className="flex flex-wrap gap-4 text-sm">
+        <dl className="flex flex-wrap gap-4 text-[15px]">
           {(['owner', 'admin', 'manager', 'member'] as const).map((r) => (
             <div key={r}>
-              <dt className="text-xs text-ink-muted">{ROLE_LABEL[r]}s</dt>
+              <dt className="text-sm text-ink-muted">{ROLE_LABEL[r]}s</dt>
               <dd className="text-lg font-semibold text-ink tabular-nums">{roles[r] ?? 0}</dd>
             </div>
           ))}
@@ -307,8 +304,19 @@ function PendingInvitations({
   const revoke = useRevokeInvitation(current.organization.id);
   const resend = useResendInvitation(current.organization.id);
   const [target, setTarget] = useState<OrganizationInvitationRow | null>(null);
-  const [resent, setResent] = useState<{ email: string; link: string } | null>(null);
-  const [now] = useState(() => Date.now());
+  const [resent, setResent] = useState<{
+    email: string;
+    link: string;
+    status: InvitationEmailStatus | undefined;
+  } | null>(null);
+  // Renewed when a Resend button opens or an invitation expires.
+  const now = useNow(
+    (invitations ?? []).flatMap((i) => [
+      canResendAt(i.email_queued_at),
+      new Date(i.expires_at).getTime(),
+    ]),
+  );
+  const resentText = resent && resentView(resent.email, resent.status);
 
   return (
     <Card
@@ -317,16 +325,20 @@ function PendingInvitations({
       padded={false}
     >
       {(revoke.isError || resend.isError) && (
-        <div className="p-5 pb-0">
+        <div className="px-5 pt-3 sm:px-7">
           <ErrorAlert error={revoke.isError ? revoke.error : resend.error} />
         </div>
       )}
-      {resent && (
-        <div className="space-y-3 p-5 pb-0">
-          <Alert tone="success" title={`Invitation sent again to ${resent.email}`}>
-            The previous link no longer works. You can also share the new link yourself.
+      {resent && resentText && (
+        <div className="space-y-3 px-5 pt-3 sm:px-7">
+          <Alert tone={resentText.tone} title={resentText.title}>
+            {resentText.text}
           </Alert>
-          <CopyLink label={`New invitation link for ${resent.email}`} link={resent.link} />
+          <CopyLink
+            label={`New invitation link for ${resent.email}`}
+            link={resent.link}
+            hint={copiedLinkHint(resent.email)}
+          />
         </div>
       )}
       {loading ? (
@@ -334,27 +346,32 @@ function PendingInvitations({
           <Spinner label="Loading invitations" />
         </div>
       ) : error ? (
-        <div className="p-5">
+        <div className="p-5 sm:px-7">
           <ErrorAlert error={error} />
         </div>
       ) : !invitations || invitations.length === 0 ? (
-        <p className="px-5 py-6 text-sm text-ink-muted">No pending invitations.</p>
+        <p className="px-5 py-6 sm:px-7 text-[15px] text-ink-muted">No pending invitations.</p>
       ) : (
         <ul className="divide-y divide-outline-variant">
           {invitations.map((inv) => {
             const expired = new Date(inv.expires_at).getTime() <= now;
             const email = emailStatusView(inv.email_status, inv.email_error);
             const tooSoon = canResendAt(inv.email_queued_at) > now;
+            // The same rule as for inviting: admins are the owner’s to invite.
+            const mayResend = invitableRoles(current.role).some((role) => role === inv.role);
             return (
-              <li key={inv.id} className="flex flex-wrap items-center gap-x-4 gap-y-2 px-5 py-3">
-                <div className="min-w-0 flex-1">
-                  <p className="truncate text-sm font-medium text-ink">{inv.email}</p>
-                  <p className="text-xs text-ink-muted">
+              <li
+                key={inv.id}
+                className="flex flex-wrap items-center gap-x-4 gap-y-2 px-5 py-3 sm:px-7"
+              >
+                <div className="min-w-0 flex-[1_1_14rem]">
+                  <p className="truncate text-[15px] font-medium text-ink">{inv.email}</p>
+                  <p className="text-sm text-ink-muted">
                     {ROLE_LABEL[inv.role]}
                     {inv.department_id &&
                       departmentName(inv.department_id) &&
                       ` · ${departmentName(inv.department_id) ?? ''}`}{' '}
-                    · sent {formatDate(inv.created_at)}
+                    · invited {formatDate(inv.created_at)}
                   </p>
                 </div>
                 <span title={email.hint}>
@@ -363,20 +380,30 @@ function PendingInvitations({
                 {expired ? (
                   <Badge tone="warning">Expired</Badge>
                 ) : (
-                  <span className="text-xs text-ink-muted">
+                  <span className="text-sm text-ink-muted">
                     Expires {formatDateTime(inv.expires_at)}
                   </span>
                 )}
                 <Button
                   size="sm"
                   variant="ghost"
-                  disabled={tooSoon}
-                  title={tooSoon ? 'Sent less than a minute ago' : undefined}
+                  disabled={tooSoon || !mayResend}
+                  title={
+                    !mayResend
+                      ? 'Only the owner can resend an admin’s invitation'
+                      : tooSoon
+                        ? 'You can resend it a minute after the last time'
+                        : undefined
+                  }
                   loading={resend.isPending && resend.variables === inv.id}
                   onClick={() =>
                     resend.mutate(inv.id, {
                       onSuccess: (data) => {
-                        setResent({ email: inv.email, link: inviteLink(data.token) });
+                        setResent({
+                          email: inv.email,
+                          link: inviteLink(data.token),
+                          status: data.email_status,
+                        });
                       },
                     })
                   }
@@ -402,15 +429,8 @@ function PendingInvitations({
           if (target) revoke.mutate(target.id, { onSettled: () => setTarget(null) });
         }}
       >
-        <p>The link sent to {target?.email} will stop working. You can invite them again later.</p>
+        <p>The link for {target?.email} will stop working. You can invite them again later.</p>
       </ConfirmDialog>
     </Card>
   );
-}
-
-function initials(name: string): string {
-  const parts = name.trim().split(/\s+/).filter(Boolean);
-  const first = parts[0]?.[0] ?? '?';
-  const last = parts.length > 1 ? (parts[parts.length - 1]?.[0] ?? '') : '';
-  return (first + last).toUpperCase();
 }

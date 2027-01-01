@@ -55,7 +55,7 @@ export default function DiscrepanciesPage() {
         {list.isPending ? (
           <LoadingBlock label="Loading discrepancies" />
         ) : list.isError ? (
-          <div className="p-5">
+          <div className="p-5 sm:px-7">
             <ErrorAlert error={list.error} />
           </div>
         ) : list.data.length === 0 ? (
@@ -73,7 +73,7 @@ export default function DiscrepanciesPage() {
                   Problem
                 </th>
                 <th scope="col" className={TH}>
-                  Asset
+                  Item
                 </th>
                 <th scope="col" className={TH}>
                   Handover
@@ -81,7 +81,7 @@ export default function DiscrepanciesPage() {
                 <th scope="col" className={TH}>
                   Reported
                 </th>
-                <th scope="col" className={TH}>
+                <th scope="col" className={`${TH} relative`}>
                   <span className="sr-only">Actions</span>
                 </th>
               </>
@@ -101,7 +101,7 @@ export default function DiscrepanciesPage() {
                     <button
                       type="button"
                       onClick={() => void openPhoto(d.photo_path ?? '')}
-                      className="mt-1 text-xs font-medium text-brand-700 hover:underline"
+                      className="mt-1 text-sm font-semibold text-blue-deep hover:underline"
                     >
                       View photo
                     </button>
@@ -109,28 +109,28 @@ export default function DiscrepanciesPage() {
                 </td>
                 <td className={TD}>
                   <Link
-                    to={`/assets/${d.asset_id}`}
+                    to={`/items/${d.asset_id}`}
                     className="text-ink hover:text-brand-700 hover:underline"
                   >
                     {d.asset_name}
                   </Link>
-                  <p className="font-mono text-xs text-ink-muted">{d.asset_tag}</p>
+                  <p className="text-sm text-ink-muted">{d.asset_tag}</p>
                 </td>
                 <td className={TD}>
                   <Link
                     to={`/handovers/${d.handover_id}`}
-                    className="font-medium text-brand-700 hover:underline"
+                    className="font-semibold text-blue-deep hover:underline"
                   >
                     {HANDOVER_TYPE_LABEL[d.handover_type]}
                   </Link>
-                  <p className="font-mono text-xs text-ink-muted">{d.receipt_number ?? '—'}</p>
-                  <p className="text-xs text-ink-muted">
+                  <p className="text-sm text-ink-muted">{d.receipt_number ?? '—'}</p>
+                  <p className="text-sm text-ink-muted">
                     {d.sender_name} → {d.receiver_name ?? 'External'}
                   </p>
                 </td>
                 <td className={`${TD} whitespace-nowrap`}>
                   <p className="text-ink">{d.reported_by_name}</p>
-                  <p className="text-xs text-ink-muted">{formatDateTime(d.reported_at)}</p>
+                  <p className="text-sm text-ink-muted">{formatDateTime(d.reported_at)}</p>
                   <Badge tone={d.age_days >= 7 ? 'warning' : 'neutral'}>
                     {d.age_days === 0
                       ? 'Today'

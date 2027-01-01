@@ -23,6 +23,7 @@ import { Button } from '../../components/Button';
 import { buttonClasses } from '../../components/buttonStyles';
 import { CheckboxField } from '../../components/Field';
 import { Icon } from '../../components/Icon';
+import { PlanHelp } from '../account/PlanHelp';
 import { Table, TD, TH } from '../../components/Table';
 
 export default function ImportPage() {
@@ -105,15 +106,15 @@ function ImportFlow() {
       <PageHeader
         back={
           <Link
-            to="/assets"
-            className="inline-flex items-center gap-1 text-sm font-medium text-brand-700 hover:underline"
+            to="/items"
+            className="-ml-1 inline-flex min-h-11 items-center gap-1 font-semibold text-blue hover:text-blue-deep"
           >
             <Icon name="chevronLeft" className="size-4" />
-            Assets
+            Items
           </Link>
         }
-        title="Import and export assets"
-        description="Add many assets at once from a CSV file. Nothing is created until you confirm."
+        title="Import and export items"
+        description="Add many items at once from a CSV file. Nothing is created until you confirm."
       />
       <div className="grid gap-6 lg:grid-cols-[minmax(0,1fr)_20rem]">
         <div className="min-w-0 space-y-6">
@@ -129,7 +130,7 @@ function ImportFlow() {
                   const file = e.target.files?.[0];
                   if (file) void onFile(file);
                 }}
-                className="block w-full text-sm text-ink file:mr-3 file:rounded-lg file:border file:border-outline file:bg-surface file:px-3 file:py-2 file:text-sm file:font-medium file:text-ink hover:file:bg-surface-variant"
+                className="block w-full text-[15px] text-ink file:mr-3 file:rounded-lg file:border file:border-outline file:bg-surface file:px-3 file:py-2 file:text-[15px] file:font-medium file:text-ink hover:file:bg-surface-variant"
               />
               {state.step === 'idle' && state.parseError && (
                 <Alert tone="error" title="This file can’t be imported">
@@ -144,7 +145,7 @@ function ImportFlow() {
 
           {(state.step === 'parsed' || state.step === 'checking' || state.step === 'error') && (
             <Card title="2. Check the rows">
-              <p className="mb-4 text-sm text-ink-muted">
+              <p className="mb-4 text-[15px] text-ink-muted">
                 Handover checks every row — names, tags, locations, departments and your plan’s
                 limit — without saving anything.
               </p>
@@ -179,7 +180,7 @@ function ImportFlow() {
                   disabled={!canConfirm(state.report)}
                 >
                   {canConfirm(state.report)
-                    ? `Import ${state.report.summary.valid} asset${state.report.summary.valid === 1 ? '' : 's'}`
+                    ? `Import ${state.report.summary.valid} item${state.report.summary.valid === 1 ? '' : 's'}`
                     : 'Import'}
                 </Button>
                 <Button
@@ -195,14 +196,14 @@ function ImportFlow() {
 
           {state.step === 'done' && (
             <Card title="Import complete">
-              <Alert tone="success" title={`${state.report.summary.created} assets created`}>
+              <Alert tone="success" title={`${state.report.summary.created} items created`}>
                 {state.report.summary.skipped_duplicates > 0 &&
                   `${state.report.summary.skipped_duplicates} rows had already been imported and were skipped. `}
-                Each new asset has a “created” entry in its history.
+                Each new item has a “created” entry in its history.
               </Alert>
               <div className="mt-4 flex flex-wrap gap-2">
-                <Link to="/assets?sort=created_at&dir=desc" className={buttonClasses('primary')}>
-                  View new assets
+                <Link to="/items?sort=created_at&dir=desc" className={buttonClasses('primary')}>
+                  View new items
                 </Link>
                 <Button variant="secondary" onClick={chooseAnother}>
                   Import another file
@@ -214,8 +215,8 @@ function ImportFlow() {
 
         <div className="space-y-6">
           <Card title="File format">
-            <ul className="list-disc space-y-1.5 pl-5 text-sm text-ink-muted">
-              <li>UTF-8 CSV with a header row, comma-separated.</li>
+            <ul className="list-disc space-y-1.5 pl-5 text-[15px] text-ink-muted">
+              <li>UTF-8 CSV with a header row. Commas, semicolons and tabs all work.</li>
               <li>
                 <span className="text-ink">name</span> and{' '}
                 <span className="text-ink">category</span> are required.
@@ -246,7 +247,7 @@ function ImportFlow() {
 
 function ParsedSummary({ fileName, parsed }: { fileName: string; parsed: ParsedImport }) {
   return (
-    <div className="space-y-3 text-sm">
+    <div className="space-y-3 text-[15px]">
       <p className="text-ink">
         <span className="font-medium">{fileName}</span>: {parsed.rows.length} row
         {parsed.rows.length === 1 ? '' : 's'} with columns{' '}
@@ -282,7 +283,7 @@ function ReportView({ report, parsed }: { report: ImportReport; parsed: ParsedIm
           ['Already imported', s.skipped_duplicates],
         ].map(([label, value]) => (
           <div key={label} className="rounded-lg bg-surface-variant/60 p-3">
-            <dt className="text-xs text-ink-muted">{label}</dt>
+            <dt className="text-sm text-ink-muted">{label}</dt>
             <dd className="text-xl font-semibold text-ink tabular-nums">{value}</dd>
           </div>
         ))}
@@ -290,8 +291,9 @@ function ReportView({ report, parsed }: { report: ImportReport; parsed: ParsedIm
       {s.plan_limit_exceeded && (
         <Alert tone="error" title="Your plan doesn’t have room for all of these">
           {s.slots_available === null
-            ? 'Archive assets you no longer track or upgrade your plan in the app.'
-            : `You can add ${s.slots_available} more asset${s.slots_available === 1 ? '' : 's'}. Remove rows, archive assets you no longer track, or upgrade your plan in the app.`}
+            ? 'Archive items you no longer track. '
+            : `You can add ${s.slots_available} more item${s.slots_available === 1 ? '' : 's'}. Remove rows or archive items you no longer track. `}
+          <PlanHelp />
         </Alert>
       )}
       {s.invalid > 0 ? (
@@ -303,7 +305,7 @@ function ReportView({ report, parsed }: { report: ImportReport; parsed: ParsedIm
         s.valid > 0 && (
           <Alert tone="success" title="Every row is ready">
             {s.slots_available !== null && `${s.slots_available} slots available on your plan. `}
-            Confirm to create the assets.
+            Confirm to create the items.
           </Alert>
         )
       )}
@@ -321,7 +323,7 @@ function ReportView({ report, parsed }: { report: ImportReport; parsed: ParsedIm
                   Row
                 </th>
                 <th scope="col" className={TH}>
-                  Asset
+                  Item
                 </th>
                 <th scope="col" className={TH}>
                   Problems
@@ -340,15 +342,13 @@ function ReportView({ report, parsed }: { report: ImportReport; parsed: ParsedIm
                     <span className="text-ink">
                       {row?.name ?? <em className="text-ink-muted">no name</em>}
                     </span>
-                    {row?.asset_tag && (
-                      <p className="font-mono text-xs text-ink-muted">{row.asset_tag}</p>
-                    )}
+                    {row?.asset_tag && <p className="text-sm text-ink-muted">{row.asset_tag}</p>}
                   </td>
                   <td className={TD}>
                     <ul className="space-y-1">
                       {r.errors.map((e, i) => (
                         <li key={i} className="text-error-700">
-                          {e.field && <span className="font-mono text-xs">{e.field}: </span>}
+                          {e.field && <span className="text-sm">{e.field}: </span>}
                           {e.message}
                         </li>
                       ))}
@@ -393,8 +393,8 @@ function ExportCard() {
 
   return (
     <Card title="Export">
-      <p className="mb-3 text-sm text-ink-muted">
-        All assets as CSV, with location and department names. QR tokens are never exported.
+      <p className="mb-3 text-[15px] text-ink-muted">
+        All items as CSV, with location and department names. QR tokens are never exported.
       </p>
       {error != null && (
         <div className="mb-3">
@@ -402,7 +402,7 @@ function ExportCard() {
         </div>
       )}
       <CheckboxField
-        label="Include archived assets"
+        label="Include archived items"
         checked={includeArchived}
         onChange={(e) => setIncludeArchived(e.target.checked)}
       />

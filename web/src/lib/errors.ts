@@ -1,3 +1,5 @@
+import { PLAN_CHANGE_TEXT } from './contact';
+
 /**
  * Turns Supabase / PostgREST / Auth / network failures into messages a person can act on.
  *
@@ -20,10 +22,10 @@ export const RULE_MESSAGES: Record<string, string> = {
   NOT_AUTHORIZED: 'You don’t have permission to do that.',
   VALIDATION_FAILED: 'Some details need fixing.',
   PLAN_LIMIT_REACHED: 'Your plan’s limit has been reached.',
-  ASSET_NOT_FOUND: 'Asset not found.',
-  ASSET_TAG_TAKEN: 'That asset tag is already in use.',
+  ASSET_NOT_FOUND: 'Item not found.',
+  ASSET_TAG_TAKEN: 'That tag is already in use.',
   ASSET_STATUS_MANAGED: '“Assigned” is set by handovers only.',
-  ASSET_ASSIGNED: 'Assigned assets can’t be archived.',
+  ASSET_ASSIGNED: 'Assigned items can’t be archived.',
   ALREADY_MEMBER: 'This person is already a member.',
   INVITATION_INVALID: 'This invitation is no longer valid.',
   INVITATION_EXPIRED: 'This invitation has expired.',
@@ -33,25 +35,43 @@ export const RULE_MESSAGES: Record<string, string> = {
   HANDOVER_NOT_PENDING: 'This handover is no longer pending.',
   HANDOVER_EXPIRED: 'This handover has expired.',
   NOT_HANDOVER_PARTY: 'You’re not a party to this handover.',
-  ASSET_NOT_AVAILABLE: 'This asset isn’t available.',
-  ASSET_HAS_PENDING_HANDOVER: 'This asset already has a pending handover.',
-  SENDER_NOT_HOLDER: 'The sender no longer holds this asset.',
-  MEMBER_HOLDS_ASSETS: 'This person still holds assets.',
+  ASSET_NOT_AVAILABLE: 'This item isn’t available.',
+  ASSET_HAS_PENDING_HANDOVER: 'This item already has a pending handover.',
+  SENDER_NOT_HOLDER: 'The sender no longer holds this item.',
+  MEMBER_HOLDS_ASSETS: 'This person still holds items.',
   OWNER_MUST_TRANSFER: 'Transfer ownership first.',
   ACCOUNT_DELETED: 'This account has been deleted.',
   RATE_LIMITED: 'Please wait a moment and try again.',
+  LOAN_CONFLICT: 'This item is already taken for some of these days.',
+  LOAN_STATE: 'This loan has moved on in the meantime.',
+  LOAN_NEEDS_HANDOVER: 'This step happens in the Handover app.',
+  CONTACT_HOLDS_ITEMS: 'This person still has an item.',
+  SIGNATURE_REQUIRED: 'A signature is needed.',
+  LINK_INVALID: 'This link doesn’t work.',
+  LINK_EXPIRED: 'This link has expired.',
+  LINK_USED: 'This link has already been used.',
 };
 
 const RULE_FALLBACK_DETAIL: Record<string, string> = {
   NOT_AUTHORIZED: 'Ask an owner or admin of your organization if you need access.',
-  PLAN_LIMIT_REACHED: 'Archive something you no longer track, or upgrade your plan in the app.',
-  ASSET_STATUS_MANAGED: 'Hand the asset over or take it back in the Handover app instead.',
+  PLAN_LIMIT_REACHED: `Archive something you no longer track. ${PLAN_CHANGE_TEXT}`,
+  ASSET_STATUS_MANAGED: 'Hand the item over or take it back in the Handover app instead.',
   ASSET_ASSIGNED: 'Record the return in the Handover app first, then archive it.',
-  PLAN_FEATURE_UNAVAILABLE: 'Custom branding requires the Pro plan. Upgrade in the Handover app.',
+  PLAN_FEATURE_UNAVAILABLE: `It needs a bigger plan. ${PLAN_CHANGE_TEXT}`,
   HANDOVER_NOT_PENDING:
     'Someone responded to it, cancelled it or it expired. Reload to see its status.',
   MEMBER_HOLDS_ASSETS: 'Record the return or transfer of their items in the Handover app first.',
   OWNER_MUST_TRANSFER: 'Make someone else the owner on the Team page first.',
+  LOAN_CONFLICT: 'Choose other days or another item.',
+  LOAN_STATE:
+    'Someone else changed it, or that step isn’t possible any more. Reload to see where it stands.',
+  LOAN_NEEDS_HANDOVER:
+    'A loan to a colleague starts and ends when both confirm the handover in the app.',
+  CONTACT_HOLDS_ITEMS: 'Record the return of what they have first.',
+  SIGNATURE_REQUIRED: 'Sign in the field, or type your name.',
+  LINK_INVALID: 'Check that you opened the whole link, or ask for a new one.',
+  LINK_EXPIRED: 'Signing links work for 14 days. Ask for a new one.',
+  LINK_USED: 'Each link can be signed once. Ask for a new one if something has to change.',
 };
 
 const SQLSTATE_MESSAGES: Record<string, FriendlyError> = {
@@ -73,6 +93,14 @@ const SQLSTATE_MESSAGES: Record<string, FriendlyError> = {
   },
   PGRST301: { title: 'Your session has expired.', description: 'Sign in again to continue.' },
   PGRST303: { title: 'Your session has expired.', description: 'Sign in again to continue.' },
+};
+
+/** Codes the web app raises itself. */
+const CLIENT_MESSAGES: Record<string, FriendlyError> = {
+  BAD_RESPONSE: {
+    title: 'This page doesn’t understand the server’s answer.',
+    description: 'Reload the page to get its newest version. If it happens again, tell us.',
+  },
 };
 
 const AUTH_MESSAGES: Record<string, FriendlyError> = {
@@ -149,6 +177,10 @@ export function toFriendlyError(error: unknown): FriendlyError {
 
   if (code && code in SQLSTATE_MESSAGES) {
     return { ...(SQLSTATE_MESSAGES[code] as FriendlyError), code };
+  }
+
+  if (code && code in CLIENT_MESSAGES) {
+    return { ...(CLIENT_MESSAGES[code] as FriendlyError), code };
   }
 
   if (isNetworkError(error)) return networkError();

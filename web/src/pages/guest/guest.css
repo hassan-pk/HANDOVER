@@ -1,0 +1,68 @@
+/* Motion of the signing page. index.css switches it off for people who prefer less. */
+@keyframes guest-arrive {
+  from {
+    opacity: 0;
+    translate: var(--from, -40%) 0;
+  }
+}
+/* The receipt comes out of the slot above it. */
+@keyframes guest-print {
+  from {
+    translate: 0 -101%;
+  }
+}
+@keyframes guest-grow {
+  from {
+    scale: 0.3;
+    opacity: 0;
+  }
+}
+.guest-arrive {
+  animation: guest-arrive 0.6s cubic-bezier(0.2, 0.8, 0.2, 1) backwards;
+}
+.guest-print {
+  animation: guest-print 0.9s 0.25s cubic-bezier(0.2, 0.7, 0.2, 1) backwards;
+}
+.guest-grow {
+  animation: guest-grow 0.6s cubic-bezier(0.2, 0.8, 0.2, 1) backwards;
+}
+
+/* The condition slider: a real range input, drawn by the segments behind it. */
+.guest-range {
+  appearance: none;
+  background: transparent;
+}
+.guest-range::-webkit-slider-runnable-track {
+  height: 48px;
+  background: transparent;
+}
+.guest-range::-moz-range-track {
+  height: 48px;
+  background: transparent;
+}
+.guest-range::-webkit-slider-thumb {
+  appearance: none;
+  width: 36px;
+  height: 36px;
+  margin-top: 6px;
+  border-radius: 50%;
+  border: 11px solid var(--thumb);
+  background: #fff;
+  box-shadow: 0 2px 5px rgb(12 22 51 / 0.35);
+}
+.guest-range::-moz-range-thumb {
+  box-sizing: border-box;
+  width: 36px;
+  height: 36px;
+  border-radius: 50%;
+  border: 11px solid var(--thumb);
+  background: #fff;
+  box-shadow: 0 2px 5px rgb(12 22 51 / 0.35);
+}
+
+@media print {
+  .guest-sheet {
+    color-adjust: exact;
+    print-color-adjust: exact;
+  }
+}

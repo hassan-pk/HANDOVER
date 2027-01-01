@@ -43,7 +43,6 @@ export function MemberDialog({
         member ? `${ROLE_LABEL[member.role]} · ${STATUS_TEXT[member.status]}` : undefined
       }
       onClose={onClose}
-      wide
     >
       {member && (
         <MemberDialogBody
@@ -115,7 +114,7 @@ function MemberDialogBody({
   if (step === 'owner') {
     const target = member.full_name.trim();
     return (
-      <div className="space-y-4 text-sm">
+      <div className="space-y-4 text-[15px]">
         <Alert tone="warning" title={`Make ${member.full_name} the owner?`}>
           <ul className="mt-1 list-disc space-y-1 pl-5">
             <li>They get full control of {current.organization.name}, including billing.</li>
@@ -178,13 +177,13 @@ function MemberDialogBody({
       },
     }[step];
     return (
-      <div className="space-y-4 text-sm">
+      <div className="space-y-4 text-[15px]">
         <p className="font-medium text-ink">{copy.title}</p>
         <p className="text-ink-muted">{copy.body}</p>
         {step !== 'reactivate' && member.assets_held > 0 && (
           <Alert
             tone="warning"
-            title={`${member.full_name} holds ${member.assets_held} asset${member.assets_held === 1 ? '' : 's'}`}
+            title={`${member.full_name} holds ${member.assets_held} item${member.assets_held === 1 ? '' : 's'}`}
           >
             Record the return or transfer of these items in the Handover app first.
           </Alert>
@@ -283,7 +282,7 @@ function MemberDialogBody({
           aria-labelledby="member-access"
           className="space-y-3 border-t border-outline-variant pt-4"
         >
-          <h3 id="member-access" className="text-sm font-semibold text-ink">
+          <h3 id="member-access" className="text-[15px] font-semibold text-ink">
             Access
           </h3>
           <div className="flex flex-wrap gap-2">

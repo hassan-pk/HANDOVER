@@ -81,7 +81,7 @@ export function describeHistoryEvent(event: string, details: Json): string {
   const d = isRecord(details) ? details : {};
   switch (event) {
     case 'created':
-      return 'Asset created';
+      return 'Item created';
     case 'status_changed': {
       const from = typeof d.from === 'string' ? statusLabel(d.from) : '?';
       const to = typeof d.to === 'string' ? statusLabel(d.to) : '?';

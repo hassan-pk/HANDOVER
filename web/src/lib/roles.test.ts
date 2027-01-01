@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import type { MemberRole } from './database.types';
-import { can, hasRoleAtLeast, INVITABLE_ROLES } from './roles';
+import { can, hasRoleAtLeast, invitableRoles } from './roles';
 
 const ROLES: MemberRole[] = ['owner', 'admin', 'manager', 'member'];
 
@@ -31,7 +31,8 @@ describe('role gating mirrors the RLS policies', () => {
     expect(allowed(can.isReadOnly)).toEqual(['member']);
   });
 
-  it('invitations never grant owner', () => {
-    expect(INVITABLE_ROLES).not.toContain('owner');
+  it('invitations never grant owner, and only the owner invites admins', () => {
+    for (const role of ROLES) expect(invitableRoles(role)).not.toContain('owner');
+    expect(ROLES.filter((role) => invitableRoles(role).includes('admin'))).toEqual(['owner']);
   });
 });

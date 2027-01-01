@@ -34,12 +34,11 @@ export const ROLE_LABEL: Record<MemberRole, string> = {
   member: 'Member',
 };
 
-/** Roles an invitation may grant (the RPC rejects 'owner'). */
-export const INVITABLE_ROLES: readonly Exclude<MemberRole, 'owner'>[] = [
-  'admin',
-  'manager',
-  'member',
-];
+/** Roles this person may invite someone as: only an owner can invite an admin. */
+export function invitableRoles(actor: MemberRole): readonly Exclude<MemberRole, 'owner'>[] {
+  if (actor === 'owner') return ['admin', 'manager', 'member'];
+  return actor === 'admin' ? ['manager', 'member'] : [];
+}
 
 export type TeamActor = { memberId: string; role: MemberRole };
 export type TeamTarget = {

@@ -1,9 +1,12 @@
-import { lazy } from 'react';
-import { createBrowserRouter, Navigate } from 'react-router';
+import { lazy, type ReactNode } from 'react';
+import { createBrowserRouter, Navigate, useLocation, type RouteObject } from 'react-router';
 import { RequireAuth, RequireRole } from './guards';
-import { OrgProvider } from '../org/OrgProvider';
-import { AppShell } from '../layout/AppShell';
 import { RouteError } from './RouteError';
+import { Organization } from './session';
+import { DEMO } from '../desk/deskClient';
+import { DeskGate } from '../desk/DeskGate';
+import { DeskShell } from '../layout/DeskShell';
+import { FullPageSpinner } from '../components/FullPage';
 
 // One chunk per route.
 const LoginPage = lazy(() => import('../pages/LoginPage'));
@@ -26,94 +29,133 @@ const AccountPage = lazy(() => import('../pages/account/AccountPage'));
 const NotFoundPage = lazy(() => import('../pages/NotFoundPage'));
 const InvitePage = lazy(() => import('../pages/invite/InvitePage'));
 
+const TodayPage = lazy(() => import('../pages/desk/today/TodayPage'));
+const PeoplePage = lazy(() => import('../pages/desk/people/PeoplePage'));
+const ProfilePage = lazy(() => import('../pages/desk/profile/ProfilePage'));
+const RequestsPage = lazy(() => import('../pages/desk/requests/RequestsPage'));
+const LoansPage = lazy(() => import('../pages/desk/loans/LoansPage'));
+const JourneysPage = lazy(() => import('../pages/desk/journeys/JourneysPage'));
+const RepairsPage = lazy(() => import('../pages/desk/repairs/RepairsPage'));
+const HqPage = lazy(() => import('../pages/hq/HqPage'));
+const DemoItemsPage = lazy(() => import('./demo/DemoItemsPage'));
+const DemoItemPage = lazy(() => import('./demo/DemoItemPage'));
+const DemoElsewhere = lazy(() => import('./demo/DemoElsewhere'));
+
+/** /assets was the address before the Desk. Old links, bookmarks and labels keep working. */
+function FromAssets() {
+  const { pathname, search, hash, ...rest } = useLocation();
+  const state: unknown = rest.state;
+  return (
+    <Navigate
+      replace
+      to={{ pathname: pathname.replace(/^\/assets/, '/items'), search, hash }}
+      state={state}
+    />
+  );
+}
+
+const manager = (page: ReactNode) => <RequireRole min="manager">{page}</RequireRole>;
+const desk = (page: ReactNode) => <DeskGate>{page}</DeskGate>;
+const managerDesk = (page: ReactNode) => <DeskGate manager>{page}</DeskGate>;
+
+const deskRoutes: RouteObject[] = [
+  { index: true, element: desk(<TodayPage />) },
+  { path: 'people', element: managerDesk(<PeoplePage />) },
+  { path: 'people/:kind/:id', element: managerDesk(<ProfilePage />) },
+  { path: 'requests', element: desk(<RequestsPage />) },
+  { path: 'loans', element: managerDesk(<LoansPage />) },
+  { path: 'journeys', element: managerDesk(<JourneysPage />) },
+  { path: 'repairs', element: managerDesk(<RepairsPage />) },
+];
+
+/** These pages talk to the server themselves, so the sample has its own short versions. */
+const serverRoutes: RouteObject[] = DEMO
+  ? [
+      { path: 'items', element: desk(<DemoItemsPage />) },
+      { path: 'items/:assetId', element: desk(<DemoItemPage />) },
+      ...[
+        'items/*',
+        'labels',
+        'handovers/*',
+        'discrepancies',
+        'reports/*',
+        'analytics',
+        'overview',
+        'account',
+        'team',
+        'settings',
+      ].map((path) => ({ path, element: <DemoElsewhere /> })),
+    ]
+  : [
+      { path: 'overview', element: <OverviewPage /> },
+      { path: 'items', element: <AssetsPage /> },
+      { path: 'items/new', element: manager(<AssetFormPage />) },
+      { path: 'items/import', element: manager(<ImportPage />) },
+      { path: 'items/:assetId', element: <AssetDetailPage /> },
+      { path: 'items/:assetId/edit', element: manager(<AssetFormPage />) },
+      { path: 'labels', element: manager(<LabelsPage />) },
+      { path: 'handovers', element: <HandoversPage /> },
+      { path: 'handovers/:handoverId', element: <HandoverDetailPage /> },
+      { path: 'discrepancies', element: manager(<DiscrepanciesPage />) },
+      { path: 'reports', element: <Navigate to="/reports/assets" replace /> },
+      { path: 'reports/:kind', element: manager(<ReportsPage />) },
+      { path: 'analytics', element: manager(<AnalyticsPage />) },
+      { path: 'account', element: <AccountPage /> },
+      { path: 'team', element: <TeamPage /> },
+      { path: 'settings', element: <SettingsPage /> },
+    ];
+
+const signInRoutes: RouteObject[] = DEMO
+  ? [
+      { path: '/login', element: <Navigate to="/" replace /> },
+      { path: '/hq', element: <HqPage /> },
+    ]
+  : [
+      { path: '/login', element: <LoginPage /> },
+      // Public: the landing page of invitation emails (no sign-in).
+      { path: '/invite/:token', element: <InvitePage /> },
+      { path: '/reset-password', element: <ResetPasswordPage /> },
+      { path: '/reset-password/update', element: <UpdatePasswordPage /> },
+      // The owner's console checks `platform_admins` itself and needs no organization.
+      {
+        path: '/hq',
+        element: (
+          <RequireAuth>
+            <HqPage />
+          </RequireAuth>
+        ),
+      },
+    ];
+
 export function createAppRouter() {
   return createBrowserRouter([
-    { path: '/login', element: <LoginPage />, errorElement: <RouteError /> },
-    // Public: the landing page of invitation emails (no sign-in).
-    { path: '/invite/:token', element: <InvitePage />, errorElement: <RouteError /> },
-    { path: '/reset-password', element: <ResetPasswordPage />, errorElement: <RouteError /> },
     {
-      path: '/reset-password/update',
-      element: <UpdatePasswordPage />,
       errorElement: <RouteError />,
-    },
-    {
-      path: '/',
-      errorElement: <RouteError />,
-      element: (
-        <RequireAuth>
-          <OrgProvider>
-            <AppShell />
-          </OrgProvider>
-        </RequireAuth>
-      ),
+      hydrateFallbackElement: <FullPageSpinner />,
       children: [
-        { index: true, element: <OverviewPage /> },
-        { path: 'assets', element: <AssetsPage /> },
+        ...signInRoutes,
         {
-          path: 'assets/new',
+          path: '/',
           element: (
-            <RequireRole min="manager">
-              <AssetFormPage />
-            </RequireRole>
+            <RequireAuth>
+              <Organization>
+                <DeskShell />
+              </Organization>
+            </RequireAuth>
           ),
+          children: [
+            {
+              // A page that breaks leaves the navigation in place.
+              errorElement: <RouteError inside />,
+              children: [
+                ...deskRoutes,
+                ...serverRoutes,
+                { path: 'assets/*', element: <FromAssets /> },
+                { path: '*', element: <NotFoundPage /> },
+              ],
+            },
+          ],
         },
-        {
-          path: 'assets/import',
-          element: (
-            <RequireRole min="manager">
-              <ImportPage />
-            </RequireRole>
-          ),
-        },
-        { path: 'assets/:assetId', element: <AssetDetailPage /> },
-        {
-          path: 'assets/:assetId/edit',
-          element: (
-            <RequireRole min="manager">
-              <AssetFormPage />
-            </RequireRole>
-          ),
-        },
-        {
-          path: 'labels',
-          element: (
-            <RequireRole min="manager">
-              <LabelsPage />
-            </RequireRole>
-          ),
-        },
-        { path: 'handovers', element: <HandoversPage /> },
-        { path: 'handovers/:handoverId', element: <HandoverDetailPage /> },
-        {
-          path: 'discrepancies',
-          element: (
-            <RequireRole min="manager">
-              <DiscrepanciesPage />
-            </RequireRole>
-          ),
-        },
-        { path: 'reports', element: <Navigate to="/reports/assets" replace /> },
-        {
-          path: 'reports/:kind',
-          element: (
-            <RequireRole min="manager">
-              <ReportsPage />
-            </RequireRole>
-          ),
-        },
-        {
-          path: 'analytics',
-          element: (
-            <RequireRole min="manager">
-              <AnalyticsPage />
-            </RequireRole>
-          ),
-        },
-        { path: 'account', element: <AccountPage /> },
-        { path: 'team', element: <TeamPage /> },
-        { path: 'settings', element: <SettingsPage /> },
-        { path: '*', element: <NotFoundPage /> },
       ],
     },
   ]);

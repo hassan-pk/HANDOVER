@@ -84,8 +84,8 @@ describe('ImportPage', () => {
       new File([csv], 'assets.csv', { type: 'text/csv' }),
     );
     await user.click(await screen.findByRole('button', { name: 'Check rows' }));
-    await user.click(await screen.findByRole('button', { name: 'Import 2 assets' }));
-    expect(await screen.findByText('2 assets created')).toBeInTheDocument();
+    await user.click(await screen.findByRole('button', { name: 'Import 2 items' }));
+    expect(await screen.findByText('2 items created')).toBeInTheDocument();
     await waitFor(() => expect(runImport).toHaveBeenCalledTimes(2));
     const [first, second] = runImport.mock.calls.map((c) => c[0]);
     expect(second?.dryRun).toBe(false);

@@ -1,8 +1,9 @@
 import { useState, type SubmitEvent } from 'react';
 import { useOrg } from '../../org/OrgContext';
 import { useCreateInvitation } from '../../data/organization';
-import { INVITABLE_ROLES, ROLE_LABEL } from '../../lib/roles';
+import { invitableRoles, ROLE_LABEL } from '../../lib/roles';
 import { inviteLink } from '../../lib/qr';
+import { copiedLinkHint } from '../../lib/invitationEmail';
 import { formatDateTime } from '../../lib/format';
 import type { DepartmentRow, InvitationEmailStatus, MemberRole } from '../../lib/database.types';
 import { CopyLink } from './CopyLink';
@@ -14,7 +15,7 @@ import { EMAIL_RE } from '../../lib/validation';
 
 const ROLE_HINT: Record<Exclude<MemberRole, 'owner'>, string> = {
   admin: 'Admins invite people and manage settings and departments.',
-  manager: 'Managers add and edit assets and locations, and issue items.',
+  manager: 'Managers add and edit items and locations, and issue items.',
   member: 'Members receive, return and hand over their own items.',
 };
 
@@ -26,6 +27,7 @@ export function InviteForm({
   onClose: () => void;
 }) {
   const { current } = useOrg();
+  const roles = invitableRoles(current.role);
   const create = useCreateInvitation(current.organization.id);
   const [email, setEmail] = useState('');
   const [role, setRole] = useState<Exclude<MemberRole, 'owner'>>('member');
@@ -70,8 +72,8 @@ export function InviteForm({
           {result.emailStatus === 'queued' || result.emailStatus === 'sent' ? (
             <Alert tone="success" title={`We’re emailing the invitation to ${result.email}`}>
               They’ll get a link that opens the Handover app (or shows them how to install it) and
-              lets them set a password. You can follow the email’s delivery under Pending
-              invitations.
+              lets them set a password. Under Pending invitations you can see whether the email was
+              sent.
             </Alert>
           ) : (
             <Alert tone="warning" title="The invitation couldn’t be emailed">
@@ -84,7 +86,7 @@ export function InviteForm({
           <CopyLink
             label={`Or share the invitation link with ${result.email}`}
             link={result.link}
-            hint={`Shown only once: Handover keeps only a fingerprint of it. It expires ${formatDateTime(result.expiresAt)}.`}
+            hint={`Shown only once: Handover keeps only a fingerprint of it. It expires ${formatDateTime(result.expiresAt)}. ${copiedLinkHint(result.email)}`}
           />
           <div className="flex justify-end gap-2">
             <Button
@@ -126,10 +128,14 @@ export function InviteForm({
             label="Role"
             value={role}
             onChange={(e) => setRole(e.target.value as typeof role)}
-            hint={ROLE_HINT[role]}
+            hint={
+              current.role === 'owner'
+                ? ROLE_HINT[role]
+                : `${ROLE_HINT[role]} Only the owner can invite an admin.`
+            }
             containerClassName="sm:col-span-2"
           >
-            {INVITABLE_ROLES.map((r) => (
+            {roles.map((r) => (
               <option key={r} value={r}>
                 {ROLE_LABEL[r]}
               </option>

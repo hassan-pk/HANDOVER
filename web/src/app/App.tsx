@@ -1,8 +1,8 @@
 import { Suspense, useState } from 'react';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { RouterProvider } from 'react-router';
-import { AuthProvider } from '../auth/AuthProvider';
 import { createAppRouter } from './router';
+import { Session } from './session';
 import { FullPageSpinner } from '../components/FullPage';
 import { AppError } from '../lib/errors';
 
@@ -29,11 +29,11 @@ export function App() {
   const [router] = useState(createAppRouter);
   return (
     <QueryClientProvider client={queryClient}>
-      <AuthProvider>
-        <Suspense fallback={<FullPageSpinner />}>
+      <Suspense fallback={<FullPageSpinner />}>
+        <Session>
           <RouterProvider router={router} />
-        </Suspense>
-      </AuthProvider>
+        </Session>
+      </Suspense>
     </QueryClientProvider>
   );
 }

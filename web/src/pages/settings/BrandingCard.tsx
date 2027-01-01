@@ -23,6 +23,7 @@ import { Card } from '../../components/Card';
 import { Alert, ErrorAlert } from '../../components/Alert';
 import { Badge } from '../../components/Badge';
 import { Button } from '../../components/Button';
+import { PlanHelp } from '../account/PlanHelp';
 import { LoadingBlock } from '../../components/Loading';
 
 const TIER_LABEL: Record<PlanTier, string> = {
@@ -85,11 +86,11 @@ export function BrandingCard() {
             Receipts use Handover’s styling on the Free plan.
             {(b.logo_path || b.brand_color) &&
               ' Your saved logo and colour are kept and come back if you upgrade.'}{' '}
-            Plans are managed in the Handover app.
+            <PlanHelp />
           </Alert>
         )}
         {!editable && (
-          <p className="text-sm text-ink-muted">Only owners and admins can change branding.</p>
+          <p className="text-[15px] text-ink-muted">Only owners and admins can change branding.</p>
         )}
         {mutationError && <ErrorAlert error={mutationError} />}
         {saved && <Alert tone="success">{saved}</Alert>}
@@ -103,20 +104,20 @@ export function BrandingCard() {
                 className="max-h-full max-w-full object-contain"
               />
             ) : (
-              <span className="px-2 text-center text-xs text-ink-muted">
+              <span className="px-2 text-center text-sm text-ink-muted">
                 {logoPath ? 'Loading…' : 'No logo'}
               </span>
             )}
           </div>
           <div className="min-w-0 flex-1 space-y-2">
-            <h3 id={`${colorId}-logo`} className="text-sm font-semibold text-ink">
+            <h3 id={`${colorId}-logo`} className="text-[15px] font-semibold text-ink">
               Logo
             </h3>
-            <p className="text-xs text-ink-muted">
+            <p className="text-sm text-ink-muted">
               PNG, JPEG or WebP, at most 1 MB. Square or wide logos work best.
             </p>
             {fileError && (
-              <p className="text-xs font-medium text-error-700" role="alert">
+              <p className="text-sm font-medium text-error-700" role="alert">
                 {fileError}
               </p>
             )}
@@ -171,7 +172,7 @@ export function BrandingCard() {
         </section>
 
         <section className="space-y-2 border-t border-outline-variant pt-5">
-          <label htmlFor={colorId} className="block text-sm font-semibold text-ink">
+          <label htmlFor={colorId} className="block text-[15px] font-semibold text-ink">
             Brand colour
           </label>
           <div className="flex flex-wrap items-center gap-3">
@@ -184,7 +185,7 @@ export function BrandingCard() {
                 setColorDraft(e.target.value.toUpperCase());
                 setColorError(undefined);
               }}
-              className="h-10 w-12 cursor-pointer rounded-lg border border-outline bg-surface p-1 disabled:cursor-not-allowed"
+              className="h-12 w-14 cursor-pointer rounded-lg border border-outline bg-surface p-1 disabled:cursor-not-allowed"
             />
             <input
               id={colorId}
@@ -198,7 +199,7 @@ export function BrandingCard() {
                 setColorDraft(e.target.value);
                 setColorError(undefined);
               }}
-              className="h-10 w-32 rounded-lg border border-outline bg-surface px-3 font-mono text-sm uppercase text-ink focus:border-brand-600 focus:ring-2 focus:ring-brand-600/40 focus:outline-none disabled:bg-surface-variant"
+              className="h-12 w-36 rounded-lg border border-outline bg-white px-4 uppercase text-ink focus:border-brand-600 focus:ring-2 focus:ring-brand-600/40 focus:outline-none disabled:bg-surface-variant"
             />
             <Button
               size="sm"
@@ -242,19 +243,19 @@ export function BrandingCard() {
           </div>
           <p
             id={`${colorId}-hint`}
-            className={`text-xs ${colorError ? 'font-medium text-error-700' : 'text-ink-muted'}`}
+            className={`text-sm ${colorError ? 'font-medium text-error-700' : 'text-ink-muted'}`}
           >
             {colorError ??
               (parsed.ok && parsed.value && contrastWithWhite(parsed.value) < 3
                 ? 'This colour is light: headings on receipts may be hard to read.'
                 : 'Used for headings and the receipt number on receipts. Hex, like #1A73E8.')}
           </p>
-          <div className="flex items-center gap-2 text-sm text-ink" aria-hidden="true">
+          <div className="flex items-center gap-2 text-[15px] text-ink" aria-hidden="true">
             <span className="h-4 w-1 rounded" style={{ background: preview }} />
             <span className="font-semibold" style={{ color: preview }}>
               Handover Receipt
             </span>
-            <span className="font-mono text-xs" style={{ color: preview }}>
+            <span className="text-sm" style={{ color: preview }}>
               {current.organization.receipt_prefix}-{new Date().getFullYear()}-000042
             </span>
           </div>
@@ -282,7 +283,7 @@ export function PlanCard() {
   const lapsed = s.tier !== s.effective_tier;
   return (
     <Card title="Plan and usage" description="Plans are managed in the Handover Android app.">
-      <div className="flex flex-wrap items-center gap-3 text-sm text-ink">
+      <div className="flex flex-wrap items-center gap-3 text-[15px] text-ink">
         <span className="text-lg font-semibold">{TIER_LABEL[s.effective_tier]}</span>
         {lapsed ? (
           <Badge tone="warning">
@@ -303,7 +304,7 @@ export function PlanCard() {
           used={team.data?.plan.members_active}
           limit={s.members_limit}
         />
-        <Usage label="Active assets" used={summary.data?.total_assets} limit={s.assets_limit} />
+        <Usage label="Active items" used={summary.data?.total_assets} limit={s.assets_limit} />
       </dl>
     </Card>
   );
@@ -321,8 +322,8 @@ function Usage({
   const share = used !== undefined && limit ? Math.min(100, Math.round((used / limit) * 100)) : 0;
   return (
     <div>
-      <dt className="text-sm text-ink-muted">{label}</dt>
-      <dd className="mt-1 text-sm text-ink">
+      <dt className="text-[15px] text-ink-muted">{label}</dt>
+      <dd className="mt-1 text-[15px] text-ink">
         <span className="text-xl font-semibold tabular-nums">{used ?? '…'}</span>{' '}
         {limit === null ? 'of unlimited' : `of ${limit}`}
       </dd>

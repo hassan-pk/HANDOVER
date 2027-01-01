@@ -67,6 +67,16 @@ describe('CSV import parsing', () => {
     expect(normalizeHeader(' Serial Number ')).toBe('serial_number');
   });
 
+  it.each([
+    [';', 'Name;Category;Description\n"Drill; big";Tools;1,5 kg'],
+    ['\t', 'Name\tCategory\tDescription\nDrill; big\tTools\t1,5 kg'],
+  ])('reads files separated by %j', (_, source) => {
+    const result = parseImportCsv(source);
+    expect(result.ok && result.value.rows).toEqual([
+      { name: 'Drill; big', category: 'Tools', description: '1,5 kg' },
+    ]);
+  });
+
   it('requires name and category columns', () => {
     const result = parseImportCsv('asset_tag,brand\nA,B');
     expect(result).toEqual({

@@ -52,14 +52,14 @@ export default function LabelsPage() {
       <>
         <PageHeader title="Print labels" />
         <EmptyState
-          title="No assets selected"
+          title="No items selected"
           action={
-            <Link to="/assets" className={buttonClasses('primary')}>
-              Choose assets
+            <Link to="/items" className={buttonClasses('primary')}>
+              Choose items
             </Link>
           }
         >
-          Tick the assets you want labels for in the asset list, then choose “Print labels”.
+          Tick the items you want labels for in the item list, then choose “Print labels”.
         </EmptyState>
       </>
     );
@@ -71,17 +71,17 @@ export default function LabelsPage() {
         <PageHeader
           back={
             <Link
-              to="/assets"
-              className="inline-flex items-center gap-1 text-sm font-medium text-brand-700 hover:underline"
+              to="/items"
+              className="-ml-1 inline-flex min-h-11 items-center gap-1 font-semibold text-blue hover:text-blue-deep"
             >
               <Icon name="chevronLeft" className="size-4" />
-              Assets
+              Items
             </Link>
           }
           title="Print labels"
           description={`A4 sheet, ${A4_3X8.columns} × ${A4_3X8.rows} labels of ${LAYOUT.labelWidth} × ${LAYOUT.labelHeight} mm.`}
           actions={
-            <Button onClick={() => window.print()} disabled={!ready}>
+            <Button variant="main" onClick={() => window.print()} disabled={!ready}>
               <Icon name="printer" className="size-4" />
               Print {rows.length} label{rows.length === 1 ? '' : 's'}
             </Button>
@@ -94,12 +94,12 @@ export default function LabelsPage() {
           </Alert>
           {missing > 0 && !assets.isPending && (
             <Alert tone="warning">
-              {missing} selected asset{missing === 1 ? ' was' : 's were'} not found and will not be
+              {missing} selected item{missing === 1 ? ' was' : 's were'} not found and will not be
               printed.
             </Alert>
           )}
           {assets.isError && <ErrorAlert error={assets.error} />}
-          <div className="flex flex-wrap items-center gap-3 text-sm text-ink">
+          <div className="flex flex-wrap items-center gap-3 text-[15px] text-ink">
             <span id="skip-label">Start at label</span>
             <InlineSelect
               label="Start at label position"

@@ -1,7 +1,9 @@
 /**
  * Asset-import CSV parsing (docs/api/import-export.md): the file is read as strict UTF-8, a BOM is
  * stripped, the header row is matched case-insensitively after trimming, unknown columns are
- * dropped and reported, and completely empty lines are skipped.
+ * dropped and reported, and completely empty lines are skipped. Spreadsheet apps in many countries
+ * separate columns with semicolons (the comma is their decimal sign), and some write tabs, so the
+ * separator is read from the header row.
  */
 import Papa from 'papaparse';
 
@@ -55,9 +57,26 @@ export function decodeUtf8(bytes: ArrayBuffer): string | null {
   }
 }
 
+const DELIMITERS = [',', ';', '\t'] as const;
+
+/** The separator that splits the header row into the most known columns; a comma when in doubt. */
+export function detectDelimiter(source: string): (typeof DELIMITERS)[number] {
+  const header =
+    source.split(/\r\n|\n|\r/).find((line) => line.replace(/[,;\t]/g, '').trim()) ?? '';
+  const known = (delimiter: string) =>
+    (Papa.parse<string[]>(header, { delimiter }).data[0] ?? []).filter((cell) =>
+      (IMPORT_COLUMNS as readonly string[]).includes(normalizeHeader(cell)),
+    ).length;
+  const scores = DELIMITERS.map(known);
+  return DELIMITERS[scores.indexOf(Math.max(...scores))] ?? ',';
+}
+
 export function parseImportCsv(text: string): ParseResult {
   const source = text.replace(/^\uFEFF/, '');
-  const parsed = Papa.parse<string[]>(source, { skipEmptyLines: false, delimiter: ',' });
+  const parsed = Papa.parse<string[]>(source, {
+    skipEmptyLines: false,
+    delimiter: detectDelimiter(source),
+  });
   const fatal = parsed.errors.find((e) => e.type === 'Quotes');
   if (fatal) {
     const line = (fatal.row ?? 0) + 1;

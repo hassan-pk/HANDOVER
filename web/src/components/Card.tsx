@@ -1,5 +1,7 @@
-import type { ReactNode } from 'react';
+import { useEffect, type ReactNode } from 'react';
+import { ItemArt } from '../desk/ui/ItemArt';
 
+/** A white panel like the ones of the Desk, for the pages that work with lists and forms. */
 export function Card({
   title,
   description,
@@ -16,19 +18,25 @@ export function Card({
   padded?: boolean;
 }) {
   return (
-    <section
-      className={`rounded-card border border-outline-variant bg-surface shadow-xs ${className}`}
-    >
+    <section className={`min-w-0 rounded-panel bg-white ${className}`}>
       {(title || actions) && (
-        <header className="flex flex-wrap items-start justify-between gap-3 border-b border-outline-variant px-5 py-4">
-          <div>
-            {title && <h2 className="text-base font-semibold text-ink">{title}</h2>}
-            {description && <p className="mt-0.5 text-sm text-ink-muted">{description}</p>}
+        <header
+          className={`flex flex-wrap items-start justify-between gap-3 px-5 pt-6 sm:px-7 ${padded ? 'pb-4' : 'pb-3'}`}
+        >
+          <div className="min-w-0">
+            {title && <h2 className="text-[21px] leading-tight font-bold text-ink">{title}</h2>}
+            {description && <p className="mt-1 text-[15px] text-ink-soft">{description}</p>}
           </div>
           {actions && <div className="flex flex-wrap gap-2">{actions}</div>}
         </header>
       )}
-      <div className={padded ? 'p-5' : ''}>{children}</div>
+      <div
+        className={
+          padded ? `px-5 pb-6 sm:px-7 sm:pb-7 ${title || actions ? '' : 'pt-6 sm:pt-7'}` : ''
+        }
+      >
+        {children}
+      </div>
     </section>
   );
 }
@@ -44,14 +52,30 @@ export function PageHeader({
   actions?: ReactNode;
   back?: ReactNode;
 }) {
+  const name = typeof title === 'string' ? title : null;
+  useEffect(() => {
+    if (!name) return;
+    const before = document.title;
+    document.title = `${name} · Handover Desk`;
+    return () => {
+      document.title = before;
+    };
+  }, [name]);
   return (
-    <div className="mb-6 flex flex-wrap items-end justify-between gap-4">
+    <div className="mb-5 flex flex-wrap items-center justify-between gap-4 lg:mb-6">
       <div className="min-w-0">
-        {back && <div className="mb-2">{back}</div>}
-        <h1 className="text-2xl font-semibold tracking-tight text-ink">{title}</h1>
-        {description && <p className="mt-1 text-sm text-ink-muted">{description}</p>}
+        {back && <div className="-mt-2">{back}</div>}
+        <h1 className="text-[30px] leading-[1.1] font-extrabold tracking-[-0.025em] break-words text-ink sm:text-[38px]">
+          {title}
+        </h1>
+        {description && <p className="mt-1.5 text-ink-muted">{description}</p>}
       </div>
-      {actions && <div className="flex flex-wrap gap-2">{actions}</div>}
+      {actions && (
+        // Quiet buttons turn white here, because they stand on the grey of the page.
+        <div className="flex flex-wrap gap-2.5 [&_.is-secondary]:bg-white [&_.is-secondary:hover]:bg-blue-50">
+          {actions}
+        </div>
+      )}
     </div>
   );
 }
@@ -66,22 +90,11 @@ export function EmptyState({
   action?: ReactNode;
 }) {
   return (
-    <div className="flex flex-col items-center px-6 py-12 text-center">
-      <div className="mb-3 flex size-12 items-center justify-center rounded-full bg-surface-variant text-ink-muted">
-        <svg
-          className="size-6"
-          viewBox="0 0 24 24"
-          fill="none"
-          stroke="currentColor"
-          strokeWidth="1.8"
-          aria-hidden="true"
-        >
-          <path d="M3 7l9-4 9 4-9 4-9-4z M3 7v10l9 4 9-4V7 M12 11v10" strokeLinejoin="round" />
-        </svg>
-      </div>
-      <p className="font-semibold text-ink">{title}</p>
-      {children && <div className="mt-1 max-w-md text-sm text-ink-muted">{children}</div>}
-      {action && <div className="mt-4">{action}</div>}
+    <div className="flex flex-col items-center px-5 py-14 text-center">
+      <ItemArt category="box" className="mb-5 h-16" />
+      <p className="text-[21px] leading-tight font-bold text-ink">{title}</p>
+      {children && <div className="mt-1.5 max-w-[46ch] text-pretty text-ink-soft">{children}</div>}
+      {action && <div className="mt-5 flex flex-wrap justify-center gap-2.5">{action}</div>}
     </div>
   );
 }

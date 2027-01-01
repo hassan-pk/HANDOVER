@@ -105,7 +105,7 @@ function HandoverView({ detail }: { detail: HandoverDetail }) {
         back={
           <Link
             to="/handovers"
-            className="inline-flex items-center gap-1 text-sm font-medium text-brand-700 hover:underline"
+            className="-ml-1 inline-flex min-h-11 items-center gap-1 font-semibold text-blue hover:text-blue-deep"
           >
             <Icon name="chevronLeft" className="size-4" />
             Handovers
@@ -113,14 +113,14 @@ function HandoverView({ detail }: { detail: HandoverDetail }) {
         }
         title={
           <span className="flex flex-wrap items-center gap-3">
-            {HANDOVER_TYPE_LABEL[h.type]} · {asset?.name ?? 'Asset'}
+            {HANDOVER_TYPE_LABEL[h.type]} · {asset?.name ?? 'Item'}
             <HandoverStatusBadge status={h.status} />
           </span>
         }
         description={
           <>
-            <span className="font-mono">{h.receipt_number ?? 'No receipt number'}</span> ·{' '}
-            {name(h.sender_member_id)} → {name(h.receiver_member_id)}
+            <span>{h.receipt_number ?? 'No receipt number'}</span> · {name(h.sender_member_id)} →{' '}
+            {name(h.receiver_member_id)}
           </>
         }
         actions={
@@ -156,8 +156,8 @@ function HandoverView({ detail }: { detail: HandoverDetail }) {
               )}
               {h.notes && (
                 <div className="sm:col-span-2">
-                  <dt className="text-xs font-medium text-ink-muted">Notes</dt>
-                  <dd className="mt-1 text-sm whitespace-pre-line text-ink">{h.notes}</dd>
+                  <dt className="text-sm font-medium text-ink-muted">Notes</dt>
+                  <dd className="mt-1 text-[15px] whitespace-pre-line text-ink">{h.notes}</dd>
                 </div>
               )}
             </dl>
@@ -205,7 +205,7 @@ function HandoverView({ detail }: { detail: HandoverDetail }) {
 
           <Card title="Photos" description="Evidence taken in the app. It can’t be changed.">
             {detail.photos.length === 0 ? (
-              <p className="text-sm text-ink-muted">No photos.</p>
+              <p className="text-[15px] text-ink-muted">No photos.</p>
             ) : media.isError ? (
               <ErrorAlert error={media.error} />
             ) : (
@@ -230,12 +230,12 @@ function HandoverView({ detail }: { detail: HandoverDetail }) {
                             />
                           </a>
                         ) : (
-                          <div className="flex size-full items-center justify-center text-xs text-ink-muted">
+                          <div className="flex size-full items-center justify-center text-sm text-ink-muted">
                             {media.isPending ? <Spinner label="Loading photo" /> : 'Unavailable'}
                           </div>
                         )}
                       </div>
-                      <p className="text-xs text-ink-muted">
+                      <p className="text-sm text-ink-muted">
                         {partyLabel(p.party)}
                         {p.caption ? ` · ${p.caption}` : ''}
                       </p>
@@ -251,29 +251,29 @@ function HandoverView({ detail }: { detail: HandoverDetail }) {
 
         <div className="order-first space-y-6 lg:order-none">
           <ReceiptCard detail={detail} />
-          <Card title="Asset">
+          <Card title="Item">
             {asset ? (
-              <div className="space-y-1 text-sm">
+              <div className="space-y-1 text-[15px]">
                 <Link
-                  to={`/assets/${asset.id}`}
-                  className="font-medium text-brand-700 hover:underline"
+                  to={`/items/${asset.id}`}
+                  className="font-semibold text-blue-deep hover:underline"
                 >
                   {asset.name}
                 </Link>
-                <p className="font-mono text-xs text-ink-muted">{asset.asset_tag}</p>
+                <p className="text-sm text-ink-muted">{asset.asset_tag}</p>
                 <p className="text-ink-muted">{asset.category}</p>
                 <Link
                   to={`/handovers?asset=${asset.id}`}
-                  className="inline-block pt-2 text-sm font-medium text-brand-700 hover:underline"
+                  className="inline-block pt-2 text-[15px] font-semibold text-blue-deep hover:underline"
                 >
-                  All handovers of this asset
+                  All handovers of this item
                 </Link>
               </div>
             ) : (
-              <p className="text-sm text-ink-muted">Asset not available.</p>
+              <p className="text-[15px] text-ink-muted">Item not available.</p>
             )}
           </Card>
-          <p className="text-xs text-ink-muted">{MOBILE_ONLY_NOTE}</p>
+          <p className="text-sm text-ink-muted">{MOBILE_ONLY_NOTE}</p>
         </div>
       </div>
 
@@ -292,7 +292,7 @@ function HandoverView({ detail }: { detail: HandoverDetail }) {
               onSuccess: () => {
                 setCancelOpen(false);
                 setReason('');
-                setNotice('Handover cancelled. The asset stays with the sender.');
+                setNotice('Handover cancelled. The item stays with the sender.');
               },
               onError: () => setCancelOpen(false),
             },
@@ -341,7 +341,7 @@ function StatusBanner({
     case 'pending':
       return (
         <Alert tone="info" title="Waiting for the receiver">
-          Until they respond, the asset stays with the sender. It expires on{' '}
+          Until they respond, the item stays with the sender. It expires on{' '}
           {formatDateTime(h.expires_at)}.
         </Alert>
       );
@@ -376,8 +376,8 @@ function Detail({ label, children }: { label: string; children: ReactNode }) {
   const empty = children === null || children === undefined || children === '';
   return (
     <div>
-      <dt className="text-xs font-medium text-ink-muted">{label}</dt>
-      <dd className={`mt-1 text-sm ${empty ? 'text-ink-muted' : 'text-ink'}`}>
+      <dt className="text-sm font-medium text-ink-muted">{label}</dt>
+      <dd className={`mt-1 text-[15px] ${empty ? 'text-ink-muted' : 'text-ink'}`}>
         {empty ? '—' : children}
       </dd>
     </div>
@@ -399,9 +399,9 @@ function Inspection({
 }) {
   return (
     <section aria-label={`${title} inspection`} className="space-y-2">
-      <h3 className="text-sm font-semibold text-ink">{title}</h3>
+      <h3 className="text-[15px] font-semibold text-ink">{title}</h3>
       {!ack ? (
-        <p className="text-sm text-ink-muted">{emptyText}</p>
+        <p className="text-[15px] text-ink-muted">{emptyText}</p>
       ) : (
         <>
           <div className="flex flex-wrap gap-2">
@@ -413,14 +413,13 @@ function Inspection({
                     ? 'error'
                     : 'warning'
               }
-              dot
             >
               {DECISION_LABEL[ack.decision]}
             </Badge>
             <Badge tone="neutral">Condition: {CONDITION_LABEL[ack.condition]}</Badge>
           </div>
-          {ack.notes && <p className="text-sm whitespace-pre-line text-ink">{ack.notes}</p>}
-          <p className="text-xs text-ink-muted">
+          {ack.notes && <p className="text-[15px] whitespace-pre-line text-ink">{ack.notes}</p>}
+          <p className="text-sm text-ink-muted">
             {personName} · {formatDateTime(ack.acknowledged_at)}
           </p>
           {ack.signature_path && (
@@ -432,7 +431,7 @@ function Inspection({
                   className="h-20 w-auto"
                 />
               ) : (
-                <p className="text-xs text-ink-muted">Signature recorded</p>
+                <p className="text-sm text-ink-muted">Signature recorded</p>
               )}
             </div>
           )}
@@ -459,7 +458,7 @@ function Accessories({ detail }: { detail: HandoverDetail }) {
   if (detail.accessories.length === 0) {
     return (
       <Card title="Accessories">
-        <p className="text-sm text-ink-muted">No accessories listed.</p>
+        <p className="text-[15px] text-ink-muted">No accessories listed.</p>
       </Card>
     );
   }
@@ -533,25 +532,21 @@ function Discrepancies({
             <li key={d.id} className="rounded-lg border border-outline-variant p-4">
               <div className="flex flex-wrap items-start justify-between gap-2">
                 <div className="min-w-0">
-                  <p className="text-sm font-semibold text-ink">
+                  <p className="text-[15px] font-semibold text-ink">
                     {DISCREPANCY_TYPE_LABEL[d.type]}
                     {accessory && <span className="font-normal"> · {accessory.name}</span>}
                   </p>
-                  <p className="mt-1 text-sm whitespace-pre-line text-ink">{d.description}</p>
-                  <p className="mt-1 text-xs text-ink-muted">
+                  <p className="mt-1 text-[15px] whitespace-pre-line text-ink">{d.description}</p>
+                  <p className="mt-1 text-sm text-ink-muted">
                     Reported by {names.get(d.reported_by) ?? 'a team member'} ·{' '}
                     {formatDateTime(d.created_at)}
                   </p>
                 </div>
                 {d.resolved_at ? (
-                  <Badge tone="success" dot>
-                    Resolved
-                  </Badge>
+                  <Badge tone="success">Resolved</Badge>
                 ) : (
                   <span className="flex items-center gap-2">
-                    <Badge tone="warning" dot>
-                      Open
-                    </Badge>
+                    <Badge tone="warning">Open</Badge>
                     {canResolve && (
                       <Button size="sm" variant="secondary" onClick={() => setTarget(d)}>
                         Resolve
@@ -561,9 +556,9 @@ function Discrepancies({
                 )}
               </div>
               {d.resolved_at && (
-                <p className="mt-3 border-t border-outline-variant pt-3 text-sm text-ink">
+                <p className="mt-3 border-t border-outline-variant pt-3 text-[15px] text-ink">
                   <span className="font-medium">Resolution:</span> {d.resolution_note}
-                  <span className="block text-xs text-ink-muted">
+                  <span className="block text-sm text-ink-muted">
                     {d.resolved_by ? (names.get(d.resolved_by) ?? 'A manager') : 'A manager'} ·{' '}
                     {formatDateTime(d.resolved_at)}
                   </span>
@@ -631,7 +626,7 @@ function Timeline({ detail, names }: { detail: HandoverDetail; names: Map<string
   return (
     <Card title="Timeline" description="Oldest first. The record can’t be edited.">
       {items.length === 0 ? (
-        <p className="text-sm text-ink-muted">No events recorded.</p>
+        <p className="text-[15px] text-ink-muted">No events recorded.</p>
       ) : (
         <ol className="relative space-y-5 pl-6">
           <span
@@ -644,8 +639,8 @@ function Timeline({ detail, names }: { detail: HandoverDetail; names: Map<string
                 aria-hidden="true"
                 className={`absolute top-1.5 -left-6 size-2.5 rounded-full ring-4 ring-surface ${item.tone}`}
               />
-              <p className="text-sm font-medium text-ink">{item.text}</p>
-              <p className="text-xs text-ink-muted">
+              <p className="text-[15px] font-medium text-ink">{item.text}</p>
+              <p className="text-sm text-ink-muted">
                 <time dateTime={item.at}>{formatDateTime(item.at)}</time>
                 {item.who && <> · {item.who}</>}
               </p>
@@ -703,16 +698,16 @@ function ReceiptCard({ detail }: { detail: HandoverDetail }) {
 
   return (
     <Card title={title}>
-      {state.kind === 'none' && <p className="text-sm text-ink-muted">{state.reason}</p>}
+      {state.kind === 'none' && <p className="text-[15px] text-ink-muted">{state.reason}</p>}
       {state.kind === 'generating' && receiptOverdue(h) && (
-        <p className="text-sm text-ink-muted">
+        <p className="text-[15px] text-ink-muted">
           The PDF hasn’t been generated yet. Receipts normally appear within seconds; if it still
           isn’t here, ask your Handover administrator to re-run receipt generation. The handover
           record itself is complete.
         </p>
       )}
       {state.kind === 'generating' && !receiptOverdue(h) && (
-        <div className="flex items-start gap-3 text-sm text-ink" role="status">
+        <div className="flex items-start gap-3 text-[15px] text-ink" role="status">
           <span className="text-brand-600">
             <Spinner />
           </span>
@@ -723,7 +718,7 @@ function ReceiptCard({ detail }: { detail: HandoverDetail }) {
         </div>
       )}
       {state.kind === 'ready' && (
-        <div className="space-y-4 text-sm">
+        <div className="space-y-4 text-[15px]">
           {h.receipt_number && (
             <p className="font-mono text-base font-semibold text-ink">{h.receipt_number}</p>
           )}
@@ -765,8 +760,8 @@ function ReceiptCard({ detail }: { detail: HandoverDetail }) {
           )}
           {state.sha256 && (
             <div>
-              <p className="text-xs font-medium text-ink-muted">SHA-256 fingerprint</p>
-              <p className="mt-1 font-mono text-xs break-all text-ink">{state.sha256}</p>
+              <p className="text-sm font-medium text-ink-muted">SHA-256 fingerprint</p>
+              <p className="mt-1 font-mono text-sm break-all text-ink">{state.sha256}</p>
               <Button
                 size="sm"
                 variant="ghost"
@@ -782,7 +777,7 @@ function ReceiptCard({ detail }: { detail: HandoverDetail }) {
               </Button>
             </div>
           )}
-          <details className="rounded-lg bg-surface-variant/60 p-3 text-xs text-ink-muted">
+          <details className="rounded-lg bg-surface-variant/60 p-3 text-sm text-ink-muted">
             <summary className="cursor-pointer font-medium text-ink">
               How verification works
             </summary>
@@ -798,7 +793,7 @@ function ReceiptCard({ detail }: { detail: HandoverDetail }) {
               <input
                 type="file"
                 accept="application/pdf"
-                className="mt-1 block w-full text-xs"
+                className="mt-1 block w-full text-sm"
                 onChange={(e) => {
                   const file = e.target.files?.[0];
                   if (file) void file.arrayBuffer().then((b) => verify(b, `“${file.name}”`));

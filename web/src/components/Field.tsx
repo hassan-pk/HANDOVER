@@ -7,8 +7,8 @@ import {
 } from 'react';
 
 const CONTROL =
-  'block rounded-lg border bg-surface px-3 text-sm text-ink placeholder:text-ink-muted/80 ' +
-  'shadow-xs transition-colors focus:outline-none focus:ring-2 focus:ring-brand-600/40 focus:border-brand-600 ' +
+  'block rounded-[14px] border bg-white px-4 text-base text-ink placeholder:text-ink-muted ' +
+  'transition-colors focus:outline-none focus:ring-2 focus:ring-blue/30 focus:border-blue ' +
   'disabled:bg-surface-variant disabled:text-ink-muted';
 
 function controlClass(invalid: boolean, extra = '') {
@@ -28,7 +28,7 @@ type FieldShellProps = {
 function FieldShell({ id, label, hint, error, required, children, className }: FieldShellProps) {
   return (
     <div className={className}>
-      <label htmlFor={id} className="mb-1.5 block text-sm font-medium text-ink">
+      <label htmlFor={id} className="mb-1.5 block font-semibold text-ink">
         {label}
         {required && (
           <span className="text-error-700" aria-hidden="true">
@@ -39,12 +39,12 @@ function FieldShell({ id, label, hint, error, required, children, className }: F
       </label>
       {children}
       {hint && !error && (
-        <p id={`${id}-hint`} className="mt-1.5 text-xs text-ink-muted">
+        <p id={`${id}-hint`} className="mt-1.5 text-sm text-ink-muted">
           {hint}
         </p>
       )}
       {error && (
-        <p id={`${id}-error`} className="mt-1.5 text-xs font-medium text-error-700">
+        <p id={`${id}-error`} className="mt-1.5 text-sm font-medium text-error-700">
           {error}
         </p>
       )}
@@ -87,7 +87,7 @@ export function TextField({
     >
       <input
         id={id}
-        className={controlClass(Boolean(error), `h-10 w-full ${className}`)}
+        className={controlClass(Boolean(error), `h-12 w-full ${className}`)}
         aria-invalid={error ? true : undefined}
         aria-describedby={describedBy(id, hint, error)}
         {...rest}
@@ -150,7 +150,7 @@ export function SelectField({
     >
       <select
         id={id}
-        className={controlClass(Boolean(error), `h-10 w-full pr-8 ${className}`)}
+        className={controlClass(Boolean(error), `h-12 w-full pr-8 ${className}`)}
         aria-invalid={error ? true : undefined}
         aria-describedby={describedBy(id, hint, error)}
         {...rest}
@@ -174,16 +174,16 @@ export function CheckboxField({
       <input
         id={id}
         type="checkbox"
-        className="mt-0.5 size-4 rounded border-outline accent-brand-600"
+        className="mt-0.5 size-5 shrink-0 rounded border-outline accent-brand-600"
         aria-describedby={hint ? `${id}-hint` : undefined}
         {...rest}
       />
       <div>
-        <label htmlFor={id} className="text-sm font-medium text-ink">
+        <label htmlFor={id} className="font-semibold text-ink">
           {label}
         </label>
         {hint && (
-          <p id={`${id}-hint`} className="text-xs text-ink-muted">
+          <p id={`${id}-hint`} className="text-sm text-ink-muted">
             {hint}
           </p>
         )}
@@ -200,9 +200,15 @@ export function InlineSelect({
   ...rest
 }: { label: string } & SelectHTMLAttributes<HTMLSelectElement>) {
   return (
-    <label className="inline-flex">
+    <label className="inline-flex max-sm:min-w-0 max-sm:flex-[1_1_44%]">
       <span className="sr-only">{label}</span>
-      <select className={controlClass(false, `h-9 max-w-[14rem] pr-8 ${className}`)} {...rest}>
+      <select
+        className={controlClass(
+          false,
+          `h-12 max-w-[14rem] pr-8 max-sm:w-full max-sm:max-w-none max-sm:min-w-0 ${className}`,
+        )}
+        {...rest}
+      >
         {children}
       </select>
     </label>
@@ -224,7 +230,7 @@ export function InlineDate({
   max?: string;
 }) {
   return (
-    <label className="inline-flex items-center gap-1.5 text-sm text-ink-muted">
+    <label className="inline-flex items-center gap-2 text-[15px] text-ink-soft max-sm:min-w-0 max-sm:flex-[1_1_44%] max-sm:flex-col max-sm:items-start max-sm:gap-1">
       {label}
       <input
         type="date"
@@ -232,7 +238,7 @@ export function InlineDate({
         min={min}
         max={max}
         onChange={(e) => onChange(e.target.value)}
-        className={controlClass(false, 'h-9 px-2')}
+        className={controlClass(false, 'h-12 px-3 max-sm:w-full max-sm:min-w-0')}
       />
     </label>
   );
