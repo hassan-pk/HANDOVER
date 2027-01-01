@@ -3,7 +3,7 @@
  * ISO days, so the pages, the demo and the tests agree. Ranges include both their days: an item
  * due back on Wednesday can be lent again from Thursday.
  */
-import { addDays, daysBetween } from '../lib/dates';
+import { addDays, daysBetween, todayIn } from '../lib/dates';
 import { itemKind } from './ui/itemKind';
 import type { Borrower, DeskData, Item, Loan, LoanStatus } from './types';
 
@@ -24,6 +24,11 @@ export function isLate(loan: Pick<Loan, 'status' | 'dueOn'>, today: string): boo
 /** Whole days past the due day, 0 when it is not late. */
 export function daysLate(loan: Pick<Loan, 'status' | 'dueOn'>, today: string): number {
   return isLate(loan, today) ? daysBetween(loan.dueOn, today) : 0;
+}
+
+/** The day a loan came back, by the clocks of the organization. Null while it has not. */
+export function returnedOn(loan: Pick<Loan, 'status' | 'backAt'>, timeZone: string): string | null {
+  return loan.status === 'back' && loan.backAt ? todayIn(timeZone, new Date(loan.backAt)) : null;
 }
 
 /** The last day a loan keeps its item. Nobody knows when a late item returns, so it has no end. */
@@ -237,7 +242,13 @@ const LOOK: Partial<Record<LoanStatus, Bar['look']>> = {
 };
 
 /** The bars of one loan inside the window: none, one, or two when it is late. */
-export function barsFor(loan: Loan, from: string, count: number, today: string): Bar[] {
+export function barsFor(
+  loan: Loan,
+  from: string,
+  count: number,
+  today: string,
+  timeZone: string,
+): Bar[] {
   const look = LOOK[loan.status];
   if (!look) return [];
   const end = addDays(from, count - 1);
@@ -261,7 +272,7 @@ export function barsFor(loan: Loan, from: string, count: number, today: string):
     ];
   }
   // A returned loan kept its item until the day it really came back.
-  const returned = loan.status === 'back' ? loan.backAt?.slice(0, 10) : undefined;
+  const returned = returnedOn(loan, timeZone);
   const stop = returned && returned >= loan.startsOn ? returned : loan.dueOn;
   return cut(look, loan.startsOn, stop);
 }
@@ -301,7 +312,7 @@ export function matchesFilter(loan: Loan, filter: LoanFilter, today: string): bo
 
 /** One row for each item with a loan in the window. Late items come first, then by next due day. */
 export function timelineRows(
-  data: Pick<DeskData, 'items' | 'loans' | 'today'>,
+  data: Pick<DeskData, 'items' | 'loans' | 'today' | 'timeZone'>,
   from: string,
   count: number,
   filter: LoanFilter = 'all',
@@ -314,7 +325,7 @@ export function timelineRows(
     if (!words.every((word) => text.includes(word))) continue;
     const loans = data.loans.filter((loan) => loan.assetId === item.id);
     const bars = loans
-      .flatMap((loan) => barsFor(loan, from, count, data.today))
+      .flatMap((loan) => barsFor(loan, from, count, data.today, data.timeZone))
       .sort((a, b) => a.from - b.from);
     // While searching, an item without a loan is an answer too: it is free.
     if (bars.length === 0 && (words.length === 0 || filter !== 'all')) continue;
@@ -383,16 +394,17 @@ export const BOARD_LABEL: Record<BoardStatus, string> = {
 /** Returned loans leave the board after two weeks. They stay in the history. */
 export const BACK_DAYS = 14;
 
-export function boardColumns(
-  loans: readonly Loan[],
-  today: string,
-): { status: BoardStatus; loans: Loan[] }[] {
+export function boardColumns({
+  loans,
+  today,
+  timeZone,
+}: Pick<DeskData, 'loans' | 'today' | 'timeZone'>): { status: BoardStatus; loans: Loan[] }[] {
   const recent = addDays(today, -BACK_DAYS);
   return BOARD.map((status) => {
     const list = loans.filter(
       (loan) =>
         loan.status === status &&
-        (status !== 'back' || (loan.backAt?.slice(0, 10) ?? loan.dueOn) >= recent),
+        (status !== 'back' || (returnedOn(loan, timeZone) ?? loan.dueOn) >= recent),
     );
     list.sort((a, b) => {
       if (status === 'back') return (b.backAt ?? '').localeCompare(a.backAt ?? '');
@@ -414,7 +426,7 @@ export function decisionDays(startsOn: string, dueOn: string, today: string): Da
 
 /** How reliably this borrower's company (or they themselves) brought things back. */
 export function returnRecord(
-  data: Pick<DeskData, 'contacts' | 'loans'>,
+  data: Pick<DeskData, 'contacts' | 'loans' | 'timeZone'>,
   borrower: Borrower,
 ): { onTime: number; total: number } {
   const companyId = data.contacts.find((c) => c.id === borrower.contactId)?.companyId;
@@ -430,7 +442,7 @@ export function returnRecord(
         : loan.contactId !== null && contacts.includes(loan.contactId)),
   );
   return {
-    onTime: past.filter((loan) => (loan.backAt ?? '').slice(0, 10) <= loan.dueOn).length,
+    onTime: past.filter((loan) => (returnedOn(loan, data.timeZone) ?? '') <= loan.dueOn).length,
     total: past.length,
   };
 }

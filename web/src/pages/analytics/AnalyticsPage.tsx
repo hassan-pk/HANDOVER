@@ -152,7 +152,7 @@ function Stats({ data }: { data: AnalyticsOverview }) {
         {
           label: 'Completed',
           value: String(t.completed),
-          hint: `${t.completed_with_discrepancies} with discrepancies`,
+          hint: `${t.completed_with_discrepancies} with problems`,
         },
         {
           label: 'Median time to confirm',
@@ -165,7 +165,7 @@ function Stats({ data }: { data: AnalyticsOverview }) {
           hint: `${t.rejected} rejected`,
         },
         {
-          label: 'Discrepancy rate',
+          label: 'Problem rate',
           value: formatRate(data.discrepancy_rate),
           hint: `${t.cancelled} cancelled · ${t.expired} expired`,
         },

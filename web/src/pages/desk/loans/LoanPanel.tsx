@@ -1,4 +1,3 @@
-import { useState } from 'react';
 import { Link } from 'react-router';
 import { useDesk } from '../../../desk/deskContext';
 import { GuestLinkDialog, HandoverDialog, ReturnDialog, itemOf } from '../../../desk/loans';
@@ -90,13 +89,69 @@ function words(data: DeskData, loan: Loan): { head: string; body: string } {
   }
 }
 
-type Open = 'swap' | 'message' | 'extend' | 'return' | 'sign' | 'handover' | null;
+export type LoanStep = 'swap' | 'message' | 'extend' | 'return' | 'sign' | 'handover';
+
+/**
+ * What the buttons of the panel open. The page renders it, not the panel: the panel moves into a sheet
+ * when the window gets narrow or a phone is turned, and a signing link on the screen must survive that.
+ */
+export function LoanDialogs({
+  loan,
+  open,
+  onClose: close,
+}: {
+  loan: Loan;
+  open: LoanStep;
+  onClose: () => void;
+}) {
+  const { data } = useDesk();
+  const who = partyOf(data, loan);
+  return (
+    <>
+      {open === 'message' && (
+        <MessageDialog
+          open
+          name={who.person}
+          message={loanMessage(data, loan)}
+          reminder={loan.status === 'out'}
+          about={
+            loan.memberId
+              ? { memberId: loan.memberId }
+              : loan.contactId
+                ? { contactId: loan.contactId }
+                : null
+          }
+          onClose={close}
+        />
+      )}
+      {open === 'swap' && <SwapDialog loan={loan} onClose={close} />}
+      <ExtendDialog loan={open === 'extend' ? loan : null} onClose={close} />
+      <ReturnDialog loan={open === 'return' ? loan : null} onClose={close} />
+      <GuestLinkDialog loan={open === 'sign' ? loan : null} kind="out" onClose={close} />
+      {open === 'handover' && (
+        <HandoverDialog
+          item={itemOf(data, loan.assetId) ?? null}
+          person={who.person}
+          direction="out"
+          done={loan.status === 'out'}
+          onClose={close}
+        />
+      )}
+    </>
+  );
+}
 
 /** One loan: where it stands, what can be done, and the message that fits. */
-export function LoanPanel({ loan, sheet = false }: { loan: Loan; sheet?: boolean }) {
+export function LoanPanel({
+  loan,
+  onOpen: setOpen,
+  sheet = false,
+}: {
+  loan: Loan;
+  onOpen: (step: LoanStep) => void;
+  sheet?: boolean;
+}) {
   const { data } = useDesk();
-  const [open, setOpen] = useState<Open>(null);
-  const close = () => setOpen(null);
   const item = itemOf(data, loan.assetId);
   const who = partyOf(data, loan);
   const first = firstName(who.person);
@@ -217,36 +272,6 @@ export function LoanPanel({ loan, sheet = false }: { loan: Loan; sheet?: boolean
           </Link>
         </div>
       </div>
-
-      {open === 'message' && (
-        <MessageDialog
-          open
-          name={who.person}
-          message={message}
-          reminder={loan.status === 'out'}
-          about={
-            loan.memberId
-              ? { memberId: loan.memberId }
-              : loan.contactId
-                ? { contactId: loan.contactId }
-                : null
-          }
-          onClose={close}
-        />
-      )}
-      {open === 'swap' && <SwapDialog loan={loan} onClose={close} />}
-      <ExtendDialog loan={open === 'extend' ? loan : null} onClose={close} />
-      <ReturnDialog loan={open === 'return' ? loan : null} onClose={close} />
-      <GuestLinkDialog loan={open === 'sign' ? loan : null} kind="out" onClose={close} />
-      {open === 'handover' && (
-        <HandoverDialog
-          item={item ?? null}
-          person={who.person}
-          direction="out"
-          done={loan.status === 'out'}
-          onClose={close}
-        />
-      )}
     </section>
   );
 }

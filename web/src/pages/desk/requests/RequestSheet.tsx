@@ -26,7 +26,10 @@ export function RequestSheet({
   const name = item?.name ?? 'Item no longer listed';
   const lender = data.staff.find((s) => s.memberId === loan.createdByMemberId)?.name;
   const signatures = data.signatures.filter((s) => s.loanId === loan.id);
-  const open = ['asked', 'approved', 'ready'].includes(loan.status);
+  // A member may withdraw a request; what is booked is for the office to cancel.
+  const cancellable = (canManage ? ['asked', 'approved', 'ready'] : ['asked']).includes(
+    loan.status,
+  );
 
   const facts: [string, string | null | undefined][] = [
     ['From', longDay(loan.startsOn, data.today)],
@@ -85,7 +88,7 @@ export function RequestSheet({
       title={name}
       {...(item?.tag ? { description: item.tag } : {})}
       footer={
-        canManage || open ? (
+        canManage || cancellable ? (
           <>
             {canManage && !['asked', 'back'].includes(loan.status) && (
               <Button look="soft" onClick={onExtend}>
@@ -97,7 +100,7 @@ export function RequestSheet({
                 Show in Loans
               </ButtonLink>
             )}
-            {open && (
+            {cancellable && (
               <Button look="quiet" onClick={() => setAsking(true)}>
                 {loan.status === 'asked' ? 'Cancel the request' : 'Cancel the booking'}
               </Button>
@@ -111,7 +114,7 @@ export function RequestSheet({
         <Tag
           tone={daysLate(loan, data.today) > 0 ? 'late' : loan.status === 'back' ? 'ok' : 'soon'}
         >
-          {loanWhen(loan, data.today)}
+          {loanWhen(loan, data)}
         </Tag>
       </div>
       <p className="text-[17px]">

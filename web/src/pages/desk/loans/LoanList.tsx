@@ -105,11 +105,11 @@ export function LoanList({
                         {partyOf(data, loan).name}
                       </span>
                       <Tag tone={late ? 'late' : 'calm'} className="mt-1.5 sm:hidden">
-                        {loanWhen(loan, data.today)}
+                        {loanWhen(loan, data)}
                       </Tag>
                     </span>
                     <Tag tone={late ? 'late' : 'calm'} className="max-sm:hidden">
-                      {loanWhen(loan, data.today)}
+                      {loanWhen(loan, data)}
                     </Tag>
                     <Glyph name="next" className="size-5 text-ink-muted sm:hidden" />
                   </button>

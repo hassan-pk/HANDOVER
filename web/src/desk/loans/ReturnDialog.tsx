@@ -5,7 +5,7 @@ import type { Condition, Loan } from '../types';
 import { Button, ConditionPicker, Dialog, TextArea } from '../ui';
 import { GuestLinkDialog } from './GuestLinkDialog';
 import { HandoverDialog } from './HandoverDialog';
-import { itemOf } from './loanText';
+import { itemOf, returnText } from './loanText';
 
 /**
  * Ends a loan. A colleague returns it in the app. For someone outside, the manager records what
@@ -52,7 +52,7 @@ function OutsideReturn({ loan, onClose }: { loan: Loan; onClose: () => void }) {
           condition,
           ...(note.trim() ? { note: note.trim() } : {}),
         }),
-      { done: `${item?.name ?? 'The item'} is back in stock` },
+      { done: returnText(item?.name ?? 'The item', condition) },
     );
     setBusy(false);
     if (result.ok) onClose();

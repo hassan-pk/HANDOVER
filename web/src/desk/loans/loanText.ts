@@ -1,19 +1,30 @@
 import { partyOf } from '../people';
-import { daysLate, isLate, longDay, rangeText, shortDay, type Availability } from '../schedule';
-import type { DeskData, Item, Loan } from '../types';
+import {
+  daysLate,
+  isLate,
+  longDay,
+  rangeText,
+  returnedOn,
+  shortDay,
+  type Availability,
+} from '../schedule';
+import type { Condition, DeskData, Item, Loan } from '../types';
 
 export const itemOf = (data: DeskData, assetId: string): Item | undefined =>
   data.items.find((item) => item.id === assetId);
 
 /** The line of a loan that says when: "3 days late", "Back Thu 7 Jan", "Tue 5 to Wed 6 Jan". */
-export function loanWhen(loan: Loan, today: string): string {
+export function loanWhen(
+  loan: Loan,
+  { today, timeZone }: Pick<DeskData, 'today' | 'timeZone'>,
+): string {
   const late = daysLate(loan, today);
   if (late > 0) return late === 1 ? '1 day late' : `${late} days late`;
   switch (loan.status) {
     case 'out':
       return loan.dueOn === today ? 'Back today' : `Back ${shortDay(loan.dueOn, today)}`;
     case 'back':
-      return `Returned ${shortDay(loan.backAt?.slice(0, 10) ?? loan.dueOn)}`;
+      return `Returned ${shortDay(returnedOn(loan, timeZone) ?? loan.dueOn, today)}`;
     case 'ready':
       return loan.startsOn === today
         ? 'Pick-up today'
@@ -52,6 +63,13 @@ export function blockedText(
     case 'lost':
       return 'It is lost';
   }
+}
+
+/** What a return leads to. The server takes a damaged item out of stock (docs/api/desk.md). */
+export function returnText(name: string, condition: Condition | null): string {
+  return condition === 'damaged' || condition === 'unusable'
+    ? `${name} is back, and out of stock until it is repaired`
+    : `${name} is back in stock`;
 }
 
 /** Where an item is, in a few words. */

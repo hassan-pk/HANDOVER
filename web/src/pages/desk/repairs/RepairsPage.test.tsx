@@ -23,9 +23,20 @@ describe('RepairsPage', () => {
     await user.click(screen.getByRole('radio', { name: /Replace it/ }));
     await user.type(screen.getByLabelText(/Cost/), '39,50');
     await user.selectOptions(screen.getByLabelText('Currency'), 'CHF');
+    // Another case must not flash up between the fresh data and the end of the saving.
+    const missing: string[] = [];
+    const watch = new MutationObserver(() => {
+      if (!screen.queryByRole('heading', { name: 'The iPad arrived without its sleeve' })) {
+        missing.push(document.querySelector('article h2')?.textContent ?? 'nothing');
+      }
+    });
+    watch.observe(document.body, { childList: true, subtree: true });
     await user.click(save);
     expect(await screen.findByText('Nothing is waiting for a decision')).toBeVisible();
-    expect(screen.getByText('The iPad arrived without its sleeve')).toBeVisible();
+    expect(await screen.findByText('What happens now?')).toBeVisible();
+    await screen.findByText('Decided and added to the record');
+    watch.disconnect();
+    expect(missing).toEqual([]);
     expect((await load()).cases.find((c) => c.id === 'case-sleeve')).toMatchObject({
       status: 'decided',
       decision: 'replace',

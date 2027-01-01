@@ -62,7 +62,7 @@ export function RequestBoard({
 }) {
   const { data, canManage } = useDesk();
   const kits = useKits();
-  const columns = boardColumns(data.loans, data.today);
+  const columns = boardColumns(data);
   const first = columns.find((c) => c.loans.length > 0)?.status ?? 'asked';
   const [shown, setShown] = useState<BoardStatus>(first);
   const [whole, setWhole] = useState<readonly BoardStatus[]>([]);
@@ -220,7 +220,7 @@ function LoanCard({
           daysLate(loan, data.today) > 0 && 'text-orange-ink',
         )}
       >
-        {loanWhen(loan, data.today)}
+        {loanWhen(loan, data)}
       </span>
       {next && (
         <div className="flex gap-1.5">

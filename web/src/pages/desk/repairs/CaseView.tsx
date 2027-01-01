@@ -25,11 +25,14 @@ import { caseState, DECISIONS, evidence, spentText, warrantyText } from './evide
 /** One case: what happened, what the record shows, and what happens now. */
 export function CaseView({
   item,
-  onDecided,
+  onDecide,
 }: {
   item: Case;
-  /** A decided case moves down the list; the page keeps showing it. */
-  onDecided: () => void;
+  /**
+   * Before a decision is saved. A decided case moves down the list, and the page has to keep showing
+   * it from the moment the fresh data arrives.
+   */
+  onDecide: () => void;
 }) {
   const { data } = useDesk();
   const [changing, setChanging] = useState(false);
@@ -136,10 +139,8 @@ export function CaseView({
           {form ? (
             <DecisionForm
               item={item}
-              onDone={() => {
-                setChanging(false);
-                onDecided();
-              }}
+              onSave={onDecide}
+              onDone={() => setChanging(false)}
               {...(changing ? { onCancel: () => setChanging(false) } : {})}
             />
           ) : (
@@ -215,10 +216,12 @@ const CURRENCIES = [
 
 function DecisionForm({
   item,
+  onSave,
   onDone,
   onCancel,
 }: {
   item: Case;
+  onSave: () => void;
   onDone: () => void;
   onCancel?: () => void;
 }) {
@@ -246,6 +249,7 @@ function DecisionForm({
   async function save() {
     setTried(true);
     if (!decision || costError || dayError) return;
+    onSave();
     setBusy(true);
     const result = await run(
       () =>

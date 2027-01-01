@@ -1,4 +1,4 @@
-import { screen, within } from '@testing-library/react';
+import { act, screen, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { renderDesk } from '../../../test/renderDesk';
 import LoansPage from './LoansPage';
@@ -65,6 +65,59 @@ describe('LoansPage', () => {
     await user.click(screen.getByRole('button', { name: 'Create the link' }));
     const link = await screen.findByLabelText<HTMLInputElement>('Signing link');
     expect(link.value).toMatch(/^http:\/\/localhost(:\d+)?\/s\/.+/);
+  });
+
+  it('keeps the signing link on the screen when a phone is turned', async () => {
+    let narrow = true;
+    const listeners = new Set<() => void>();
+    vi.stubGlobal('matchMedia', (query: string) => ({
+      get matches() {
+        return query.includes('max-width: 639px') && narrow;
+      },
+      addEventListener: (_: string, f: () => void) => listeners.add(f),
+      removeEventListener: (_: string, f: () => void) => listeners.delete(f),
+    }));
+    try {
+      const user = userEvent.setup();
+      renderDesk(<LoansPage />, { path: '/loans?loan=loan-13' });
+      await user.click(await screen.findByRole('button', { name: 'Signing link' }));
+      await user.click(screen.getByRole('button', { name: 'Create the link' }));
+      const { value } = await screen.findByLabelText<HTMLInputElement>('Signing link');
+      for (const next of [false, true]) {
+        narrow = next;
+        act(() => listeners.forEach((changed) => changed()));
+        expect(screen.getByLabelText('Signing link')).toHaveValue(value);
+      }
+    } finally {
+      vi.unstubAllGlobals();
+    }
+  });
+
+  it('shows the new booking once it is saved', async () => {
+    const user = userEvent.setup();
+    const { load } = renderDesk(<LoansPage />, { path: '/loans?new=1' });
+    const before = (await load()).loans.length;
+    const dialog = await screen.findByRole('dialog');
+    await user.type(within(dialog).getByLabelText('Search: Item'), 'gopro');
+    await user.click(within(dialog).getByRole('radio', { name: /GoPro/ }));
+    await user.type(within(dialog).getByLabelText('Search: Who gets it'), 'petra');
+    await user.click(within(dialog).getByRole('radio', { name: /Petra/ }));
+    await user.click(within(dialog).getByRole('button', { name: 'Book it' }));
+    await screen.findByText(/^GoPro .* is booked for/);
+    expect((await load()).loans).toHaveLength(before + 1);
+    expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
+    expect(screen.getByRole('region', { name: 'Chosen loan' })).toHaveTextContent(/GoPro/);
+  });
+
+  it('says that a damaged item does not go back into stock', async () => {
+    const user = userEvent.setup();
+    const { load } = renderDesk(<LoansPage />);
+    await user.click(await screen.findByRole('button', { name: 'Record return' }));
+    const dialog = screen.getByRole('dialog');
+    await user.click(within(dialog).getByRole('radio', { name: 'Damaged' }));
+    await user.click(within(dialog).getByRole('button', { name: 'Record the return' }));
+    await screen.findByText('Hilti TE 30 is back, and out of stock until it is repaired');
+    expect((await load()).items.find((i) => i.tag === 'TL-0007')?.status).toBe('maintenance');
   });
 
   it('gives an endangered booking another item', async () => {

@@ -30,7 +30,9 @@ export function PageTitle({
         {sub && <p className="mt-1.5 text-ink-muted">{sub}</p>}
       </div>
       {children && (
-        <div className="flex flex-[1_1_100%] flex-wrap gap-2.5 lg:min-w-[300px] lg:flex-[0_1_560px] lg:justify-end">
+        // Only a search field asks for room of its own. Buttons take what they need, or a long
+        // title would push them into a line where they float in the middle.
+        <div className="flex flex-[1_1_100%] flex-wrap gap-2.5 lg:ml-auto lg:flex-[0_1_auto] lg:justify-end lg:has-[input]:min-w-[300px] lg:has-[input]:flex-[0_1_560px]">
           {children}
         </div>
       )}

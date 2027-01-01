@@ -7,7 +7,7 @@ import { longDay } from '../schedule';
 import { guestLink, localTime } from '../scheduleMessages';
 import type { Loan } from '../types';
 import { Button, Dialog, Glyph, MessageDialog, Notice, useToast } from '../ui';
-import { itemOf } from './loanText';
+import { itemOf, returnText } from './loanText';
 
 /** A link that an outside borrower can sign without an account (docs/desk.md, rule 2). */
 export function GuestLinkDialog({
@@ -147,7 +147,7 @@ function OpenLink({
           <Glyph name="check" weight={2.4} />
           {kind === 'out'
             ? `${item?.name ?? 'The item'} is with ${who.name} now.`
-            : `${item?.name ?? 'The item'} is back in stock.`}
+            : `${returnText(item?.name ?? 'The item', fresh?.conditionBack ?? null)}.`}
         </p>
       ) : link ? (
         <>

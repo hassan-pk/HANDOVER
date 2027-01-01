@@ -32,7 +32,7 @@ export function ResolveDiscrepancyDialog({
   return (
     <ConfirmDialog
       open={discrepancyId !== null}
-      title="Resolve discrepancy"
+      title="Resolve the problem"
       confirmLabel="Mark resolved"
       busy={resolve.isPending}
       onClose={close}

@@ -31,6 +31,7 @@ export function LoanForm({
   book: boolean;
   start?: LoanStart;
   onClose: () => void;
+  /** Called instead of `onClose` once it is saved: two changes of the address would undo each other. */
   onDone?: (loanId: string) => void;
 }) {
   return open ? <OpenForm book={book} start={start} onClose={onClose} onDone={onDone} /> : null;
@@ -109,8 +110,8 @@ function OpenForm({
     );
     setBusy(false);
     if (result.ok) {
-      onDone?.(result.value);
-      onClose();
+      if (onDone) onDone(result.value);
+      else onClose();
     } else {
       setRefused([result.error.title, result.error.description].filter(Boolean).join(' '));
     }

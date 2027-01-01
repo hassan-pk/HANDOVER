@@ -323,7 +323,7 @@ const ASSET_COLUMNS: Col<ReportRowMap['assets']>[] = [
     cell: (r) => (r.last_handover_at ? formatDate(r.last_handover_at) : dash),
   },
   { label: 'Moves in range', cell: (r) => r.handovers_in_range, numeric: true },
-  { label: 'Open issues', cell: (r) => r.open_discrepancies, numeric: true },
+  { label: 'Open problems', cell: (r) => r.open_discrepancies, numeric: true },
 ];
 
 const MEMBER_COLUMNS: Col<ReportRowMap['members']>[] = [
@@ -354,7 +354,7 @@ const MEMBER_COLUMNS: Col<ReportRowMap['members']>[] = [
   { label: 'Received', cell: (r) => r.handovers_received, numeric: true },
   { label: 'Waiting on them', cell: (r) => r.pending_actions, numeric: true },
   { label: 'Rejected', cell: (r) => r.rejected_count, numeric: true },
-  { label: 'Issues reported', cell: (r) => r.discrepancies_reported, numeric: true },
+  { label: 'Problems reported', cell: (r) => r.discrepancies_reported, numeric: true },
   {
     label: 'Last activity',
     nowrap: true,
@@ -382,7 +382,7 @@ const DEPARTMENT_COLUMNS: Col<ReportRowMap['departments']>[] = [
   { label: 'Active members', cell: (r) => r.members, numeric: true },
   { label: 'Items held', cell: (r) => r.assets_held, numeric: true },
   { label: 'Handovers in range', cell: (r) => r.handovers_in_range, numeric: true },
-  { label: 'Open issues', cell: (r) => r.open_discrepancies, numeric: true },
+  { label: 'Open problems', cell: (r) => r.open_discrepancies, numeric: true },
 ];
 
 const HANDOVER_COLUMNS: Col<ReportRowMap['handovers']>[] = [
@@ -426,7 +426,7 @@ const HANDOVER_COLUMNS: Col<ReportRowMap['handovers']>[] = [
     cell: (r) => formatMinutes(r.duration_to_confirm_minutes),
   },
   {
-    label: 'Issues',
+    label: 'Problems',
     nowrap: true,
     cell: (r) =>
       r.discrepancy_count ? `${r.open_discrepancy_count} open / ${r.discrepancy_count}` : 0,

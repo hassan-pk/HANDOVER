@@ -22,7 +22,7 @@ import {
   SearchField,
 } from '../../../desk/ui';
 import { LoanList } from './LoanList';
-import { LoanPanel } from './LoanPanel';
+import { LoanDialogs, LoanPanel, type LoanStep } from './LoanPanel';
 import { Legend, Timeline } from './Timeline';
 import { useNarrow } from './useNarrow';
 
@@ -49,6 +49,8 @@ export default function LoansPage() {
   const [view, setView] = useState<'timeline' | 'list'>('timeline');
   const [search, setSearch] = useState('');
   const [booking, setBooking] = useState<LoanStart>({});
+  const [step, setStep] = useState<{ loanId: string; open: LoanStep } | null>(null);
+  const stepLoan = step && loans.find((l) => l.id === step.loanId);
   const detail = useRef<HTMLDivElement>(null);
 
   const late = loans.filter((l) => isLate(l, today)).length;
@@ -225,21 +227,33 @@ export default function LoansPage() {
 
           {!narrow && chosen && (
             <div ref={detail} className="scroll-my-6">
-              <LoanPanel key={chosen.id} loan={chosen} />
+              <LoanPanel
+                key={chosen.id}
+                loan={chosen}
+                onOpen={(open) => setStep({ loanId: chosen.id, open })}
+              />
             </div>
           )}
-          {narrow && wanted && (
+          {narrow && wanted && !stepLoan && (
             <Dialog
               open
               onClose={() => setParam({ loan: null })}
               title={itemOf(data, wanted.assetId)?.name ?? 'Loan'}
             >
-              <LoanPanel key={wanted.id} loan={wanted} sheet />
+              <LoanPanel
+                key={wanted.id}
+                loan={wanted}
+                sheet
+                onOpen={(open) => setStep({ loanId: wanted.id, open })}
+              />
             </Dialog>
           )}
         </>
       )}
 
+      {step && stepLoan && (
+        <LoanDialogs loan={stepLoan} open={step.open} onClose={() => setStep(null)} />
+      )}
       <LoanForm
         open={params.get('new') === '1'}
         book

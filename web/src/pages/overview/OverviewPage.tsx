@@ -221,7 +221,7 @@ function ManagerInsights() {
                 : 'border-transparent bg-surface hover:border-brand-300'
             }`}
           >
-            <p className="text-[15px] text-ink-muted">Open discrepancies</p>
+            <p className="text-[15px] text-ink-muted">Open problems</p>
             <p className="mt-1 flex items-center gap-2 text-[28px] leading-tight font-bold text-ink tabular-nums">
               {open.data ? open.data.length : <Placeholder />}
               {open.data && open.data.length > 0 && (

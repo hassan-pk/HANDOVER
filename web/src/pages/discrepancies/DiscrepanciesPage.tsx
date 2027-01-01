@@ -40,7 +40,7 @@ export default function DiscrepanciesPage() {
   return (
     <>
       <PageHeader
-        title="Discrepancies"
+        title="Reported problems"
         description="Problems reported at handover that still need a resolution, oldest first."
       />
       <div className="mb-4 space-y-3" aria-live="polite">
@@ -48,24 +48,24 @@ export default function DiscrepanciesPage() {
         {photoError != null && <ErrorAlert error={photoError} />}
       </div>
       <Card
-        title="Open discrepancies"
+        title="Open problems"
         description={list.data ? `${list.data.length} open` : undefined}
         padded={false}
       >
         {list.isPending ? (
-          <LoadingBlock label="Loading discrepancies" />
+          <LoadingBlock label="Loading the problems" />
         ) : list.isError ? (
           <div className="p-5 sm:px-7">
             <ErrorAlert error={list.error} />
           </div>
         ) : list.data.length === 0 ? (
           <EmptyState title="Nothing to resolve">
-            Every reported discrepancy has a resolution. New ones appear here when a receiver
-            reports a problem.
+            Every reported problem has a resolution. New ones appear here when a receiver reports
+            one.
           </EmptyState>
         ) : (
           <Table
-            caption="Open discrepancies"
+            caption="Open problems"
             minWidth="56rem"
             head={
               <>
@@ -155,7 +155,7 @@ export default function DiscrepanciesPage() {
             : ''
         }
         onClose={() => setTarget(null)}
-        onResolved={() => setNotice('Discrepancy resolved. It no longer counts as open.')}
+        onResolved={() => setNotice('Problem resolved. It no longer counts as open.')}
       />
     </>
   );

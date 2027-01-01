@@ -1,4 +1,4 @@
-import { describe, expect, it } from 'vitest';
+import { describe, expect, it, vi } from 'vitest';
 import { screen, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { Route, Routes } from 'react-router';
@@ -26,6 +26,22 @@ describe('People and companies', () => {
       'href',
       '/people/company/klein-elektro',
     );
+  });
+
+  it('adds the company once when saving its contact fails at first', async () => {
+    const user = userEvent.setup();
+    const { api, load } = renderDesk(pages, { path: '/people?new=company' });
+    vi.spyOn(api, 'saveContact').mockRejectedValueOnce(new TypeError('Failed to fetch'));
+    const dialog = within(await screen.findByRole('dialog', { name: 'Add a company' }));
+    await user.type(dialog.getByLabelText('Company name'), 'Dach & Co');
+    await user.type(dialog.getByLabelText(/^Name/), 'Ada Dach');
+    await user.click(dialog.getByRole('button', { name: 'Add company' }));
+    await dialog.findByText(/Can’t reach Handover/);
+    await user.click(dialog.getByRole('button', { name: 'Add company' }));
+    await screen.findByText('Dach & Co added');
+    const data = await load();
+    expect(data.companies.filter((c) => c.name === 'Dach & Co')).toHaveLength(1);
+    expect(data.contacts.filter((c) => c.name === 'Ada Dach')).toHaveLength(1);
   });
 
   it('adds a company with its contact, after asking for what is missing', async () => {

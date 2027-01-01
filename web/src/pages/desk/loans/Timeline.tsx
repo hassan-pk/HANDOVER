@@ -7,6 +7,7 @@ import {
   countDays,
   daysLate,
   longDay,
+  returnedOn,
   stackBars,
   type Bar,
   type DayColumn,
@@ -40,7 +41,7 @@ function barLabel(data: DeskData, row: TimelineRow, bar: Bar): string {
           late: '',
           booked: `booked from ${day(loan.startsOn)} until ${day(loan.dueOn)}`,
           asked: `asked for from ${day(loan.startsOn)} until ${day(loan.dueOn)}`,
-          back: `returned ${loan.backAt ? day(loan.backAt.slice(0, 10)) : ''}`,
+          back: `returned ${day(returnedOn(loan, data.timeZone) ?? loan.dueOn)}`,
         }[bar.look];
   return [row.item.name, row.item.tag, partyOf(data, loan).name, state].filter(Boolean).join(', ');
 }

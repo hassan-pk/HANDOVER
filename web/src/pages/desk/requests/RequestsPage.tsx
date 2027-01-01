@@ -42,7 +42,7 @@ export default function RequestsPage() {
   const [answer, setAnswer] = useState<Answer>(null);
   const [writing, setWriting] = useState(false);
 
-  const asked = boardColumns(data.loans, data.today)[0]?.loans ?? [];
+  const asked = boardColumns(data)[0]?.loans ?? [];
   const current = canManage
     ? (asked.find((l) => l.id === params.get('request')) ?? asked[0])
     : undefined;

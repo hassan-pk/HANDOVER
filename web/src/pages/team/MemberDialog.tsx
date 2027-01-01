@@ -185,7 +185,8 @@ function MemberDialogBody({
             tone="warning"
             title={`${member.full_name} holds ${member.assets_held} item${member.assets_held === 1 ? '' : 's'}`}
           >
-            Record the return or transfer of these items in the Handover app first.
+            Record the return of these items in the Handover app first. If that isn’t possible, take
+            them back under Joiners and leavers.
           </Alert>
         )}
         {error && <ErrorAlert error={error} />}

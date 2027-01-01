@@ -32,6 +32,26 @@ describe('JourneysPage', () => {
     expect((await load()).takeBacks[0]).toMatchObject({ reason: 'left', note: 'Called twice.' });
   });
 
+  it('plans a joiner once when the connection breaks while the kit is saved', async () => {
+    const user = userEvent.setup();
+    const { api, load } = renderDesk(<JourneysPage />, { path: '/journeys?new=joiner' });
+    const save = api.saveKitItem.bind(api);
+    vi.spyOn(api, 'saveKitItem')
+      .mockImplementationOnce(save)
+      .mockRejectedValueOnce(new TypeError('Failed to fetch'))
+      .mockImplementation(save);
+    const dialog = within(await screen.findByRole('dialog'));
+    await user.type(dialog.getByLabelText('Name'), 'Nora Neu');
+    await user.click(dialog.getByRole('button', { name: 'Plan it' }));
+    await screen.findByText(/Can’t reach Handover/);
+    await user.click(dialog.getByRole('button', { name: 'Plan it' }));
+    await screen.findByText('Nora Neu is planned');
+    const planned = (await load()).journeys.filter((j) => j.personName === 'Nora Neu');
+    expect(planned.map((j) => j.kit.map((k) => k.label))).toEqual([
+      ['Laptop', 'Phone', 'Access card'],
+    ]);
+  });
+
   it('explains the check-in, and notices when the return arrives from the app', async () => {
     const user = userEvent.setup();
     const data = demoData();

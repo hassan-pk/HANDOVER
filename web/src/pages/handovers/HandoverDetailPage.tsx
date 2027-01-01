@@ -200,7 +200,7 @@ function HandoverView({ detail }: { detail: HandoverDetail }) {
             discrepancies={discrepancies}
             accessories={detail.accessories}
             names={names}
-            onResolved={() => setNotice('Discrepancy resolved.')}
+            onResolved={() => setNotice('Problem resolved.')}
           />
 
           <Card title="Photos" description="Evidence taken in the app. It can’t be changed.">
@@ -365,8 +365,8 @@ function StatusBanner({
       );
     case 'completed':
       return receiver?.decision === 'accepted_with_discrepancies' ? (
-        <Alert tone="warning" title="Accepted with discrepancies">
-          The receiver took the item but reported problems. See the discrepancies below.
+        <Alert tone="warning" title="Accepted with problems">
+          The receiver took the item but reported problems. They are listed below.
         </Alert>
       ) : null;
   }
@@ -518,7 +518,7 @@ function Discrepancies({
   if (discrepancies.length === 0) return null;
   return (
     <Card
-      title="Discrepancies"
+      title="Problems"
       description={
         canResolve
           ? 'Problems the receiver reported. Record how each was resolved.'
@@ -612,7 +612,7 @@ function Timeline({ detail, names }: { detail: HandoverDetail; names: Map<string
         list.push({
           at: d.resolved_at,
           rank: 3,
-          text: `Discrepancy resolved (${DISCREPANCY_TYPE_LABEL[d.type].toLowerCase()})`,
+          text: `Problem resolved (${DISCREPANCY_TYPE_LABEL[d.type].toLowerCase()})`,
           who: d.resolved_by ? (names.get(d.resolved_by) ?? 'A manager') : undefined,
           tone: 'bg-success-700',
         });

@@ -1,6 +1,6 @@
 # Testing
 
-Handover has four layers of automated tests:
+Handover has five layers of automated tests:
 
 | Layer | Where | Runs in CI |
 |---|---|---|
@@ -8,6 +8,7 @@ Handover has four layers of automated tests:
 | Edge Functions (Deno unit tests) | `supabase/functions/**/*_test.ts` | locally: `cd supabase/functions && deno task check && deno task test` |
 | Android unit / Robolectric tests | `android/**/src/test` | `Android` workflow (`testDebugUnitTest`) |
 | Android screen drawings | `android/**/*ScreensRobolectricTest` (`ScreenTest`) | same task; every screen in light, dark and double-size text (some also on a 320 dp phone or with motion), written to `build/outputs/screens/`. Fails when a control has no name or is smaller than 48 dp |
+| Desk and website end-to-end | `web/e2e/` ([README](../web/e2e/README.md)) | locally: real browsers against a local Supabase stack |
 | **Android end-to-end** (this document) | `.maestro/`, `android/**/src/androidTest`, `scripts/e2e/` | `Android E2E` workflow, on an emulator |
 
 Rules for reporting results (they apply to every layer):

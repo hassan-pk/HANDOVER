@@ -76,6 +76,20 @@ describe('RequestsPage', () => {
     expect(screen.getByRole('button', { name: 'Ask for an item' })).toBeVisible();
   });
 
+  it('lets a member cancel a request, but not what is booked', async () => {
+    const user = userEvent.setup();
+    const data = demoData('member');
+    const loan = data.loans.find((l) => l.status === 'asked')!;
+    const { unmount } = renderDesk(<RequestsPage />, { data });
+    await user.click((await screen.findAllByRole('button', { name: /^Details: / }))[0]!);
+    expect(screen.getByRole('button', { name: 'Cancel the request' })).toBeVisible();
+    unmount();
+    data.loans = [{ ...loan, status: 'approved' }];
+    renderDesk(<RequestsPage />, { data });
+    await user.click(await screen.findByRole('button', { name: /^Details: / }));
+    expect(screen.queryByRole('button', { name: /^Cancel the/ })).not.toBeInTheDocument();
+  });
+
   it('adds a request from the form', async () => {
     const user = userEvent.setup();
     const { load } = renderDesk(<RequestsPage />, { path: '/requests?new=1' });

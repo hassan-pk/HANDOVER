@@ -174,7 +174,8 @@ export function createDemoApi(data: DeskData = demoData(), delay = 0): DeskApi {
 
     moveLoan: async (loanId, to, details = {}) => {
       const loan = loanOf(loanId);
-      const own = loan.memberId === data.me.memberId && to === 'cancelled';
+      const own =
+        loan.memberId === data.me.memberId && loan.status === 'asked' && to === 'cancelled';
       if (!own) needManager();
       if (loan.memberId && (to === 'out' || to === 'back')) throw fail('LOAN_NEEDS_HANDOVER');
       if (to === 'out') {

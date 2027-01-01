@@ -21,14 +21,8 @@ export function SwapDialog({ loan, onClose }: { loan: Loan; onClose: () => void 
     if (!assetId) return;
     setBusy(true);
     const result = await run(
-      async () => {
-        // An item changes together with a step, so the booking goes back one and forward again.
-        if (loan.status === 'ready') await api.moveLoan(loan.id, 'approved', { assetId });
-        else {
-          await api.moveLoan(loan.id, 'asked', { assetId });
-          await api.moveLoan(loan.id, 'approved');
-        }
-      },
+      // In one step: the booking keeps its place, or nothing changes.
+      () => api.moveLoan(loan.id, loan.status, { assetId }),
       { done: `${itemOf(data, assetId)?.name ?? 'The item'} is booked for ${who.name} instead` },
     );
     setBusy(false);

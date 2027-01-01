@@ -45,7 +45,7 @@ export const NAV: readonly NavItem[] = [
       { to: '/reports', label: 'Reports' },
       { to: '/analytics', label: 'Analytics' },
       { to: '/overview', label: 'Activity' },
-      { to: '/discrepancies', label: 'Discrepancies' },
+      { to: '/discrepancies', label: 'Reported problems' },
     ],
   },
 ];

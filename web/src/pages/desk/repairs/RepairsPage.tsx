@@ -129,7 +129,7 @@ export default function RepairsPage() {
           <CaseView
             key={current.id}
             item={current}
-            onDecided={() => setParam({ case: current.id })}
+            onDecide={() => setParam({ case: current.id })}
           />
         </>
       )}

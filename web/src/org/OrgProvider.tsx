@@ -65,7 +65,9 @@ export function OrgProvider({ children }: { children: ReactNode }) {
   );
 
   if (memberships.isPending) return <FullPageSpinner label="Loading your organizations" />;
-  if (memberships.isError) {
+  // Only without an answer from before: a refresh that fails in the background must not replace the
+  // page, and with it a form that someone is filling in.
+  if (memberships.isError && !list) {
     return <FullPageError error={memberships.error} onRetry={() => void memberships.refetch()} />;
   }
   if (!value) return <NoOrganization />;

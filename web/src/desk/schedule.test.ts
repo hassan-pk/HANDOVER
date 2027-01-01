@@ -19,6 +19,7 @@ import {
 import type { Item, Loan } from './types';
 
 const TODAY = '2027-01-04'; // a Monday
+const ZONE = 'Europe/Berlin';
 
 const loan = (over: Partial<Loan>): Loan => ({
   id: 'l1',
@@ -147,21 +148,21 @@ describe('timeline', () => {
 
   it('splits a late loan into the agreed days and the late ones', () => {
     const late = loan({ status: 'out', startsOn: '2026-12-18', dueOn: '2027-01-01' });
-    expect(barsFor(late, from, 14, TODAY)).toMatchObject([
+    expect(barsFor(late, from, 14, TODAY, ZONE)).toMatchObject([
       { look: 'out', from: 0, to: 2, startsBefore: true, endsAfter: false },
       { look: 'late', from: 3, to: 5 },
     ]);
     // Once the window has moved on, only the late part is left, and then nothing.
-    expect(barsFor(late, '2027-01-03', 14, TODAY)).toMatchObject([
+    expect(barsFor(late, '2027-01-03', 14, TODAY, ZONE)).toMatchObject([
       { look: 'late', from: 0, to: 1 },
     ]);
-    expect(barsFor(late, '2027-01-05', 14, TODAY)).toEqual([]);
+    expect(barsFor(late, '2027-01-05', 14, TODAY, ZONE)).toEqual([]);
   });
 
   it('ends a returned loan on the day it came back and hides declined ones', () => {
     const back = loan({ status: 'back', startsOn: '2026-12-30', backAt: '2026-12-31T10:00:00Z' });
-    expect(barsFor(back, from, 14, TODAY)).toMatchObject([{ look: 'back', from: 0, to: 1 }]);
-    expect(barsFor(loan({ status: 'declined' }), from, 14, TODAY)).toEqual([]);
+    expect(barsFor(back, from, 14, TODAY, ZONE)).toMatchObject([{ look: 'back', from: 0, to: 1 }]);
+    expect(barsFor(loan({ status: 'declined' }), from, 14, TODAY, ZONE)).toEqual([]);
   });
 
   it('finds the free days from today on', () => {
@@ -194,7 +195,9 @@ describe('timeline', () => {
       }),
     ];
     const rows = (...args: [('all' | 'week' | 'next')?, string?]) =>
-      timelineRows({ items, loans, today: TODAY }, from, 14, ...args).map((r) => r.item.id);
+      timelineRows({ items, loans, today: TODAY, timeZone: ZONE }, from, 14, ...args).map(
+        (r) => r.item.id,
+      );
     expect(rows()).toEqual(['drill', 'cam']);
     expect(rows('week')).toEqual(['drill']);
     expect(rows('next')).toEqual(['cam']);
@@ -203,9 +206,27 @@ describe('timeline', () => {
 
   it('stacks bars that share a day', () => {
     const bars = [
-      ...barsFor(loan({ id: 'a', startsOn: '2027-01-05', dueOn: '2027-01-06' }), from, 14, TODAY),
-      ...barsFor(loan({ id: 'b', startsOn: '2027-01-06', dueOn: '2027-01-07' }), from, 14, TODAY),
-      ...barsFor(loan({ id: 'c', startsOn: '2027-01-07', dueOn: '2027-01-08' }), from, 14, TODAY),
+      ...barsFor(
+        loan({ id: 'a', startsOn: '2027-01-05', dueOn: '2027-01-06' }),
+        from,
+        14,
+        TODAY,
+        ZONE,
+      ),
+      ...barsFor(
+        loan({ id: 'b', startsOn: '2027-01-06', dueOn: '2027-01-07' }),
+        from,
+        14,
+        TODAY,
+        ZONE,
+      ),
+      ...barsFor(
+        loan({ id: 'c', startsOn: '2027-01-07', dueOn: '2027-01-08' }),
+        from,
+        14,
+        TODAY,
+        ZONE,
+      ),
     ];
     expect(stackBars(bars).map(({ bar, lane }) => [bar.loan.id, lane])).toEqual([
       ['a', 0],
@@ -224,8 +245,10 @@ describe('timeline', () => {
 
 describe('board', () => {
   it('sorts each column by what is next and drops old returns', () => {
-    const columns = boardColumns(
-      [
+    const columns = boardColumns({
+      today: TODAY,
+      timeZone: ZONE,
+      loans: [
         loan({ id: 'late', status: 'out', dueOn: '2027-01-01' }),
         loan({ id: 'due', status: 'out', dueOn: '2027-01-07' }),
         loan({ id: 'b', status: 'asked', startsOn: '2027-01-08' }),
@@ -234,8 +257,7 @@ describe('board', () => {
         loan({ id: 'old', status: 'back', backAt: '2026-12-01T09:00:00Z' }),
         loan({ id: 'no', status: 'declined' }),
       ],
-      TODAY,
-    );
+    });
     expect(columns.map((c) => [c.status, c.loans.map((l) => l.id)])).toEqual([
       ['asked', ['a', 'b']],
       ['approved', []],
@@ -266,9 +288,30 @@ describe('borrowers', () => {
       past('2', 'tim', '2026-12-12T08:00:00Z'),
       loan({ id: '3', status: 'back', backAt: '2026-12-01T08:00:00Z' }),
     ];
-    expect(returnRecord({ contacts, loans }, { memberId: null, contactId: 'petra' })).toEqual({
+    expect(
+      returnRecord({ contacts, loans, timeZone: ZONE }, { memberId: null, contactId: 'petra' }),
+    ).toEqual({
       onTime: 1,
       total: 2,
     });
+  });
+
+  it('counts days where the organization is, not in UTC', () => {
+    const evening = loan({
+      id: 'e',
+      memberId: null,
+      contactId: 'petra',
+      status: 'back',
+      startsOn: '2027-01-01',
+      dueOn: '2027-01-02',
+      // 17:30 on the 2nd in Los Angeles.
+      backAt: '2027-01-03T01:30:00Z',
+    });
+    const petra = { memberId: null, contactId: 'petra' };
+    const record = (timeZone: string) =>
+      returnRecord({ contacts, loans: [evening], timeZone }, petra).onTime;
+    expect([record('America/Los_Angeles'), record('UTC')]).toEqual([1, 0]);
+    const end = (timeZone: string) => barsFor(evening, '2027-01-01', 14, TODAY, timeZone)[0]?.to;
+    expect([end('America/Los_Angeles'), end('UTC')]).toEqual([1, 2]);
   });
 });

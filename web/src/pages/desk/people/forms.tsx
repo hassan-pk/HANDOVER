@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { useRef, useState } from 'react';
 import { useDesk } from '../../../desk/deskContext';
 import type { Company, CompanyKind, Contact } from '../../../desk/types';
 import { Button, Dialog, FilterTabs, SelectField, TextField } from '../../../desk/ui';
@@ -87,6 +87,8 @@ function CompanyForm({
   const [person, setPerson] = useState('');
   const [email, setEmail] = useState('');
   const [phone, setPhone] = useState('');
+  // Saved before the person could not be: trying again must not add the company twice.
+  const made = useRef(company?.id);
   const mailProblem = emailError(email);
   const personMissing = !person.trim() && Boolean(email.trim() || phone.trim());
 
@@ -95,12 +97,13 @@ function CompanyForm({
       Boolean(name.trim()) && !mailProblem && !personMissing && (!since || isValidDate(since)),
       async () => {
         const companyId = await api.saveCompany(organizationId, {
-          ...(company ? { id: company.id } : {}),
+          ...(made.current ? { id: made.current } : {}),
           name: name.trim(),
           kind,
           about: orNull(about),
           since: since || null,
         });
+        made.current = companyId;
         if (person.trim()) {
           await api.saveContact(organizationId, {
             companyId,

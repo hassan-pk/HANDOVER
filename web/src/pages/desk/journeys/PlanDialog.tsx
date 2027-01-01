@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { useRef, useState } from 'react';
 import { addDays, isValidDate } from '../../../lib/dates';
 import { useDesk } from '../../../desk/deskContext';
 import { PickList, type PickOption } from '../../../desk/loans';
@@ -29,6 +29,8 @@ export function PlanDialog({
   const [kit, setKit] = useState<readonly string[]>(STARTER);
   const [tried, setTried] = useState(false);
   const [busy, setBusy] = useState(false);
+  // What an attempt already saved before the connection broke, so the next one does not plan twice.
+  const saved = useRef<{ id: string | undefined; kit: string[] }>({ id: journey?.id, kit: [] });
   const leaver = kind === 'leaver';
 
   const planned = new Set(
@@ -66,16 +68,20 @@ export function PlanDialog({
     const result = await run(
       async () => {
         const id = await api.saveJourney(organizationId, {
-          ...(journey ? { id: journey.id } : {}),
+          ...(saved.current.id ? { id: saved.current.id } : {}),
           kind,
           memberId,
           personName,
           onDate,
           place: place.trim() || null,
         });
+        saved.current.id = id;
         if (!journey && !leaver) {
           // One after the other, so the kit keeps this order.
-          for (const label of kit) await api.saveKitItem(id, { label, assetId: null });
+          for (const label of kit.filter((k) => !saved.current.kit.includes(k))) {
+            await api.saveKitItem(id, { label, assetId: null });
+            saved.current.kit.push(label);
+          }
         }
         return id;
       },
@@ -112,6 +118,7 @@ export function PlanDialog({
           onChange={(next) => {
             setKind(next);
             setMemberId(null);
+            saved.current = { id: undefined, kit: [] };
           }}
           tabs={[
             { value: 'leaver', label: 'Someone leaves' },

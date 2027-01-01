@@ -188,9 +188,7 @@ function ReturnRow({
         : `Taken back without ${name}’s signature.`
       : state === 'returned'
         ? 'Returned. Both signed in the app.'
-        : [item.tag, item.condition === 'new' ? 'like new' : item.condition]
-            .filter(Boolean)
-            .join(', ') + ' when last checked';
+        : [item.tag, item.condition].filter(Boolean).join(', ') + ' when last checked';
   return (
     <li
       className={cx(

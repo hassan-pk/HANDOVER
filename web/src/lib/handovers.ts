@@ -34,7 +34,7 @@ export const HANDOVER_STATUS_TONE: Record<HandoverStatus, Tone> = {
 
 export const DECISION_LABEL: Record<AckDecision, string> = {
   confirmed: 'Confirmed',
-  accepted_with_discrepancies: 'Accepted with discrepancies',
+  accepted_with_discrepancies: 'Accepted with problems',
   rejected: 'Rejected',
 };
 

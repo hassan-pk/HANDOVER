@@ -34,7 +34,7 @@ describe('navigation', () => {
     expect(at('/items/new')).toEqual(['Items', 'All items']);
     expect(at('/handovers/1')).toEqual(['Items', 'Handovers']);
     expect(at('/reports/assets')).toEqual(['Reports', 'Reports']);
-    expect(at('/discrepancies')).toEqual(['Reports', 'Discrepancies']);
+    expect(at('/discrepancies')).toEqual(['Reports', 'Reported problems']);
     expect(locate(items, '/account')).toBeNull();
   });
 });
