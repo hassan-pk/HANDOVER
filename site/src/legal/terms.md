@@ -2,7 +2,7 @@
 
 **Effective date:** [EFFECTIVE DATE]
 
-These terms are an agreement between you and S&H Software Solution, [COMPANY ADDRESS] ("we", "us")
+These terms are an agreement between you and S&H Software Solution, Frankfurt, Germany ("we", "us")
 for the use of the Handover app and service ("Handover"). By creating an account or using Handover
 you agree to them. If you use Handover on behalf of an organization, you confirm you are allowed
 to accept these terms for it.
@@ -70,8 +70,7 @@ ships.]
 
 We work to keep Handover available and your records safe, but the service is provided "as is" and
 may be interrupted for maintenance or reasons outside our control. We may change or discontinue
-features. If we discontinue the service, we will give organizations at least [NOTICE PERIOD, e.g.
-60 days] notice and a way to export their records.
+features. If we discontinue the service, we will give organizations at least 60 days notice and a way to export their records.
 
 ## 9. Ending your use
 
@@ -99,15 +98,15 @@ a consumer.
 ## 11. Changes to these terms
 
 We will post changes here and update the effective date. For significant changes we will notify you
-in the app or by email at least [NOTICE PERIOD, e.g. 30 days] before they take effect. If you do not
+in the app or by email at least 30 days before they take effect. If you do not
 agree, you can stop using Handover and delete your account.
 
 ## 12. Law and disputes
 
-These terms are governed by the laws of [GOVERNING LAW]. Disputes go to the courts of
-[JURISDICTION], unless the law of your country of residence gives you the right to go to your local
+These terms are governed by the laws of Germany. Disputes go to the courts of
+Frankfurt am Main, Germany, unless the law of your country of residence gives you the right to go to your local
 courts.
 
 ## 13. Contact
 
-S&H Software Solution, [COMPANY ADDRESS], hassan@shsoftwaresolution.com
+S&H Software Solution, Frankfurt, Germany, hassan@shsoftwaresolution.com

@@ -21,7 +21,7 @@
 
 This policy explains what personal data the Handover app and service ("Handover", "we", "us")
 collect, why, who we share it with, how long we keep it, and the choices you have. Handover is
-provided by S&H Software Solution, [COMPANY ADDRESS] ("we").
+provided by S&H Software Solution, Frankfurt, Germany ("we").
 
 Handover is a workplace tool. It records transfers of physical items between people: who gave
 what to whom, when, and in what condition. Organizations (for example, your employer) use it to
@@ -198,11 +198,11 @@ authorities as the law requires. To report a vulnerability, contact hassan@shsof
 | Data | Retention |
 |---|---|
 | Account data | While your account exists. On deletion it is anonymised (section 8). |
-| Handover records, acknowledgements, photos, signatures, receipts, history | Kept as the organization's business records for as long as the organization keeps its Handover account, and then for [RETENTION PERIOD AFTER ORGANIZATION CLOSURE]. The organization decides when to delete them. |
+| Handover records, acknowledgements, photos, signatures, receipts, history | Kept as the organization's business records for as long as the organization keeps its Handover account, and then for 90 days. The organization decides when to delete them. |
 | Borrowers without an account | For as long as the organization keeps the record. The organization can erase your name, contact details and signature when nothing is on loan to you; the loan and its dates stay without them. |
-| Early access requests | Until you ask us to delete them, or [RETENTION PERIOD FOR EARLY ACCESS REQUESTS]. |
+| Early access requests | Until you ask us to delete them, or 12 months have passed. |
 | Audit trail | Same as the organization's records. |
-| Server logs (including IP addresses) | [LOG RETENTION PERIOD, e.g. up to 90 days], unless needed to investigate a security incident. |
+| Server logs (including IP addresses) | Up to 90 days, unless needed to investigate a security incident. |
 | Invitations | Until accepted, revoked or expired, then kept with the organization's records. |
 | Push token *(planned)* | Until you sign out, delete your account, or the token stops working. |
 | Data on your device | Until you sign out or uninstall the app. |
@@ -217,7 +217,7 @@ You can delete your account:
 - **In the app:** Profile > **Delete account**, then type `DELETE` to confirm.
 - **Without the app:** email hassan@shsoftwaresolution.com from the address registered on your account, or follow
   the instructions at [ACCOUNT DELETION URL]. We may ask you to confirm the request from that
-  address. We respond within [RESPONSE TIME, e.g. 30 days].
+  address. We respond within 30 days.
 
 Before you can delete your account:
 
@@ -281,6 +281,6 @@ takes effect.
 ## 12. Contact
 
 S&H Software Solution
-[COMPANY ADDRESS]
+Frankfurt, Germany
 Email: hassan@shsoftwaresolution.com
 [DATA PROTECTION OFFICER OR EU/UK REPRESENTATIVE, IF REQUIRED]

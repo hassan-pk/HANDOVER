@@ -31,7 +31,7 @@ export const plans: readonly Plan[] = [
     name: 'Business',
     items: 5000,
     people: 250,
-    price: { monthly: '$35', yearly: null },
+    price: { monthly: '$89', yearly: null },
   },
   {
     id: 'enterprise',
