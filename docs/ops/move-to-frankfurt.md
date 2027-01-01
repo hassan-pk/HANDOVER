@@ -1,7 +1,7 @@
 # Moving the backend to Frankfurt
 
 A Supabase project cannot change its region, so moving means a new project in Frankfurt
-(`eu-central-1`) and pointing everything at it. Status: **prepared, not done.**
+(`eu-central-1`) and pointing everything at it. Status: **the empty project `handover-eu` exists in Frankfurt; nothing uses it yet.** The old records are tests, so it starts fresh.
 
 ## Where things stand (1 January 2027)
 
