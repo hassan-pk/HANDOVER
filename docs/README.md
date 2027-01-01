@@ -10,6 +10,7 @@
 | [release/](release) | Releasing and the Play Store checklist |
 | [legal/](legal) | Privacy policy, terms of service, data safety (drafts with owner placeholders) |
 | [ops/email.md](ops/email.md) | Owner setup for email: Resend (invitation emails), Supabase Auth SMTP, Vault and function secrets, Android App Links |
+- [ops/move-to-frankfurt.md](ops/move-to-frankfurt.md): moving the backend to an EU region
 | [HANDOVER_PROPOSAL.md](HANDOVER_PROPOSAL.md) | Full technical design: architecture, database schema, RLS, API (RPC, PostgREST, Edge Functions, Storage), navigation, roadmap M0 to M6, open questions |
 
 ## Proposal quick links
