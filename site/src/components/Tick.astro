@@ -1,0 +1,26 @@
+---
+interface Props {
+  label?: string;
+}
+const { label } = Astro.props;
+---
+
+<svg
+  width="34"
+  height="34"
+  viewBox="0 0 34 34"
+  style="flex: none"
+  role={label ? 'img' : undefined}
+  aria-label={label}
+  aria-hidden={label ? undefined : 'true'}
+>
+  <circle cx="17" cy="17" r="17" fill="#12805C"></circle>
+  <path
+    d="M10 17.5l5 5 9.5-10.5"
+    fill="none"
+    stroke="#FFFFFF"
+    stroke-width="3"
+    stroke-linecap="round"
+    stroke-linejoin="round"
+  ></path>
+</svg>

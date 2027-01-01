@@ -1,0 +1,399 @@
+---
+import Base from '../layouts/Base.astro';
+import Seal from '../components/Seal.astro';
+import { contactEmail, contactHref } from '../config/site';
+
+const reasons = [
+  {
+    ground: 'sky',
+    title: 'Two people, two accounts',
+    text: 'The giver signs on their phone. Only the named receiver can accept, on their own account. Nobody can accept for somebody else.',
+  },
+  {
+    ground: 'mint',
+    title: 'Our server decides',
+    text: 'The phone asks, the server checks. An item changes hands only when the receiver’s acceptance arrives there.',
+  },
+  {
+    ground: 'sun',
+    title: 'No edit button, for anyone',
+    text: 'Completed records can’t be edited or deleted in Handover, not even by the owner. A correction is added as a new record.',
+  },
+];
+const rights = [
+  ['The list of items', 'See', 'See and change', 'See and change'],
+  ['Handovers and their photos and signatures', 'Only ones they took part in', 'All', 'All'],
+  ['Past holders of an item', 'Items they hold or held', 'All', 'All'],
+  ['Reports and open problems', 'No', 'Yes', 'Yes'],
+  ['Inviting people', 'No', 'No', 'Yes'],
+];
+const happens = [
+  [
+    'Photos lose their location',
+    'The place and the phone model are removed from a picture on your phone, before it is uploaded.',
+  ],
+  [
+    'QR labels give nothing away',
+    'A label’s code is random. Someone outside your organization who scans it learns nothing about the item.',
+  ],
+  [
+    'Private files stay private',
+    'Photos, signatures and receipts open only for people who are allowed to see them, through links that expire.',
+  ],
+  [
+    'You can delete your account',
+    'Return what you hold first. An owner also passes on the organization. Your name is then removed from your profile. The organization keeps its business records.',
+  ],
+];
+const limits = [
+  [
+    'It can’t see what you don’t record',
+    'If a drill changes hands without the app, the record still names the last person who signed.',
+  ],
+  ['A scan isn’t proof of place', 'It shows that someone used the code, not where the item was.'],
+  ['Receivers need an account', 'For now, both people must belong to your organization.'],
+  [
+    'No outside notary yet',
+    'The locks are in our own system. We don’t yet lodge records with an independent third party.',
+  ],
+];
+---
+
+<Base
+  title="How Handover protects your records"
+  description="Why a finished record stays finished, who can see what, what happens to your data, and what Handover can’t do."
+  path="/trust"
+>
+  <section class="on-ink top">
+    <div class="w">
+      <div class="stack">
+        <h1 class="h1">Signed, sealed, and left alone</h1>
+        <p class="lead">
+          A record is only useful if nobody can quietly change it. Here is how Handover protects
+          yours, and what it can’t do.
+        </p>
+      </div>
+      <div class="hold">
+        <div class="receipt">
+          <p class="title">
+            Receipt <span class="keep">HO-2026-000214</span>
+          </p>
+          <p class="what">
+            MacBook Pro 14, <span class="keep">LAP-0042</span>
+            <br />
+            <span>
+              Sara Haddad to Omar Said
+              <br />
+              31 December 2026, 9:41
+            </span>
+          </p>
+          <div class="print">
+            <h2>Fingerprint of this file</h2>
+            <p class="code">
+              7c1e 90ab 4f22 d8e6 0b53 9a7d 61f4 c20e 88b1 3d6f e5a9 1704 bb2c f693 5e08 a4d7
+            </p>
+            <p class="small">
+              Example. Change one letter in the PDF and it no longer matches the fingerprint kept
+              with the handover.
+            </p>
+          </div>
+          <Seal />
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <section>
+    <div class="w pad-m stack why">
+      <h2 class="h2">Why a finished record stays finished</h2>
+      <div class="cards">
+        {reasons.map((r) => (
+          <div style={`background: var(--${r.ground})`}>
+            <h3>{r.title}</h3>
+            <p>{r.text}</p>
+          </div>
+        ))}
+      </div>
+    </div>
+  </section>
+
+  <section class="on-mist">
+    <div class="w pad-m stack see">
+      <div class="head">
+        <h2 class="h2">Who can see what</h2>
+        <p>Other organizations see none of this. Each one’s data is kept apart.</p>
+      </div>
+      <div class="sheet">
+        <table class="grid-table" role="table" style="--cols: 3">
+          <thead role="rowgroup">
+            <tr role="row">
+              <th role="columnheader" scope="col" style="width: 34%">
+                In your organization
+              </th>
+              <th role="columnheader" scope="col">
+                Member
+              </th>
+              <th role="columnheader" scope="col">
+                Manager
+              </th>
+              <th role="columnheader" scope="col">
+                Admin and owner
+              </th>
+            </tr>
+          </thead>
+          <tbody role="rowgroup">
+            {rights.map(([what, ...who]) => (
+              <tr role="row">
+                <th role="rowheader" scope="row">
+                  {what}
+                </th>
+                {who.map((w) => (
+                  <td role="cell">{w}</td>
+                ))}
+              </tr>
+            ))}
+          </tbody>
+        </table>
+      </div>
+    </div>
+  </section>
+
+  <section class="on-cobalt">
+    <div class="w pad-m two">
+      <h2 class="h2">What happens to your data</h2>
+      <div class="list">
+        {happens.map(([title, text]) => (
+          <div>
+            <h3>{title}</h3>
+            <p>{text}</p>
+          </div>
+        ))}
+      </div>
+    </div>
+  </section>
+
+  <section>
+    <div class="w pad-m two">
+      <div>
+        <h2 class="h2">What Handover can’t do</h2>
+        <p class="before">You should know this before you rely on it.</p>
+      </div>
+      <div class="list plain">
+        {limits.map(([title, text]) => (
+          <div>
+            <h3>{title}</h3>
+            <p>{text}</p>
+          </div>
+        ))}
+      </div>
+    </div>
+  </section>
+
+  <section class="on-sun">
+    <div class="w tell">
+      <div>
+        <h2>Found a security problem?</h2>
+        <p>
+          Please tell us privately before you tell anyone else.
+          {contactEmail ? '' : ' Leave your contact details first, without describing the problem.'}
+        </p>
+      </div>
+      <a class="btn ink" href={contactHref}>
+        {contactEmail ? 'Write to us' : 'Leave your contact details'}
+      </a>
+    </div>
+  </section>
+</Base>
+
+<style>
+  .top {
+    overflow: hidden;
+  }
+  .top > .w {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(min(420px, 100%), 1fr));
+    gap: 48px clamp(32px, 5vw, 80px);
+    align-items: end;
+    padding-top: clamp(48px, 6vw, 88px);
+  }
+  .top .stack {
+    gap: 22px;
+    padding-bottom: clamp(0px, 6vw, 96px);
+  }
+  .top .lead {
+    max-width: 500px;
+    color: var(--on-ink);
+  }
+  .hold {
+    display: flex;
+    justify-content: center;
+  }
+  .receipt {
+    position: relative;
+    display: flex;
+    flex-direction: column;
+    gap: 20px;
+    width: min(480px, 100%);
+    min-height: 560px;
+    padding: clamp(24px, 3vw, 40px);
+    border-radius: 10px 10px 0 0;
+    background: #fff;
+    color: var(--ink);
+  }
+  .title {
+    font-size: 24px;
+    font-weight: 700;
+    line-height: 1.25;
+  }
+  .what {
+    font-size: 18px;
+    line-height: 1.7;
+  }
+  .what > span:last-child {
+    color: var(--quiet);
+  }
+  .print {
+    padding-top: 18px;
+    border-top: 2px dashed var(--line);
+  }
+  .print h2 {
+    margin-bottom: 6px;
+    font-size: 17px;
+  }
+  .code {
+    color: var(--text);
+    font:
+      500 15px/1.6 ui-monospace,
+      Menlo,
+      Consolas,
+      monospace;
+    overflow-wrap: anywhere;
+  }
+  .small {
+    margin-top: 8px;
+    color: var(--quiet);
+    font-size: 14px;
+  }
+  .receipt :global(.seal) {
+    position: absolute;
+    right: clamp(-14px, -1vw, -4px);
+    bottom: 20px;
+    width: 168px;
+  }
+  @media (prefers-reduced-motion: no-preference) {
+    .receipt :global(.seal) {
+      animation: stamp 0.5s 0.5s cubic-bezier(0.2, 1.3, 0.4, 1) backwards;
+    }
+  }
+  @keyframes stamp {
+    from {
+      opacity: 0;
+      scale: 1.5;
+      rotate: -14deg;
+    }
+  }
+  @media (max-width: 719px) {
+    .receipt {
+      min-height: 520px;
+    }
+    .receipt :global(.seal) {
+      width: 140px;
+    }
+  }
+
+  .why {
+    gap: 44px;
+  }
+  .why h2 {
+    max-width: 860px;
+  }
+  .cards {
+    display: grid;
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    gap: 20px;
+  }
+  @media (max-width: 859px) {
+    .cards {
+      grid-template-columns: minmax(0, 1fr);
+      gap: 12px;
+    }
+  }
+  .cards > div {
+    padding: 32px;
+    border-radius: 32px;
+    font-size: 18px;
+  }
+  .cards h3 {
+    margin-bottom: 10px;
+    font-size: 27px;
+    line-height: 1.1;
+    letter-spacing: -0.015em;
+    text-wrap: balance;
+  }
+
+  .see {
+    gap: 32px;
+  }
+  .head {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: end;
+    justify-content: space-between;
+    gap: 16px 48px;
+  }
+  .head p {
+    max-width: 430px;
+    font-size: 18px;
+    color: var(--text);
+  }
+
+  .list {
+    font-size: 18px;
+  }
+  .list > div {
+    padding-block: 22px;
+    border-top: 1px solid #6f8cff;
+  }
+  .list > div:first-child {
+    padding-top: 0;
+    border: 0;
+  }
+  .list h3 {
+    margin-bottom: 4px;
+    font-size: 22px;
+    line-height: 1.3;
+  }
+  .plain > div {
+    border-color: var(--line-strong);
+  }
+  .plain p,
+  .before {
+    color: var(--text);
+  }
+  .before {
+    margin-top: 18px;
+    font-size: 18px;
+  }
+
+  .tell {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: space-between;
+    gap: 24px;
+    padding-block: clamp(48px, 6vw, 80px);
+  }
+  .tell > div {
+    max-width: 680px;
+  }
+  .tell h2 {
+    margin-bottom: 8px;
+    font-size: clamp(30px, 3.4vw, 44px);
+    line-height: 1.05;
+    letter-spacing: -0.025em;
+    font-weight: 800;
+  }
+  .tell p {
+    font-size: 18px;
+  }
+</style>

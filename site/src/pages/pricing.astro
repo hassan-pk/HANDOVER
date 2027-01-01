@@ -1,0 +1,472 @@
+---
+import Base from '../layouts/Base.astro';
+import { planFeatures, plans } from '../config/plans';
+import { contactEmail, contactHref } from '../config/site';
+import { fitPlan, formatCount, hasAllPrices, isListed } from '../lib/plans';
+
+const start = { items: 48, people: 9 };
+const fit = fitPlan(plans, start.items, start.people);
+const withSwitch = hasAllPrices(plans);
+---
+
+<Base
+  title="Handover pricing: pay for the size of your shelf"
+  description="Four plans by number of items and people. Every plan has scanning, signatures, receipts, history and the web dashboard. Prices are announced before launch."
+  path="/pricing"
+>
+  <section>
+    <div class="w top">
+      <div>
+        <h1 class="h1">Pay for the size of your shelf</h1>
+        <p class="lead">
+          Every plan has scanning, signatures, receipts, history and the web dashboard. The size is
+          what changes.
+        </p>
+      </div>
+      <form class="calc" data-calc>
+        <div class="numbers">
+          <label>
+            Items to track
+            <input
+              name="items"
+              type="number"
+              inputmode="numeric"
+              min="0"
+              step="1"
+              value={start.items}
+              autocomplete="off"
+            />
+          </label>
+          <label>
+            People
+            <input
+              name="people"
+              type="number"
+              inputmode="numeric"
+              min="1"
+              step="1"
+              value={start.people}
+              autocomplete="off"
+            />
+          </label>
+        </div>
+        <p class="answer" role="status">
+          <strong data-answer>{fit?.plan.name} fits</strong>
+          <span data-why>{fit?.why}</span>
+        </p>
+      </form>
+    </div>
+
+    <div class="w shelf">
+      {withSwitch && (
+        <div class="period" role="group" aria-label="Billing period" data-period>
+          <button type="button" value="monthly" aria-pressed="true">
+            Monthly
+          </button>
+          <button type="button" value="yearly" aria-pressed="false">
+            Yearly
+          </button>
+        </div>
+      )}
+      <div class="stairs">
+        {plans.map((p) => (
+          <article data-plan={p.id} class:list={[p.id, { on: p === fit?.plan }]}>
+            <p class="fits">Fits you</p>
+            <h2>{p.name}</h2>
+            {!isListed(p.price) ? (
+              <p class="price">
+                <strong>{p.price.words}</strong>
+                {p.price.note}
+              </p>
+            ) : withSwitch ? (
+              <>
+                <p class="price" data-price="monthly">
+                  <strong>{p.price.monthly}</strong>
+                  per month
+                </p>
+                <p class="price" data-price="yearly" hidden>
+                  <strong>{p.price.yearly}</strong>
+                  per year, paid once
+                </p>
+              </>
+            ) : p.price.monthly ? (
+              <p class="price">
+                <strong>{p.price.monthly}</strong>
+                per month
+              </p>
+            ) : (
+              <p class="price">
+                <strong>Price announced</strong>
+                before launch
+              </p>
+            )}
+            <p class="size">
+              <strong>{formatCount(p.items)}</strong>
+              <span>{p.items === Infinity ? 'on items' : 'items'}</span>
+              <b>
+                {p.people === Infinity ? 'No limit on people' : `${formatCount(p.people)} people`}
+              </b>
+            </p>
+            {p.id === 'enterprise' ? (
+              <a class="btn" href={contactHref}>
+                Talk to us
+              </a>
+            ) : (
+              <a class="btn" href="/early-access" aria-label={`Get early access, ${p.name}`}>
+                Get early access
+              </a>
+            )}
+          </article>
+        ))}
+      </div>
+    </div>
+    <div class="board"></div>
+  </section>
+
+  <section class="on-mist">
+    <div class="w stack plans">
+      <h2 class="h2">What’s in each plan</h2>
+      <div class="sheet">
+        <table class="grid-table" role="table" style="--cols: 4">
+          <thead role="rowgroup">
+            <tr role="row">
+              <th role="columnheader" scope="col" style="width: 36%">
+                Plan
+              </th>
+              {plans.map((p) => (
+                <th role="columnheader" scope="col">
+                  {p.name}
+                </th>
+              ))}
+            </tr>
+          </thead>
+          <tbody role="rowgroup">
+            <tr role="row">
+              <th role="rowheader" scope="row">
+                Items
+              </th>
+              {plans.map((p) => (
+                <td role="cell">{formatCount(p.items)}</td>
+              ))}
+            </tr>
+            <tr role="row">
+              <th role="rowheader" scope="row">
+                People
+              </th>
+              {plans.map((p) => (
+                <td role="cell">{formatCount(p.people)}</td>
+              ))}
+            </tr>
+            {planFeatures.map((f) => (
+              <tr role="row">
+                <th role="rowheader" scope="row">
+                  {f.name}
+                </th>
+                {plans.map((p) => (
+                  <td role="cell">{(p.id === 'free' ? f.free : f.paid) ? 'Yes' : 'No'}</td>
+                ))}
+              </tr>
+            ))}
+          </tbody>
+        </table>
+      </div>
+      <div class="notes">
+        <div>
+          <h3>What if we reach a limit?</h3>
+          <p>
+            Nothing you have recorded is lost. You can’t add another item or person until you make
+            room or change plan.
+          </p>
+        </div>
+        <div>
+          <h3>Do archived items count?</h3>
+          <p>No. Archive what you no longer use and the place is free again. Its history stays.</p>
+        </div>
+        <div>
+          <h3>Can we buy a plan now?</h3>
+          <p>
+            Not yet. Paid plans are not on sale before launch.{' '}
+            {contactEmail ? (
+              <a href={contactHref}>Write to us</a>
+            ) : (
+              <a href="/early-access">Ask for early access</a>
+            )}{' '}
+            if you need more room than Free has.
+          </p>
+        </div>
+      </div>
+    </div>
+  </section>
+</Base>
+
+<style>
+  .top {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(min(420px, 100%), 1fr));
+    gap: 32px clamp(32px, 5vw, 80px);
+    align-items: end;
+    padding-top: clamp(40px, 5.6vw, 80px);
+  }
+  .top h1 {
+    margin-bottom: 18px;
+  }
+  .top .lead {
+    max-width: 480px;
+    color: var(--text);
+  }
+  .calc {
+    display: flex;
+    flex-direction: column;
+    gap: 20px;
+    padding: clamp(20px, 2.6vw, 34px);
+    border-radius: 32px;
+    background: var(--mist);
+  }
+  .numbers {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 16px;
+  }
+  label {
+    display: flex;
+    flex-direction: column;
+    gap: 8px;
+    font-weight: 600;
+  }
+  input {
+    width: 100%;
+    padding: 12px 18px;
+    border: 2px solid var(--line-strong);
+    border-radius: 18px;
+    background: #fff;
+    color: var(--ink);
+    font:
+      800 clamp(30px, 8vw, 38px) / 1.2 Onest,
+      'Onest fallback',
+      sans-serif;
+    font-variant-numeric: tabular-nums;
+    /* The little arrows are too small to hit and take the place of the number. */
+    appearance: textfield;
+  }
+  input::-webkit-inner-spin-button,
+  input::-webkit-outer-spin-button {
+    appearance: none;
+    margin: 0;
+  }
+  input:hover {
+    border-color: var(--quiet);
+  }
+  input:focus {
+    outline: 3px solid var(--cobalt);
+    outline-offset: 1px;
+  }
+  .answer {
+    min-height: 92px;
+    font-size: 18px;
+  }
+  .answer strong {
+    display: block;
+    font-size: 30px;
+    line-height: 1.2;
+    letter-spacing: -0.02em;
+  }
+  .answer span {
+    color: var(--text);
+  }
+
+  .shelf {
+    padding-top: clamp(36px, 4vw, 56px);
+  }
+  .period {
+    display: inline-flex;
+    gap: 4px;
+    padding: 5px;
+    border-radius: 18px;
+    background: var(--cloud);
+  }
+  .period button {
+    min-height: 44px;
+    padding-inline: 24px;
+    border: 0;
+    border-radius: 14px;
+    background: transparent;
+    color: var(--ink);
+    font:
+      600 16px Onest,
+      'Onest fallback',
+      sans-serif;
+    cursor: pointer;
+  }
+  .period button[aria-pressed='true'] {
+    background: var(--ink);
+    color: #fff;
+  }
+  .stairs {
+    display: grid;
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+    align-items: end;
+  }
+  .period + .stairs {
+    margin-top: -10px;
+  }
+  article {
+    display: flex;
+    flex-direction: column;
+    gap: 14px;
+    padding: 26px 24px 28px;
+    border-radius: 28px 28px 0 0;
+    background: var(--ground);
+    --focus: var(--ink);
+    --btn: var(--ink);
+    --btn-ink: #fff;
+    --btn-mix: #fff;
+    transition: background-color 0.25s;
+  }
+  .free {
+    --ground: var(--mint);
+    min-height: 360px;
+  }
+  .pro {
+    --ground: var(--sun);
+    min-height: 440px;
+  }
+  .business {
+    --ground: var(--sky);
+    min-height: 520px;
+  }
+  .enterprise {
+    --ground: var(--cloud);
+    min-height: 600px;
+  }
+  article.on {
+    --ground: var(--cobalt);
+    --focus: #fff;
+    --btn: #fff;
+    --btn-ink: var(--cobalt-deep);
+    --btn-mix: var(--cobalt);
+    color: #fff;
+  }
+  .fits {
+    display: none;
+    align-self: flex-start;
+    padding: 5px 12px;
+    border-radius: 10px;
+    background: var(--coral);
+    color: var(--coral-ink);
+    font-size: 15px;
+    font-weight: 700;
+  }
+  .on .fits {
+    display: block;
+  }
+  article h2 {
+    font-size: 30px;
+    line-height: 1.1;
+    font-weight: 800;
+    letter-spacing: -0.02em;
+  }
+  .price {
+    font-size: 15px;
+  }
+  .price[hidden] {
+    display: none;
+  }
+  .price strong {
+    display: block;
+    font-size: 23px;
+    line-height: 1.2;
+  }
+  .size {
+    display: flex;
+    flex-direction: column;
+    gap: 2px;
+    margin-top: auto;
+  }
+  .size strong {
+    font-size: clamp(36px, 4vw, 58px);
+    line-height: 1;
+    font-weight: 800;
+    letter-spacing: -0.035em;
+  }
+  .size b {
+    font-weight: 600;
+  }
+  article .btn {
+    padding-inline: 12px;
+    border-radius: 16px;
+    font-size: 17px;
+  }
+  .board {
+    height: 26px;
+    background: var(--ink);
+  }
+  @media (max-width: 900px) {
+    .stairs {
+      grid-template-columns: repeat(2, minmax(0, 1fr));
+      gap: 12px;
+      margin-top: 0;
+      padding-bottom: 28px;
+    }
+    .period + .stairs {
+      margin-top: 16px;
+    }
+    article[data-plan] {
+      min-height: 300px;
+      height: 100%;
+      border-radius: 28px;
+    }
+    .board {
+      display: none;
+    }
+  }
+  @media (max-width: 560px) {
+    .stairs {
+      grid-template-columns: minmax(0, 1fr);
+    }
+    article[data-plan] {
+      min-height: 0;
+      gap: 16px;
+    }
+  }
+  /* Without scripts the two numbers would do nothing, and no plan can claim to fit. */
+  @media (scripting: none) {
+    .calc,
+    .period,
+    .on .fits {
+      display: none;
+    }
+    .price[hidden] {
+      display: block;
+    }
+  }
+
+  .plans {
+    gap: 36px;
+    padding-block: clamp(56px, 7vw, 104px);
+  }
+  .plans .h2 {
+    font-size: clamp(34px, 4.2vw, 56px);
+  }
+  .notes {
+    display: grid;
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    gap: 32px 48px;
+    padding-top: 24px;
+  }
+  @media (max-width: 859px) {
+    .notes {
+      grid-template-columns: minmax(0, 1fr);
+    }
+  }
+  .notes h3 {
+    margin-bottom: 6px;
+    font-size: 21px;
+  }
+  .notes p {
+    color: var(--text);
+  }
+</style>
+
+<script>
+  import '../scripts/pricing';
+</script>

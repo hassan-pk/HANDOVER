@@ -1,0 +1,241 @@
+---
+/**
+ * The one big movement of the site: the thread is drawn from Sara to Omar, the laptop travels along
+ * it, and Omar has it. The markup shows the end of the story; the animation only adds the way there,
+ * so nothing is missing without animation support or with reduced motion.
+ *
+ * The box has a fixed size per breakpoint because CSS paths are measured in pixels.
+ */
+---
+
+<div class="pass">
+  <svg class="thread s" viewBox="0 0 320 110" aria-hidden="true">
+    <path pathLength="1" d="M60 34C106 4 140 78 190 50S236 22 262 34"></path>
+  </svg>
+  <svg class="thread m" viewBox="0 0 680 130" aria-hidden="true">
+    <path pathLength="1" d="M78 42C190 -30 300 130 430 62S540 10 602 42"></path>
+  </svg>
+  <svg class="thread l" viewBox="0 0 1440 400" aria-hidden="true">
+    <path pathLength="1" d="M160 186C330 70 520 280 880 186S1160 96 1280 206"></path>
+  </svg>
+  <p class="who sara">
+    <span class="face" aria-hidden="true">
+      SH
+    </span>
+    <span>Sara hands it over</span>
+  </p>
+  <p class="who omar">
+    <span class="face" aria-hidden="true">
+      OS
+      <svg class="done" viewBox="0 0 34 34">
+        <circle cx="17" cy="17" r="17" fill="#12805C"></circle>
+        <path
+          d="M10 17.5l5 5 9.5-10.5"
+          fill="none"
+          stroke="#fff"
+          stroke-width="3.4"
+          stroke-linecap="round"
+          stroke-linejoin="round"
+        ></path>
+      </svg>
+    </span>
+    <span>Omar accepts it</span>
+  </p>
+  <div class="item" aria-hidden="true">
+    <svg viewBox="0 0 40 32">
+      <rect x="6" y="2" width="28" height="20" rx="3" fill="#0C1633"></rect>
+      <rect x="8.5" y="4.5" width="23" height="15" rx="1" fill="#1F4BFF"></rect>
+      <path d="M18 19.500 27 4.500h4.500v15z" fill="#6E8BFF"></path>
+      <path
+        d="M2 24h36l-2.500 4.500a2 2 0 0 1-1.800 1H6.300a2 2 0 0 1-1.800-1z"
+        fill="#8FA2D6"
+      ></path>
+    </svg>
+  </div>
+</div>
+
+<style>
+  .pass {
+    --w: 320px;
+    --h: 110px;
+    --face: 64px;
+    --tile: 46px;
+    --way: path('M60 34C106 4 140 78 190 50S236 22 262 34');
+    --end: 83%;
+    position: relative;
+    width: var(--w);
+    height: var(--h);
+    margin-inline: auto;
+  }
+  .thread {
+    display: none;
+    position: absolute;
+    inset: 0;
+    width: 100%;
+    height: 100%;
+    overflow: visible;
+  }
+  .thread.s {
+    display: block;
+  }
+  path {
+    vector-effect: none;
+  }
+  .thread path {
+    fill: none;
+    stroke: #fff;
+    stroke-width: 4;
+    stroke-linecap: round;
+    stroke-dasharray: 1;
+  }
+  .who {
+    position: absolute;
+    top: 0;
+    display: flex;
+    flex-direction: column;
+    gap: 8px;
+    font-size: 15px;
+    font-weight: 600;
+    line-height: 1.4;
+  }
+  .sara {
+    left: 0;
+    align-items: flex-start;
+  }
+  .omar {
+    right: 0;
+    align-items: flex-end;
+  }
+  .face {
+    position: relative;
+    display: grid;
+    place-items: center;
+    width: var(--face);
+    height: var(--face);
+    border-radius: 50%;
+    font-size: calc(var(--face) / 3);
+    font-weight: 700;
+    box-shadow: 0 0 0 6px var(--cobalt);
+  }
+  .sara .face {
+    background: #e0a100;
+    color: var(--ink);
+  }
+  .omar .face {
+    background: #fff;
+    color: var(--cobalt-deep);
+  }
+  .done {
+    position: absolute;
+    top: -4%;
+    right: -6%;
+    width: 36%;
+    border-radius: 50%;
+    box-shadow: 0 0 0 3px var(--cobalt);
+  }
+  .item {
+    position: absolute;
+    left: 0;
+    top: 0;
+    display: grid;
+    place-items: center;
+    width: var(--tile);
+    height: var(--tile);
+    border-radius: 32%;
+    background: var(--sky);
+    box-shadow:
+      0 0 0 4px var(--cobalt),
+      0 10px 24px rgb(6 12 40 / 0.35);
+    offset-path: var(--way);
+    offset-rotate: 0deg;
+    offset-distance: var(--end);
+  }
+  .item svg {
+    width: 66%;
+  }
+
+  @media (min-width: 720px) {
+    .pass {
+      --w: 680px;
+      --h: 130px;
+      --face: 84px;
+      --tile: 58px;
+      --way: path('M78 42C190 -30 300 130 430 62S540 10 602 42');
+      --end: 93%;
+    }
+    .who {
+      font-size: 17px;
+    }
+    .thread.s {
+      display: none;
+    }
+    .thread.m {
+      display: block;
+    }
+  }
+  @media (min-width: 1240px) {
+    .pass {
+      --w: 1440px;
+      --h: 400px;
+      --face: 96px;
+      --tile: 68px;
+      --way: path('M160 186C330 70 520 280 880 186S1160 96 1280 206');
+      --end: 93%;
+      position: absolute;
+      left: 50%;
+      top: 0;
+      margin-left: -720px;
+    }
+    .thread path {
+      stroke-width: 5;
+    }
+    .thread.m {
+      display: none;
+    }
+    .thread.l {
+      display: block;
+    }
+    .who {
+      align-items: center;
+      width: 180px;
+      gap: 12px;
+    }
+    .sara {
+      left: 70px;
+      top: 138px;
+    }
+    .omar {
+      right: 70px;
+      top: 158px;
+    }
+  }
+
+  @media (prefers-reduced-motion: no-preference) {
+    .thread path {
+      animation: draw 1.5s 0.25s cubic-bezier(0.5, 0, 0.3, 1) backwards;
+    }
+    .item {
+      animation:
+        arrive 0.35s 0.5s cubic-bezier(0.2, 1.4, 0.4, 1) backwards,
+        travel 1.9s 0.85s cubic-bezier(0.55, 0, 0.2, 1) backwards;
+    }
+    .done {
+      animation: arrive 0.4s 2.7s cubic-bezier(0.2, 1.6, 0.4, 1) backwards;
+    }
+  }
+  @keyframes draw {
+    from {
+      stroke-dashoffset: 1;
+    }
+  }
+  @keyframes travel {
+    from {
+      offset-distance: 9%;
+    }
+  }
+  @keyframes arrive {
+    from {
+      scale: 0;
+    }
+  }
+</style>

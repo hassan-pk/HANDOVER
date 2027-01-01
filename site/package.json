@@ -1,0 +1,41 @@
+{
+  "name": "handover-site",
+  "private": true,
+  "version": "0.1.0",
+  "type": "module",
+  "engines": {
+    "node": ">=22.23.4"
+  },
+  "scripts": {
+    "dev": "astro dev",
+    "build": "astro build",
+    "preview": "astro preview",
+    "typecheck": "astro check && tsc --noEmit",
+    "lint": "eslint . --max-warnings 0 && prettier --check . && node scripts/sync-legal.mjs --check",
+    "format": "prettier --write .",
+    "test": "vitest run",
+    "audit:pages": "node scripts/audit-pages.mjs",
+    "legal:sync": "node scripts/sync-legal.mjs",
+    "assets": "node scripts/make-images.mjs"
+  },
+  "dependencies": {
+    "astro": "7.5.8",
+    "marked": "18.4.5"
+  },
+  "devDependencies": {
+    "@astrojs/check": "0.9.12",
+    "@eslint/js": "10.0.1",
+    "@types/node": "24.12.0",
+    "axe-core": "4.14.1",
+    "eslint": "10.16.0",
+    "eslint-plugin-astro": "3.2.3",
+    "globals": "17.15.0",
+    "playwright-core": "1.63.0",
+    "prettier": "3.10.2",
+    "prettier-plugin-astro": "1.1.2",
+    "sharp": "0.35.6",
+    "typescript": "6.0.3",
+    "typescript-eslint": "8.75.0",
+    "vitest": "5.1.2"
+  }
+}

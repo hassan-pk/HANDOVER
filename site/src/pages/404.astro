@@ -1,0 +1,75 @@
+---
+import Base from '../layouts/Base.astro';
+---
+
+<Base title="Page not found | Handover" description="This page does not exist." path="/404" noindex>
+  <section class="on-sky">
+    <div class="w">
+      <h1 class="h1">This page isn’t on record</h1>
+      <p class="lead">
+        The address may have a typing mistake, or the page has moved. Nothing of yours is lost.
+      </p>
+      <div class="go">
+        <a class="btn ink" href="/">
+          Go to the home page
+        </a>
+        <a class="btn white" href="/early-access">
+          Get early access
+        </a>
+      </div>
+      {/* The thread leads to a place where nobody is standing. */}
+      <svg viewBox="0 0 900 190" role="img" aria-label="A thread leads to an empty place">
+        <path
+          d="M90 90C260 -30 380 210 560 110S740 60 800 92"
+          fill="none"
+          stroke="#1F4BFF"
+          stroke-width="6"
+          stroke-linecap="round"
+        ></path>
+        <circle cx="70" cy="95" r="52" fill="#E0A100"></circle>
+        <text x="70" y="107" text-anchor="middle" font-size="34" font-weight="700" fill="#0C1633">
+          SH
+        </text>
+        <circle
+          cx="820"
+          cy="95"
+          r="52"
+          fill="#CFDDFF"
+          stroke="#1838BF"
+          stroke-width="5"
+          stroke-dasharray="12 11"
+        ></circle>
+        <text x="820" y="109" text-anchor="middle" font-size="40" font-weight="700" fill="#1838BF">
+          ?
+        </text>
+      </svg>
+    </div>
+  </section>
+</Base>
+
+<style>
+  .w {
+    display: flex;
+    flex-direction: column;
+    align-items: flex-start;
+    gap: 24px;
+    padding-block: clamp(56px, 8vw, 120px) clamp(48px, 6vw, 96px);
+  }
+  h1 {
+    max-width: 800px;
+  }
+  .lead {
+    max-width: 520px;
+  }
+  .go {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 12px;
+  }
+  svg {
+    width: 100%;
+    max-width: 900px;
+    height: auto;
+    margin-top: clamp(16px, 4vw, 56px);
+  }
+</style>

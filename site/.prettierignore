@@ -1,0 +1,7 @@
+dist
+.astro
+.vercel
+node_modules
+package-lock.json
+# Copied from docs/legal by scripts/sync-legal.mjs.
+src/legal

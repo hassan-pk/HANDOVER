@@ -1,0 +1,11 @@
+---
+import Legal from '../layouts/Legal.astro';
+import text from '../legal/privacy.md?raw';
+---
+
+<Legal
+  title="Privacy policy"
+  description="What personal data Handover collects, why, who can see it, how long it is kept, and the choices you have."
+  path="/privacy"
+  markdown={text}
+/>

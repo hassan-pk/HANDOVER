@@ -1,0 +1,11 @@
+---
+import Legal from '../layouts/Legal.astro';
+import text from '../legal/terms.md?raw';
+---
+
+<Legal
+  title="Terms of service"
+  description="The terms for using the Handover app and service."
+  path="/terms"
+  markdown={text}
+/>

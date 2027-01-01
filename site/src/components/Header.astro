@@ -1,0 +1,227 @@
+---
+import { deskUrl } from '../config/site';
+import Logo from './Logo.astro';
+
+const path = Astro.url.pathname.replace(/\.html$/, '');
+const links = [
+  { href: '/#how', text: 'How it works' },
+  { href: '/it-teams', text: 'For IT teams' },
+  { href: '/trust', text: 'Trust' },
+  { href: '/pricing', text: 'Pricing' },
+];
+const current = (href: string) => (path === href ? ('page' as const) : undefined);
+---
+
+<header class="on-cobalt">
+  <a class="skip" href="#main">
+    Skip to the content
+  </a>
+  <div class="w bar">
+    <a class="brand" href="/" aria-current={path === '/' || path === '/index' ? 'page' : undefined}>
+      <Logo />
+      Handover
+    </a>
+    <nav class="wide" aria-label="Main">
+      {links.map((l) => (
+        <a href={l.href} aria-current={current(l.href)}>
+          {l.text}
+        </a>
+      ))}
+      <a href={deskUrl}>Sign in</a>
+      <a class="cta" href="/early-access" aria-current={current('/early-access')}>
+        Get early access
+      </a>
+    </nav>
+
+    {/* A <details> opens without any script. menu.ts adds what people expect on top: Escape, a tap
+         outside and moving on with the keyboard close it. */}
+    <details class="menu" data-menu>
+      <summary>
+        <svg width="22" height="22" viewBox="0 0 22 22" aria-hidden="true">
+          <path class="bar1" d="M2 7h18"></path>
+          <path class="bar2" d="M2 15h18"></path>
+        </svg>
+        Menu
+      </summary>
+      <nav aria-label="Main">
+        {links.map((l) => (
+          <a href={l.href} aria-current={current(l.href)}>
+            {l.text}
+          </a>
+        ))}
+        <a href={deskUrl}>Sign in</a>
+        <a class="btn coral" href="/early-access" aria-current={current('/early-access')}>
+          Get early access
+        </a>
+      </nav>
+    </details>
+  </div>
+</header>
+
+<style>
+  header {
+    position: relative;
+    z-index: 10;
+  }
+  .bar {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 32px;
+    padding-block: 20px;
+  }
+  a {
+    color: #fff;
+    text-decoration: none;
+  }
+  .skip {
+    position: absolute;
+    left: 20px;
+    top: 12px;
+    z-index: 2;
+    padding: 12px 20px;
+    border-radius: 14px;
+    background: #fff;
+    color: var(--cobalt-deep);
+    font-weight: 600;
+  }
+  .skip:not(:focus) {
+    clip-path: inset(50%);
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+    padding: 0;
+  }
+  .brand {
+    display: flex;
+    align-items: center;
+    gap: 12px;
+    min-height: 44px;
+    font-size: 22px;
+    font-weight: 700;
+  }
+  .wide {
+    display: flex;
+    align-items: center;
+    gap: 28px;
+    font-size: 16px;
+    font-weight: 500;
+  }
+  .wide a:not(.cta) {
+    padding-block: 10px;
+    box-shadow: inset 0 0 0 #fff;
+    transition: box-shadow 0.16s;
+  }
+  .wide a:not(.cta):hover {
+    box-shadow: inset 0 -2px 0 #fff;
+  }
+  .wide a[aria-current]:not(.cta) {
+    font-weight: 700;
+    box-shadow: inset 0 -3px 0 #fff;
+  }
+  .cta {
+    padding: 12px 22px;
+    border-radius: 16px;
+    background: #fff;
+    color: var(--cobalt-deep);
+    font-weight: 600;
+    transition: background-color 0.16s;
+  }
+  .cta:hover {
+    background: var(--sky);
+  }
+  .menu {
+    display: none;
+  }
+
+  @media (max-width: 919px) {
+    .bar {
+      padding-block: 14px;
+    }
+    .wide {
+      display: none;
+    }
+    .menu {
+      display: block;
+    }
+    summary {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      min-height: 48px;
+      padding: 0 18px 0 14px;
+      border-radius: 16px;
+      background: var(--cobalt-deep);
+      font-weight: 600;
+      list-style: none;
+      user-select: none;
+      -webkit-tap-highlight-color: transparent;
+    }
+    summary::-webkit-details-marker {
+      display: none;
+    }
+    summary path {
+      fill: none;
+      stroke: #fff;
+      stroke-width: 2.6;
+      stroke-linecap: round;
+      transform-origin: 11px 11px;
+      transition: transform 0.2s;
+    }
+    .menu[open] .bar1 {
+      transform: translateY(4px) rotate(45deg);
+    }
+    .menu[open] .bar2 {
+      transform: translateY(-4px) rotate(-45deg);
+    }
+    .menu nav {
+      position: absolute;
+      inset: 100% 0 auto;
+      display: flex;
+      flex-direction: column;
+      max-height: calc(100dvh - 76px);
+      overflow-y: auto;
+      padding: 4px clamp(20px, 4vw, 40px) 28px;
+      background: var(--cobalt-deep);
+      border-radius: 0 0 32px 32px;
+      box-shadow: 0 40px 60px -20px rgb(6 12 40 / 0.5);
+    }
+    .menu nav a:not(.btn) {
+      display: flex;
+      align-items: center;
+      min-height: 60px;
+      outline-offset: -3px;
+      border-radius: 4px;
+      border-bottom: 1px solid #4666dd;
+      font-size: 21px;
+      font-weight: 600;
+    }
+    .menu nav a[aria-current]:not(.btn)::after {
+      content: '';
+      width: 10px;
+      height: 10px;
+      margin-left: auto;
+      border-radius: 50%;
+      background: var(--coral);
+    }
+    .menu .btn {
+      margin-top: 24px;
+      color: var(--coral-ink);
+    }
+  }
+  @media (max-width: 919px) and (prefers-reduced-motion: no-preference) {
+    .menu[open] nav {
+      animation: drop 0.24s cubic-bezier(0.2, 0.8, 0.2, 1);
+    }
+  }
+  @keyframes drop {
+    from {
+      transform: translateY(-12px);
+      opacity: 0;
+    }
+  }
+</style>
+
+<script>
+  import '../scripts/menu';
+</script>

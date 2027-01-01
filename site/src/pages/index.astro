@@ -1,0 +1,1029 @@
+---
+import Base from '../layouts/Base.astro';
+import Film from '../components/Film.astro';
+import Handing from '../components/Handing.astro';
+import Phone from '../components/Phone.astro';
+import Signature from '../components/Signature.astro';
+import Tick from '../components/Tick.astro';
+import { contactEmail, contactHref, siteDescription, siteUrl } from '../config/site';
+import home from '../assets/shots/home.jpg';
+import scan from '../assets/shots/scan.jpg';
+import check from '../assets/shots/check.jpg';
+import sign from '../assets/shots/sign.jpg';
+import record from '../assets/shots/record.jpg';
+import dark from '../assets/shots/dark.jpg';
+
+const receipt = [
+  ['Who gave it', 'Sara Haddad'],
+  ['What', 'MacBook Pro 14', 'LAP-0042'],
+  ['To whom', 'Omar Said'],
+  ['When', '31 Dec 2026, 9:41'],
+  ['Condition', 'Good, nothing missing'],
+];
+
+const steps = [
+  {
+    title: 'Scan the label',
+    text: 'Every item gets a QR label. Scan it and the app knows what it is and that it is being handed to you.',
+    src: scan,
+    alt: 'The scanner has read a laptop label. The app says: this item is being handed to you.',
+    ground: 'on-cobalt',
+  },
+  {
+    title: 'Check the condition',
+    text: 'Slide from unusable to new, tick off the charger and the cable, add a photo if something is wrong.',
+    src: check,
+    alt: 'A scale from unusable to new, set to good. Below it charger, sleeve and two cables are ticked.',
+    ground: 'plain',
+  },
+  {
+    title: 'Sign and accept',
+    text: 'Sign with a finger and slide to accept. The item is now yours, on record, with a PDF receipt.',
+    src: sign,
+    alt: 'Omar has signed with his finger. Below his signature is the control "Slide to accept".',
+    ground: 'on-ink',
+  },
+];
+
+const questions = [
+  {
+    q: 'Does everyone need the app?',
+    a: 'Yes, both people confirm on their own phone. Managers can also use the web dashboard to see every item, print labels and export reports.',
+  },
+  {
+    q: 'Can I bring my existing list?',
+    a: 'Import a CSV file with up to 1,000 items at a time. You see a check of every row before anything is saved.',
+  },
+  {
+    q: 'What if something is damaged?',
+    a: 'The receiver can reject the item, or accept it and record the problem with a note and photos.',
+  },
+  {
+    q: 'Is there an iPhone app?',
+    a: 'Not yet. Handover runs on Android 8 and newer, and the dashboard works in any modern browser.',
+  },
+];
+
+const data = [
+  { '@type': 'WebSite', name: 'Handover', ...(siteUrl && { url: siteUrl }) },
+  {
+    '@type': 'SoftwareApplication',
+    name: 'Handover',
+    description: siteDescription,
+    applicationCategory: 'BusinessApplication',
+    operatingSystem: 'Android 8 and newer',
+  },
+  {
+    '@type': 'FAQPage',
+    mainEntity: questions.map(({ q, a }) => ({
+      '@type': 'Question',
+      name: q,
+      acceptedAnswer: { '@type': 'Answer', text: a },
+    })),
+  },
+];
+
+const due = [
+  { day: 'Mon', n: 2, full: 50, color: 'var(--coral)' },
+  { day: 'Tue', n: 1, full: 25, color: 'var(--sky)' },
+  { day: 'Wed', n: 0, full: 8, color: 'var(--cloud)' },
+  { day: 'Thu', n: 3, full: 75, color: 'var(--sky)' },
+  { day: 'Fri', n: 4, full: 100, color: 'var(--cobalt)' },
+];
+const people = [
+  ['JW', 'Jonas Weber', 'Holds 4 items', 'mint'],
+  ['OS', 'Omar Said', 'Works in Berlin', 'sky'],
+  ['KE', 'Klein Elektro', 'Contractor, 1 loan late', 'peach'],
+  ['HM', 'Haus Morgen', 'Client, 3 items', 'sun'],
+];
+const leaving = [
+  ['ThinkPad T14', 'LAP-0019'],
+  ['Pixel 9', 'PHN-0006'],
+  ['Office key', 'KEY-0008'],
+  ['Office key', 'KEY-0011'],
+];
+---
+
+<Base title="Handover: who has the laptop?" path="/" data={data}>
+  <section class="hero on-cobalt">
+    <div class="w intro">
+      <h1 class="h1">Who has the laptop?</h1>
+      <p>
+        Handover records every item that changes hands: who gave what to whom, when, and in what
+        condition. Both people confirm it.
+      </p>
+      <div class="actions">
+        <a class="btn coral" href="/early-access">
+          Get early access
+        </a>
+        <a class="btn deep" href="#how">
+          See how it works
+        </a>
+      </div>
+    </div>
+    <div class="stage">
+      <Handing />
+      <div class="phones">
+        <Phone class="side left" src={scan} alt="Scanning the laptop’s QR label" sizes="248px" />
+        <Phone
+          class="mid"
+          src={home}
+          alt="The app’s home screen: Sara is handing you a MacBook Pro 14"
+          sizes="(min-width: 720px) 348px, 290px"
+          first
+        />
+        <Phone
+          class="side right"
+          src={record}
+          alt="The finished record with its receipt"
+          sizes="248px"
+        />
+      </div>
+    </div>
+  </section>
+
+  <section>
+    <div class="w pad two settle">
+      <div class="stack words">
+        <h2 class="h2">Spreadsheets remember what you typed. Not what happened.</h2>
+        <p>
+          A laptop leaves with a new starter. A drill moves to another site. Someone lends a key.
+          Months later nobody agrees on who had it, or whether it was already broken.
+        </p>
+        <p>
+          Handover settles it at the moment it happens. The person giving signs. The person
+          receiving checks and signs. Then there is one record, and neither side can change it.
+        </p>
+      </div>
+      <div class="printer prints">
+        <div class="slot"></div>
+        <div class="paper">
+          <h3>
+            <span>
+              Receipt <span class="keep">HO-2026-000214</span>
+            </span>
+            <Tick label="On record" />
+          </h3>
+          <dl class="facts">
+            {receipt.map(([k, v, tag]) => (
+              <div>
+                <dt>{k}</dt>
+                <dd>
+                  {v}
+                  {tag && (
+                    <>
+                      , <span class="keep">{tag}</span>
+                    </>
+                  )}
+                </dd>
+              </div>
+            ))}
+          </dl>
+          <p class="signed">
+            <span>Signed by Omar</span>
+            <Signature />
+          </p>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <section id="how" class="on-mist">
+    <div class="w pad stack how">
+      <h2 class="h2">
+        <span class="keep">Scan it.</span> <span class="keep">Check it.</span>{' '}
+        <span class="keep">Sign it.</span>
+      </h2>
+      <div>
+        <Film />
+      </div>
+      <ol>
+        {steps.map((s) => (
+          <li class={s.ground}>
+            <h3>{s.title}</h3>
+            <p>{s.text}</p>
+            <Phone class="rise" src={s.src} alt={s.alt} sizes="254px" />
+          </li>
+        ))}
+      </ol>
+    </div>
+  </section>
+
+  <section>
+    <div class="w pad stack uses">
+      <h2 class="h2">For everything people borrow, carry and forget</h2>
+      <ul>
+        <li style="background: var(--sky)">
+          <svg viewBox="0 0 220 150" aria-hidden="true">
+            <rect x="38" y="14" width="144" height="98" rx="10" fill="#0C1633"></rect>
+            <rect x="47" y="23" width="126" height="80" rx="4" fill="#1F4BFF"></rect>
+            <path d="M47 103L117 23h56v80z" fill="#4D70FF"></path>
+            <path d="M18 116h184l-8 16a8 8 0 0 1-7 4H33a8 8 0 0 1-7-4z" fill="#8FA2D6"></path>
+            <rect x="92" y="116" width="36" height="6" rx="3" fill="#5F74B5"></rect>
+          </svg>
+          <div>
+            <h3>
+              <a href="/it-teams">IT teams</a>
+            </h3>
+            <p>Issue a laptop on day one. Get it back on the last day.</p>
+            <span class="more">
+              Follow one laptop{' '}
+              <svg width="18" height="14" viewBox="0 0 18 14" aria-hidden="true">
+                <path
+                  d="M1 7h15M10 1l6 6-6 6"
+                  fill="none"
+                  stroke="currentColor"
+                  stroke-width="2.4"
+                  stroke-linecap="round"
+                  stroke-linejoin="round"
+                ></path>
+              </svg>
+            </span>
+          </div>
+        </li>
+        <li style="background: var(--peach)">
+          <svg viewBox="0 0 220 150" aria-hidden="true">
+            <path
+              d="M30 34h104a14 14 0 0 1 14 14v22a14 14 0 0 1-14 14H44a14 14 0 0 1-14-14z"
+              fill="#FF6B3D"
+            ></path>
+            <path d="M30 62h118v8a14 14 0 0 1-14 14H44a14 14 0 0 1-14-14z" fill="#D94C20"></path>
+            <path d="M148 48h18v22h-18z" fill="#0C1633"></path>
+            <path d="M166 56h40l6 3-6 3h-40z" fill="#56617F"></path>
+            <path d="M54 84h34l-8 40H52z" fill="#0C1633"></path>
+            <path d="M44 122h46a6 6 0 0 1 6 6v8H38v-8a6 6 0 0 1 6-6z" fill="#FF6B3D"></path>
+            <path d="M88 88h14l-6 14H85z" fill="#56617F"></path>
+          </svg>
+          <div>
+            <h3>Site managers</h3>
+            <p>Lend power tools to a crew and check them back in.</p>
+          </div>
+        </li>
+        <li style="background: var(--sun)">
+          <svg viewBox="0 0 220 150" aria-hidden="true">
+            <g transform="rotate(28 110 75)">
+              <path
+                fill-rule="evenodd"
+                d="M62 41a34 34 0 1 1 0 68 34 34 0 0 1 0-68zm-6 24a10 10 0 1 0 0 20 10 10 0 0 0 0-20z"
+                fill="#E0A100"
+              ></path>
+              <path d="M92 66h104l8 9-8 9h-12v14h-14V84h-10v10h-14V84H92z" fill="#E0A100"></path>
+              <path d="M92 76h110l-6 8h-12v14h-14V84h-10v10h-14V84H92z" fill="#B47F00"></path>
+            </g>
+          </svg>
+          <div>
+            <h3>Offices</h3>
+            <p>Know who holds every key and access card.</p>
+          </div>
+        </li>
+        <li style="background: var(--mint)">
+          <svg viewBox="0 0 220 150" aria-hidden="true">
+            <path d="M78 26h54l10 18H68z" fill="#0F704F"></path>
+            <rect x="26" y="40" width="168" height="94" rx="16" fill="#0C1633"></rect>
+            <rect x="26" y="58" width="168" height="44" fill="#12805C"></rect>
+            <circle cx="110" cy="86" r="40" fill="#F1F3F9"></circle>
+            <circle cx="110" cy="86" r="31" fill="#0C1633"></circle>
+            <circle cx="110" cy="86" r="18" fill="#1F4BFF"></circle>
+            <path
+              d="M97 78a15 15 0 0 1 13-9"
+              stroke="#CFDDFF"
+              stroke-width="5"
+              stroke-linecap="round"
+              fill="none"
+            ></path>
+            <circle cx="174" cy="52" r="5" fill="#FF6B3D"></circle>
+          </svg>
+          <div>
+            <h3>Shared equipment</h3>
+            <p>Pass cameras and test devices around without losing track.</p>
+          </div>
+        </li>
+      </ul>
+    </div>
+  </section>
+
+  <section class="on-ink rely">
+    <div class="w">
+      <div class="stack">
+        <h2 class="h2">A record you can rely on when it matters</h2>
+        <div class="stack points">
+          <div>
+            <h3>No signal? Keep going.</h3>
+            <p>
+              Handovers are saved on the phone and sent when you are back online. The app says
+              clearly which ones are not sent yet.
+            </p>
+          </div>
+          <div>
+            <h3>Finished means finished.</h3>
+            <p>
+              Completed records cannot be edited or deleted, not even by an admin. A correction is a
+              new record.
+            </p>
+          </div>
+          <div>
+            <h3>Every receipt can be checked.</h3>
+            <p>
+              The fingerprint of each PDF is kept with its handover. The web dashboard tells you
+              whether a file you were given still matches.
+            </p>
+          </div>
+        </div>
+        <a class="btn white inked" href="/trust">
+          How we protect your records
+        </a>
+      </div>
+      <div class="night">
+        <Phone
+          src={dark}
+          alt="The home screen in dark colours: all clear, nothing is waiting for you"
+          sizes="304px"
+        />
+      </div>
+    </div>
+  </section>
+
+  <section class="on-sky desk">
+    <div class="w stack">
+      <div class="two head">
+        <div>
+          <p class="tag">Coming next</p>
+          <h2 class="h2">Run it from your desk</h2>
+        </div>
+        <p class="lead">
+          Your team uses the phone. Handover Desk gives whoever is responsible one place for the
+          people, the loans and the last days. It’s the next part of Handover.
+        </p>
+      </div>
+      <div class="screen">
+        <div class="cards">
+          <div class="card">
+            <h3>People</h3>
+            <ul>
+              {people.map(([short, name, note, color]) => (
+                <li>
+                  <i aria-hidden="true" style={`background: var(--${color})`}>
+                    {short}
+                  </i>
+                  <span>
+                    <b>{name}</b>
+                    <br />
+                    {note}
+                  </span>
+                </li>
+              ))}
+            </ul>
+          </div>
+          <div class="card">
+            <h3>Loans due this week</h3>
+            <div
+              role="img"
+              aria-label="Monday 2, Tuesday 1, Wednesday 0, Thursday 3, Friday 4"
+              class="bars"
+            >
+              {due.map((d) => (
+                <span
+                  style={`height: ${d.full}%; background: ${d.color}`}
+                  class:list={{ last: d.n === 4 }}
+                >
+                  {d.n || ''}
+                </span>
+              ))}
+            </div>
+            <div class="days" aria-hidden="true">
+              {due.map((d) => (
+                <span>{d.day}</span>
+              ))}
+            </div>
+            <p>See what is due back before it is late.</p>
+          </div>
+          <div class="card on-cobalt">
+            <h3>Jonas leaves on Friday</h3>
+            <p>Four items to get back before noon.</p>
+            <ul class="back">
+              {leaving.map(([what, tag]) => (
+                <li>
+                  {what}
+                  <b>{tag}</b>
+                </li>
+              ))}
+            </ul>
+          </div>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <section>
+    <div class="w pad two">
+      <div class="stack ask">
+        <h2 class="h2">Questions people ask first</h2>
+        <div class="other on-sun">
+          <h3>Something else on your mind?</h3>
+          <p>
+            {contactEmail
+              ? 'Tell us what you lend out and where it gets lost.'
+              : 'Tell us what you lend out and how many you are.'}
+          </p>
+          <a class="btn ink" href={contactHref}>
+            {contactEmail ? 'Write to us' : 'Get in touch'}
+          </a>
+        </div>
+      </div>
+      <div class="faq">
+        {questions.map(({ q, a }) => (
+          <details open>
+            <summary>
+              <h3>{q}</h3>
+              <svg width="20" height="20" viewBox="0 0 20 20" aria-hidden="true">
+                <path d="M4 7l6 6 6-6" />
+              </svg>
+            </summary>
+            <p>{a}</p>
+          </details>
+        ))}
+      </div>
+    </div>
+  </section>
+
+  <section class="on-coral">
+    <div class="w pad-m end">
+      <h2>Nothing changes hands without a record.</h2>
+      <a class="btn ink" href="/early-access">
+        Get early access
+      </a>
+    </div>
+  </section>
+</Base>
+
+<style>
+  .hero {
+    overflow: hidden;
+  }
+  .intro {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    gap: 24px;
+    padding-top: clamp(36px, 5vw, 72px);
+    text-align: center;
+  }
+  .intro h1 {
+    font-size: clamp(44px, 7.4vw, 104px);
+  }
+  .intro p {
+    max-width: 680px;
+    font-size: clamp(18px, 1.7vw, 22px);
+    line-height: 1.45;
+    text-wrap: balance;
+  }
+  .actions {
+    display: flex;
+    flex-wrap: wrap;
+    justify-content: center;
+    gap: 12px;
+  }
+  .actions .btn {
+    min-height: 58px;
+  }
+  @media (max-width: 480px) {
+    .actions .btn {
+      width: min(100%, 264px);
+    }
+  }
+  .stage {
+    position: relative;
+    margin-top: 40px;
+  }
+  .phones {
+    position: relative;
+    height: 480px;
+    margin-top: 28px;
+  }
+  .phones :global(.phone) {
+    position: absolute;
+    left: 50%;
+    top: 0;
+  }
+  .phones :global(.mid) {
+    width: 306px;
+    margin-left: -153px;
+  }
+  .phones :global(.side) {
+    display: none;
+  }
+  @media (min-width: 720px) {
+    .phones {
+      height: 600px;
+    }
+    .phones :global(.mid) {
+      width: 364px;
+      margin-left: -182px;
+    }
+    .phones :global(.side) {
+      display: block;
+      top: 220px;
+      width: 264px;
+    }
+    .phones :global(.left) {
+      margin-left: -470px;
+    }
+    .phones :global(.right) {
+      margin-left: 206px;
+    }
+  }
+  @media (min-width: 1240px) {
+    .stage {
+      height: 640px;
+      margin-top: 24px;
+    }
+    .phones {
+      height: 100%;
+      margin-top: 0;
+    }
+    .phones :global(.side) {
+      top: 250px;
+    }
+  }
+  @media (min-width: 720px) and (prefers-reduced-motion: no-preference) {
+    .phones :global(.side) {
+      animation: up 0.9s cubic-bezier(0.2, 0.8, 0.2, 1) backwards;
+    }
+  }
+  @keyframes up {
+    from {
+      transform: translateY(70px);
+    }
+  }
+
+  .settle {
+    align-items: center;
+  }
+  .words {
+    gap: 24px;
+  }
+  .words p {
+    max-width: 520px;
+    font-size: 19px;
+    color: var(--text);
+  }
+  .paper h3 {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    gap: 12px;
+    margin-bottom: 16px;
+    font-size: 19px;
+    font-weight: 700;
+  }
+  .signed {
+    display: flex;
+    justify-content: space-between;
+    align-items: end;
+    gap: 16px;
+    margin-top: 18px;
+    padding-top: 18px;
+    border-top: 2px dashed var(--line);
+    color: var(--quiet);
+    font-size: 15px;
+  }
+  .signed :global(svg) {
+    min-width: 0;
+  }
+
+  .how {
+    gap: clamp(36px, 4.4vw, 60px);
+  }
+  ol,
+  ul {
+    margin: 0;
+    padding: 0;
+    list-style: none;
+  }
+  ol {
+    display: grid;
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    gap: clamp(16px, 2.2vw, 28px);
+  }
+  ol li {
+    display: flex;
+    flex-direction: column;
+    gap: 12px;
+    height: 640px;
+    padding: 36px clamp(20px, 2.5vw, 32px) 0;
+    border-radius: 36px;
+    overflow: clip;
+  }
+  ol li.plain {
+    background: #fff;
+  }
+  ol li.plain p {
+    color: var(--text);
+  }
+  ol li.on-ink p {
+    color: var(--on-ink);
+  }
+  ol h3 {
+    font-size: clamp(25px, 2.4vw, 30px);
+    line-height: 1.1;
+    font-weight: 700;
+  }
+  ol h3,
+  ol p {
+    flex: none;
+  }
+  ol p {
+    min-height: 80px;
+  }
+  ol :global(.phone) {
+    width: 270px;
+    margin: 20px auto 0;
+  }
+  /* Words on the left, phone on the right: three narrow columns no longer fit. */
+  @media (min-width: 640px) and (max-width: 899px) {
+    ol {
+      grid-template-columns: minmax(0, 1fr);
+    }
+    ol li {
+      display: grid;
+      grid-template: auto 1fr / 1fr 270px;
+      column-gap: 40px;
+      height: 440px;
+      padding-inline: 40px;
+    }
+    ol :global(.phone) {
+      grid-area: 1 / 2 / 3;
+      margin-top: 0;
+    }
+  }
+  @media (max-width: 639px) {
+    ol {
+      grid-template-columns: minmax(0, 1fr);
+      gap: 20px;
+    }
+    ol li {
+      height: auto;
+      max-height: 600px;
+      padding-inline: 24px;
+    }
+    ol p {
+      min-height: 0;
+    }
+  }
+
+  .uses {
+    gap: 48px;
+  }
+  .uses h2 {
+    max-width: 900px;
+  }
+  .uses ul {
+    display: grid;
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+    gap: 20px;
+  }
+  .uses li {
+    position: relative;
+    display: flex;
+    flex-direction: column;
+    justify-content: space-between;
+    gap: 24px;
+    min-height: 380px;
+    padding: 28px;
+    border-radius: 32px;
+  }
+  .uses li > :global(svg) {
+    width: 100%;
+    max-width: 230px;
+    transition: translate 0.3s cubic-bezier(0.2, 0.8, 0.2, 1);
+  }
+  .uses li > div {
+    min-height: 130px;
+  }
+  .uses h3 {
+    margin-bottom: 6px;
+    font-size: 23px;
+    line-height: 1.15;
+  }
+  .uses a {
+    color: inherit;
+    text-decoration: none;
+  }
+  /* The whole tile can be clicked; the name stays the link for everybody else. */
+  .uses a::after {
+    content: '';
+    position: absolute;
+    inset: 0;
+    border-radius: 32px;
+  }
+  .uses a:focus-visible {
+    outline: 0;
+  }
+  .uses a:focus-visible::after {
+    outline: 3px solid var(--focus);
+    outline-offset: 3px;
+  }
+  .more {
+    display: inline-flex;
+    align-items: center;
+    gap: 10px;
+    margin-top: 10px;
+    color: var(--cobalt-deep);
+    font-weight: 700;
+  }
+  .more svg {
+    transition: translate 0.2s;
+  }
+  .uses li:hover .more svg {
+    translate: 5px 0;
+  }
+  @media (max-width: 999px) {
+    .uses ul {
+      grid-template-columns: repeat(2, minmax(0, 1fr));
+    }
+    .uses li {
+      min-height: 320px;
+    }
+  }
+  @media (max-width: 639px) {
+    .uses {
+      gap: 32px;
+    }
+    .uses ul {
+      grid-template-columns: minmax(0, 1fr);
+      gap: 12px;
+    }
+    .uses li {
+      display: grid;
+      grid-template-columns: 104px 1fr;
+      align-items: center;
+      gap: 18px;
+      min-height: 0;
+      padding: 22px 20px;
+      border-radius: 26px;
+    }
+    .uses li > div {
+      min-height: 0;
+    }
+  }
+
+  .rely {
+    overflow: hidden;
+  }
+  .rely > .w {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(min(420px, 100%), 1fr));
+    gap: clamp(40px, 6vw, 80px);
+    align-items: end;
+    padding-top: clamp(72px, 9vw, 128px);
+  }
+  .rely > .w > .stack {
+    gap: 40px;
+    align-items: flex-start;
+    padding-bottom: clamp(16px, 9vw, 128px);
+  }
+  .points {
+    gap: 26px;
+    max-width: 520px;
+    font-size: 18px;
+    color: var(--on-ink);
+  }
+  .points h3 {
+    margin-bottom: 4px;
+    font-size: 21px;
+    color: #fff;
+  }
+  .inked {
+    --btn-ink: var(--ink);
+  }
+  .night {
+    display: flex;
+    justify-content: center;
+    height: 620px;
+  }
+  .night :global(.phone) {
+    align-self: flex-start;
+    width: min(320px, 100%);
+  }
+  @media (max-width: 719px) {
+    .night {
+      height: 460px;
+    }
+  }
+
+  .desk {
+    overflow: hidden;
+  }
+  .desk > .w {
+    gap: 44px;
+    padding-top: clamp(64px, 8vw, 112px);
+  }
+  .head {
+    gap: 20px clamp(32px, 5vw, 80px);
+    align-items: end;
+  }
+  .head > p {
+    max-width: 500px;
+  }
+  .tag {
+    display: inline-block;
+    margin-bottom: 18px;
+    padding: 7px 14px;
+    border-radius: 12px;
+    background: #fff;
+    color: var(--cobalt-deep);
+    font-size: 15px;
+    font-weight: 700;
+  }
+  .screen {
+    padding: clamp(10px, 1.2vw, 16px) clamp(10px, 1.2vw, 16px) 0;
+    border-radius: 32px 32px 0 0;
+    background: var(--ink);
+    box-shadow: 0 -10px 70px -20px rgb(12 22 51 / 0.5);
+  }
+  .cards {
+    display: grid;
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    gap: 16px;
+    padding: clamp(12px, 2.2vw, 30px);
+    border-radius: 22px 22px 0 0;
+    background: var(--mist);
+    font-size: 16px;
+  }
+  @media (max-width: 939px) {
+    .cards {
+      grid-template-columns: repeat(2, minmax(0, 1fr));
+    }
+    .card:last-child {
+      grid-column: 1 / -1;
+    }
+  }
+  @media (max-width: 639px) {
+    .cards {
+      grid-template-columns: minmax(0, 1fr);
+    }
+  }
+  .card {
+    display: flex;
+    flex-direction: column;
+    gap: 15px;
+    padding: 24px;
+    border-radius: 24px;
+  }
+  .card:not(.on-cobalt) {
+    background: #fff;
+  }
+  .card h3 {
+    font-size: 20px;
+  }
+  .card:not(.on-cobalt) > p {
+    color: var(--text);
+  }
+  .card ul:not(.back) {
+    display: flex;
+    flex-direction: column;
+    gap: 16px;
+  }
+  .card li {
+    display: flex;
+    align-items: center;
+    gap: 13px;
+    line-height: 1.35;
+    color: var(--text);
+  }
+  .card i {
+    flex: none;
+    display: grid;
+    place-items: center;
+    width: 48px;
+    height: 48px;
+    border-radius: 50%;
+    color: var(--ink);
+    font-style: normal;
+    font-weight: 700;
+  }
+  .card b {
+    color: var(--ink);
+    font-weight: 600;
+  }
+  .card .back li {
+    justify-content: space-between;
+    padding-block: 12px;
+    border-top: 1px solid #6f8cff;
+    color: #fff;
+  }
+  .card .back b {
+    color: #fff;
+  }
+  .bars,
+  .days {
+    display: grid;
+    grid-template-columns: repeat(5, minmax(0, 1fr));
+    gap: 8px;
+    text-align: center;
+  }
+  .bars {
+    align-items: end;
+    height: 170px;
+    font-weight: 700;
+  }
+  .bars span {
+    display: flex;
+    justify-content: center;
+    padding-top: 6px;
+    border-radius: 12px;
+  }
+  .bars .last {
+    color: #fff;
+  }
+  .days {
+    margin-top: -8px;
+    color: var(--quiet);
+    font-size: 15px;
+  }
+
+  .ask {
+    justify-content: space-between;
+    gap: 48px;
+  }
+  .other {
+    display: flex;
+    flex-direction: column;
+    align-items: flex-start;
+    gap: 16px;
+    max-width: 460px;
+    padding: 32px;
+    border-radius: 32px;
+    font-size: 18px;
+  }
+  .other h3 {
+    font-size: 27px;
+    line-height: 1.1;
+    letter-spacing: -0.015em;
+  }
+  .faq {
+    font-size: 18px;
+  }
+  .faq details {
+    border-top: 1px solid var(--line-strong);
+  }
+  .faq details:first-child {
+    border-top: 2px solid var(--ink);
+  }
+  .faq summary {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 20px;
+    padding-block: 20px;
+    list-style: none;
+  }
+  .faq summary::-webkit-details-marker {
+    display: none;
+  }
+  .faq h3 {
+    font-size: 21px;
+    line-height: 1.3;
+  }
+  .faq svg {
+    flex: none;
+    transition: rotate 0.2s;
+  }
+  .faq svg path {
+    fill: none;
+    stroke: var(--quiet);
+    stroke-width: 2.6;
+    stroke-linecap: round;
+    stroke-linejoin: round;
+  }
+  .faq details[open] svg {
+    rotate: 180deg;
+  }
+  .faq p {
+    margin-top: -8px;
+    padding-bottom: 24px;
+    color: var(--text);
+  }
+
+  .end {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: end;
+    justify-content: space-between;
+    gap: 32px;
+  }
+  .end h2 {
+    max-width: 800px;
+    font-size: clamp(40px, 6vw, 84px);
+    line-height: 0.98;
+    letter-spacing: -0.035em;
+    font-weight: 800;
+    text-wrap: balance;
+  }
+  .end .btn {
+    min-height: 66px;
+    padding-inline: 34px;
+    border-radius: 22px;
+    font-size: 20px;
+  }
+</style>

@@ -1,0 +1,382 @@
+/* Onest, cut down to Latin and to the weights in use. The second file is only fetched when a page
+   really shows one of its letters. The @font-face rules are in layouts/Base.astro. */
+:root {
+  --ink: #0c1633;
+  --cobalt: #1f4bff;
+  --cobalt-deep: #1838bf;
+  --coral: #ff6b3d;
+  --coral-ink: #2a0d02;
+  --seal: #12805c;
+  --seal-deep: #0b4f39;
+  --mist: #f1f3f9;
+  --line: #dfe3ee;
+  --line-strong: #b9c1d6;
+  --text: #46506e;
+  --quiet: #56617f;
+  --on-ink: #c9d2ec;
+  --sky: #cfddff;
+  --mint: #c9f0e4;
+  --sun: #ffe9a8;
+  --peach: #ffd9cb;
+  --cloud: #e6eaf4;
+  /* Colour of the focus ring. Coloured sections set their own, so that it is always visible. */
+  --focus: var(--cobalt);
+  /* Scroll timelines go through variables: written directly, the build folds them into the
+     `animation` shorthand, where browsers do not accept them, and the animation is lost. */
+  --page-view: view();
+  --printer-view: --printer;
+}
+
+*,
+*::before,
+*::after {
+  box-sizing: border-box;
+}
+html {
+  -webkit-text-size-adjust: 100%;
+  text-size-adjust: 100%;
+}
+@media (prefers-reduced-motion: no-preference) {
+  html {
+    scroll-behavior: smooth;
+  }
+}
+body {
+  margin: 0;
+  font-family: Onest, 'Onest fallback', 'Segoe UI', Roboto, sans-serif;
+  font-size: 17px;
+  line-height: 1.55;
+  color: var(--ink);
+  background: #fff;
+  overflow-x: clip;
+  -webkit-font-smoothing: antialiased;
+}
+h1,
+h2,
+h3,
+p,
+dl,
+dd {
+  margin: 0;
+}
+p {
+  text-wrap: pretty;
+}
+img,
+svg,
+video {
+  display: block;
+}
+a {
+  color: var(--cobalt);
+}
+a:hover {
+  color: var(--cobalt-deep);
+}
+:focus-visible {
+  outline: 3px solid var(--focus);
+  outline-offset: 3px;
+}
+[id] {
+  scroll-margin-top: 24px;
+}
+summary {
+  cursor: pointer;
+}
+
+.w {
+  max-width: 1240px;
+  margin-inline: auto;
+  padding-inline: clamp(20px, 4vw, 40px);
+}
+.pad {
+  padding-block: clamp(72px, 9vw, 128px);
+}
+.pad-m {
+  padding-block: clamp(64px, 8vw, 112px);
+}
+.stack {
+  display: flex;
+  flex-direction: column;
+}
+.two {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(420px, 100%), 1fr));
+  gap: clamp(40px, 6vw, 96px);
+}
+
+/* Ground colours. Each one brings the text and the focus ring that can be read on it. */
+.on-cobalt {
+  background: var(--cobalt);
+  color: #fff;
+  --focus: #fff;
+}
+.on-ink {
+  background: var(--ink);
+  color: #fff;
+  --focus: #fff;
+}
+.on-mist {
+  background: var(--mist);
+}
+.on-sky {
+  background: var(--sky);
+  --focus: var(--ink);
+}
+.on-sun {
+  background: var(--sun);
+  --focus: var(--ink);
+}
+.on-coral {
+  background: var(--coral);
+  color: var(--coral-ink);
+  --focus: var(--ink);
+}
+
+.h1,
+.h2 {
+  font-weight: 800;
+  text-wrap: balance;
+}
+.h1 {
+  font-size: clamp(42px, 6vw, 86px);
+  line-height: 0.98;
+  letter-spacing: -0.035em;
+}
+.h2 {
+  font-size: clamp(34px, 4.6vw, 64px);
+  line-height: 1.02;
+  letter-spacing: -0.03em;
+}
+.lead {
+  font-size: clamp(18px, 1.5vw, 20px);
+  text-wrap: pretty;
+}
+
+.btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 10px;
+  min-height: 52px;
+  padding: 13px 28px;
+  border: 0;
+  border-radius: 20px;
+  font:
+    700 18px/1.4 Onest,
+    'Onest fallback',
+    sans-serif;
+  text-align: center;
+  text-decoration: none;
+  cursor: pointer;
+  color: var(--btn-ink);
+  background: var(--btn);
+  transition:
+    background-color 0.16s,
+    scale 0.16s;
+}
+.btn:hover {
+  color: var(--btn-ink);
+  background: color-mix(in oklab, var(--btn) 88%, var(--btn-mix, #000));
+}
+.btn:active {
+  scale: 0.97;
+}
+.btn.coral {
+  --btn: var(--coral);
+  --btn-ink: var(--coral-ink);
+  --btn-mix: #fff;
+}
+.btn.white {
+  --btn: #fff;
+  --btn-ink: var(--cobalt-deep);
+  --btn-mix: var(--cobalt);
+}
+.btn.deep {
+  --btn: var(--cobalt-deep);
+  --btn-ink: #fff;
+}
+.btn.cobalt {
+  --btn: var(--cobalt);
+  --btn-ink: #fff;
+}
+.btn.ink {
+  --btn: var(--ink);
+  --btn-ink: #fff;
+  --btn-mix: #fff;
+}
+.btn.cloud {
+  --btn: var(--cloud);
+  --btn-ink: var(--ink);
+}
+
+/* A phone with a screenshot of the app in it. */
+.phone {
+  flex: none;
+  padding: 8px;
+  border-radius: 44px;
+  background: #0a1024;
+  box-shadow:
+    inset 0 0 0 2px #5b6788,
+    0 40px 70px -24px rgb(6 12 40 / 0.55);
+}
+.phone img {
+  width: 100%;
+  height: auto;
+  border-radius: 36px;
+}
+
+/* The receipt that comes out of its slot, as on the last screen of the app. */
+.printer {
+  --focus: #fff;
+  background: var(--seal);
+  color: #fff;
+  border-radius: clamp(28px, 5vw, 40px);
+  padding: clamp(28px, 4vw, 56px) clamp(16px, 4vw, 56px) 0;
+  overflow: hidden;
+}
+.slot {
+  height: 14px;
+  border-radius: 7px;
+  background: var(--seal-deep);
+}
+.paper {
+  --focus: var(--cobalt);
+  margin: -7px clamp(10px, 2vw, 18px) 0;
+  padding: 32px clamp(18px, 2.4vw, 34px) 40px;
+  background: #fff;
+  color: var(--ink);
+}
+.facts {
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+}
+.facts > div {
+  display: flex;
+  justify-content: space-between;
+  gap: 20px;
+}
+.facts dt {
+  flex: none;
+  max-width: 60%;
+  color: var(--quiet);
+}
+.facts dd {
+  min-width: 0;
+  font-weight: 600;
+  text-align: right;
+  overflow-wrap: anywhere;
+}
+
+/* Tables: a real table from 641 px. Below, every row puts its name above its values, so nothing
+   has to be scrolled sideways. The roles in the markup keep it a table for screen readers. */
+.sheet {
+  background: #fff;
+  border-radius: 28px;
+  padding: 10px 28px;
+}
+.grid-table {
+  width: 100%;
+  table-layout: fixed;
+  border-collapse: separate;
+  border-spacing: 0;
+}
+.grid-table th,
+.grid-table td {
+  padding: 18px 16px 18px 0;
+  border-bottom: 1px solid var(--line);
+  text-align: left;
+  font-weight: 400;
+}
+.grid-table th {
+  font-weight: 600;
+}
+.grid-table tbody tr:last-child > * {
+  border-bottom: 0;
+}
+@media (max-width: 640px) {
+  .sheet {
+    padding: 4px 16px;
+    border-radius: 24px;
+  }
+  .grid-table,
+  .grid-table thead,
+  .grid-table tbody {
+    display: block;
+  }
+  .grid-table tr {
+    display: grid;
+    grid-template-columns: repeat(var(--cols), minmax(0, 1fr));
+    gap: 4px 8px;
+    padding-block: 14px;
+    border-bottom: 1px solid var(--line);
+  }
+  .grid-table tbody tr:last-child {
+    border-bottom: 0;
+  }
+  .grid-table th,
+  .grid-table td {
+    display: block;
+    width: auto !important;
+    padding: 0;
+    border: 0;
+    font-size: 15px;
+    line-height: 1.35;
+  }
+  .grid-table thead th {
+    font-size: clamp(12.5px, 3.7vw, 14px);
+  }
+  .grid-table thead th:first-child {
+    display: none;
+  }
+  .grid-table tbody th {
+    grid-column: 1 / -1;
+    font-size: 16px;
+  }
+}
+
+.keep {
+  white-space: nowrap;
+}
+.sr {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
+}
+
+/* Quiet movement while scrolling. Pure decoration: without support, or with reduced motion,
+   everything is simply there. */
+@supports (animation-timeline: view()) {
+  @media (prefers-reduced-motion: no-preference) {
+    .rise {
+      animation: rise linear both;
+      animation-timeline: var(--page-view);
+      animation-range: entry 0% entry 90%;
+    }
+    .printer.prints {
+      view-timeline: --printer;
+    }
+    .prints .paper {
+      animation: print linear both;
+      animation-timeline: var(--printer-view);
+      animation-range: entry 30% cover 42%;
+    }
+  }
+}
+@keyframes rise {
+  from {
+    transform: translateY(56px);
+  }
+}
+@keyframes print {
+  from {
+    clip-path: inset(0 0 72% 0);
+  }
+  to {
+    clip-path: inset(0);
+  }
+}

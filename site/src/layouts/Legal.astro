@@ -1,0 +1,176 @@
+---
+import { legalReady } from '../config/site';
+import { renderLegal } from '../lib/legal';
+import Base from './Base.astro';
+
+interface Props {
+  title: string;
+  description: string;
+  path: string;
+  markdown: string;
+}
+const { title, description, path, markdown } = Astro.props;
+const { html, sections, placeholders } = renderLegal(markdown);
+
+if (legalReady && placeholders > 0) {
+  throw new Error(
+    `LEGAL_READY=1, but ${path} still has ${placeholders} placeholders in square brackets.`,
+  );
+}
+---
+
+<Base title={`${title} | Handover`} description={description} path={path} noindex={!legalReady}>
+  <div class="w">
+    <header>
+      <h1 class="h1">{title}</h1>
+      {!legalReady && (
+        <div class="draft on-sun" role="note">
+          <strong>Draft. This text is not in force.</strong>
+          <p>
+            It still has to be checked and completed. The {placeholders} marked places in square
+            brackets are facts that are not decided yet, such as the name and address of the
+            company.
+          </p>
+        </div>
+      )}
+    </header>
+    <nav aria-label="Sections">
+      <h2>On this page</h2>
+      <ol>
+        {sections.map((s) => (
+          <li>
+            <a href={`#${s.id}`}>{s.title}</a>
+          </li>
+        ))}
+      </ol>
+    </nav>
+    <article set:html={html} />
+  </div>
+</Base>
+
+<style>
+  .w {
+    display: grid;
+    grid-template-columns: 280px minmax(0, 1fr);
+    gap: 48px 72px;
+    padding-block: clamp(48px, 6vw, 88px) clamp(72px, 9vw, 128px);
+  }
+  header {
+    grid-column: 1 / -1;
+    display: flex;
+    flex-direction: column;
+    gap: 32px;
+  }
+  .draft {
+    max-width: 860px;
+    padding: 24px 28px;
+    border-radius: 24px;
+  }
+  .draft strong {
+    font-size: 20px;
+  }
+  nav {
+    position: sticky;
+    top: 32px;
+    align-self: start;
+    max-height: calc(100vh - 64px);
+    overflow-y: auto;
+    font-size: 16px;
+  }
+  nav h2 {
+    margin-bottom: 10px;
+    font-size: 16px;
+  }
+  ol {
+    margin: 0;
+    padding: 0;
+    list-style: none;
+  }
+  nav a {
+    display: block;
+    padding-block: 6px;
+    color: var(--text);
+    text-decoration: none;
+    line-height: 1.4;
+  }
+  nav a:hover {
+    color: var(--cobalt-deep);
+    text-decoration: underline;
+  }
+  article {
+    max-width: 760px;
+  }
+  article :global(h2) {
+    margin: 56px 0 14px;
+    font-size: 30px;
+    line-height: 1.15;
+    letter-spacing: -0.02em;
+    font-weight: 800;
+  }
+  article :global(h3) {
+    margin: 32px 0 10px;
+    font-size: 21px;
+    line-height: 1.3;
+  }
+  article :global(p),
+  article :global(ul) {
+    margin: 0 0 16px;
+  }
+  article :global(ul) {
+    padding-left: 22px;
+  }
+  article :global(li) {
+    margin-bottom: 8px;
+  }
+  article :global(li::marker) {
+    color: var(--cobalt);
+  }
+  article :global(mark) {
+    padding: 2px 6px;
+    border-radius: 6px;
+    background: var(--sun);
+    color: var(--ink);
+    font-weight: 600;
+  }
+  article :global(.scroll) {
+    margin-bottom: 24px;
+    overflow-x: auto;
+    border: 1px solid var(--line);
+    border-radius: 20px;
+  }
+  article :global(table) {
+    width: 100%;
+    min-width: 560px;
+    border-collapse: collapse;
+    font-size: 16px;
+  }
+  article :global(th),
+  article :global(td) {
+    padding: 14px 18px;
+    border-bottom: 1px solid var(--line);
+    text-align: left;
+    vertical-align: top;
+  }
+  article :global(th) {
+    background: var(--mist);
+  }
+  article :global(tr:last-child td) {
+    border-bottom: 0;
+  }
+  @media (max-width: 919px) {
+    .w {
+      grid-template-columns: minmax(0, 1fr);
+      gap: 36px;
+    }
+    nav {
+      position: static;
+      max-height: none;
+      padding: 22px 24px;
+      border-radius: 24px;
+      background: var(--mist);
+    }
+    nav a {
+      padding-block: 10px;
+    }
+  }
+</style>

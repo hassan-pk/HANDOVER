@@ -1,0 +1,527 @@
+---
+import Base from '../layouts/Base.astro';
+import LabelledLaptop from '../components/LabelledLaptop.astro';
+import Phone from '../components/Phone.astro';
+import { samplePattern } from '../lib/sample-labels';
+import assets from '../assets/shots/assets.jpg';
+import check from '../assets/shots/check.jpg';
+import receipt from '../assets/shots/receipt.jpg';
+
+// Six different patterns are enough for the eye.
+const patterns = Array.from({ length: 6 }, (_, n) => samplePattern(n));
+const labels = Array.from({ length: 24 }, (_, n) => ({
+  tag: `LAP-00${21 + n}`,
+  pattern: (n * 5) % patterns.length,
+}));
+const returned = [
+  ['From', 'Omar Said'],
+  ['To', 'Sara Haddad'],
+  ['Item', 'LAP-0042'],
+  ['Condition', 'Good'],
+  ['Charger, 2 cables', 'Returned'],
+];
+const curves = {
+  right: 'M500 0C500 230 790 210 790 500S500 770 500 1000',
+  left: 'M500 0C500 230 210 210 210 500S500 770 500 1000',
+};
+---
+
+<Base
+  title="Handover for IT teams: one laptop, first day to last"
+  description="For IT teams that hand out equipment and need it back. Follow one laptop from its label to its return and see what gets recorded on the way."
+  path="/it-teams"
+>
+  <section class="top on-sky">
+    <div class="w">
+      <div class="stack">
+        <h1 class="h1">One laptop, first day to last</h1>
+        <p class="lead">
+          For IT teams that hand out equipment and need it back. Follow{' '}
+          <span class="keep">LAP-0042</span> down this page and see what gets recorded on the way.
+        </p>
+        <a class="btn coral" href="/early-access">
+          Get early access
+        </a>
+      </div>
+      <div class="art">
+        <LabelledLaptop />
+      </div>
+    </div>
+  </section>
+
+  <section class="road">
+    <ol class="w">
+      <li class="leg">
+        <svg class="curve" viewBox="0 0 1000 1000" preserveAspectRatio="none" aria-hidden="true">
+          <path d={curves.right}></path>
+        </svg>
+        <p class="pin">
+          <span class="day start">Before day one</span>
+        </p>
+        <div class="say">
+          <h2>It gets a name and a label</h2>
+          <p>
+            Add the laptop, or import your whole list from a CSV file. Handover gives it a QR label.
+            Print a sheet of labels on A4 and stick one on the lid.
+          </p>
+        </div>
+        <div class="pic">
+          <Phone
+            src={assets}
+            alt="The list of items, each with its holder and its status"
+            sizes="274px"
+          />
+        </div>
+      </li>
+      <li class="leg flip">
+        <svg class="curve" viewBox="0 0 1000 1000" preserveAspectRatio="none" aria-hidden="true">
+          <path d={curves.left}></path>
+        </svg>
+        <p class="pin">
+          <span class="face sara" aria-hidden="true">
+            SH
+          </span>
+          <span class="day">Day one</span>
+          <span class="face omar" aria-hidden="true">
+            OS
+          </span>
+        </p>
+        <div class="say">
+          <h2>Omar checks it before he takes it</h2>
+          <p>
+            Sara records the condition and what comes with it: charger, two cables, sleeve. Omar
+            checks the same list on his own phone and signs. If the sleeve is missing, he says so
+            now, not a year later.
+          </p>
+        </div>
+        <div class="pic">
+          <Phone src={check} alt="Checking the condition and what came with it" sizes="274px" />
+        </div>
+      </li>
+      <li class="leg">
+        <svg class="curve" viewBox="0 0 1000 1000" preserveAspectRatio="none" aria-hidden="true">
+          <path d={curves.right}></path>
+        </svg>
+        <p class="pin">
+          <span class="day">The months between</span>
+        </p>
+        <div class="say">
+          <h2>You never have to ask around</h2>
+          <p>
+            Search for the laptop and see who holds it. Search for Omar and see everything he has.
+            The full chain is there too: each person, each date, each signature, each condition.
+          </p>
+        </div>
+        <div class="pic">
+          <Phone
+            src={receipt}
+            alt="The record with both signatures and the stamp: completed"
+            sizes="274px"
+          />
+        </div>
+      </li>
+      <li class="leg flip">
+        <svg class="curve" viewBox="0 0 1000 1000" preserveAspectRatio="none" aria-hidden="true">
+          <path d={curves.left}></path>
+        </svg>
+        <p class="pin">
+          <span class="face omar" aria-hidden="true">
+            OS
+          </span>
+          <span class="day last">The last day</span>
+          <span class="face sara" aria-hidden="true">
+            SH
+          </span>
+        </p>
+        <div class="say">
+          <h2>It comes back the same way</h2>
+          <p>
+            Omar hands the laptop to a manager, who checks it and signs. His account can’t be
+            removed while he still holds something, so nothing leaves quietly. Ask for returns
+            before the last day ends.
+          </p>
+        </div>
+        <div class="pic free">
+          <div class="printer prints">
+            <p class="done">Returned, on record</p>
+            <div class="slot"></div>
+            <div class="paper">
+              <dl class="facts">
+                {returned.map(([k, v]) => (
+                  <div>
+                    <dt>{k}</dt>
+                    <dd>{v}</dd>
+                  </div>
+                ))}
+                <div>
+                  <dt>Sleeve</dt>
+                  <dd class="missing">Missing, noted</dd>
+                </div>
+              </dl>
+            </div>
+          </div>
+        </div>
+      </li>
+    </ol>
+    <p class="home">
+      <span>Back in stock, ready for the next person</span>
+    </p>
+  </section>
+
+  <section class="on-ink need">
+    <div class="w pad-m">
+      <div class="stack">
+        <h2 class="h2">What you need to start</h2>
+        <div class="stack list">
+          <div>
+            <h3>Your list</h3>
+            <p>
+              A CSV with a name and a category for each item is enough. Every row is checked before
+              anything is saved.
+            </p>
+          </div>
+          <div>
+            <h3>A sheet of sticky labels</h3>
+            <p>The dashboard prints 24 labels to an A4 page, each 70 by 37 mm.</p>
+          </div>
+          <div>
+            <h3>Your people, on Android</h3>
+            <p>Invite them by email. They set a password and they’re in.</p>
+          </div>
+        </div>
+      </div>
+      <div class="desk">
+        <div class="a4" role="img" aria-label="An A4 sheet of 24 QR labels">
+          <svg class="sr" aria-hidden="true">
+            {patterns.map((d, n) => (
+              <symbol id={`qr${n}`} viewBox="0 0 21 21">
+                <path
+                  fill-rule="evenodd"
+                  d="M0 0h7v7H0zm1 1v5h5V1zM14 0h7v7h-7zm1 1v5h5V1zM0 14h7v7H0zm1 1v5h5v-5z"
+                />
+                <path d={`M2 2h3v3H2zM16 2h3v3h-3zM2 16h3v3H2z${d}`} />
+              </symbol>
+            ))}
+          </svg>
+          {labels.map((l) => (
+            <div>
+              <svg class="qr">
+                <use href={`#qr${l.pattern}`} />
+              </svg>
+              <span>{l.tag}</span>
+            </div>
+          ))}
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <section class="on-cobalt">
+    <div class="w end">
+      <h2 class="h2">Give your next new starter a signed laptop</h2>
+      <a class="btn white" href="/early-access">
+        Get early access
+      </a>
+    </div>
+  </section>
+</Base>
+
+<style>
+  .top {
+    overflow: hidden;
+  }
+  .top > .w {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(min(420px, 100%), 1fr));
+    gap: 32px clamp(32px, 5vw, 72px);
+    align-items: center;
+    padding-top: clamp(40px, 6vw, 88px);
+  }
+  .top .stack {
+    align-items: flex-start;
+    gap: 22px;
+    padding-bottom: clamp(0px, 5vw, 72px);
+  }
+  .top .lead {
+    max-width: 500px;
+  }
+  .art {
+    align-self: end;
+  }
+  .art :global(svg) {
+    width: 100%;
+    max-width: 620px;
+    height: auto;
+    margin-inline: auto;
+  }
+
+  .road {
+    /* Not `hidden`: that would make this a scroll box, and the thread would watch it, not the page. */
+    overflow: clip;
+    padding-bottom: 96px;
+  }
+  ol {
+    margin-block: 0;
+    padding-top: 72px;
+    padding-bottom: 0;
+    list-style: none;
+  }
+  .leg {
+    position: relative;
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    column-gap: 120px;
+    align-items: center;
+    min-height: 760px;
+    padding-block: 96px 40px;
+  }
+  .curve {
+    position: absolute;
+    inset: 22px 0 -22px;
+    width: 100%;
+    height: 100%;
+  }
+  .curve path {
+    fill: none;
+    stroke: var(--cobalt);
+    stroke-width: 6;
+    vector-effect: non-scaling-stroke;
+  }
+  .pin {
+    position: absolute;
+    top: 0;
+    left: 50%;
+    transform: translateX(-50%);
+    display: flex;
+    align-items: center;
+    gap: 12px;
+    padding-inline: 6px;
+    background: #fff;
+    border-radius: 30px;
+    white-space: nowrap;
+  }
+  .day {
+    padding: 10px 20px;
+    border-radius: 16px;
+    background: var(--ink);
+    color: #fff;
+    font-weight: 700;
+  }
+  .day.start {
+    background: var(--cobalt);
+  }
+  .day.last {
+    background: var(--coral);
+    color: var(--coral-ink);
+  }
+  .face {
+    display: grid;
+    place-items: center;
+    width: 48px;
+    height: 48px;
+    border-radius: 50%;
+    font-weight: 700;
+  }
+  .sara {
+    background: #e0a100;
+  }
+  .omar {
+    background: var(--sky);
+  }
+  .say {
+    position: relative;
+    max-width: 470px;
+    font-size: 19px;
+    color: var(--text);
+  }
+  .say h2 {
+    margin-bottom: 16px;
+    color: var(--ink);
+    font-size: clamp(32px, 3.6vw, 50px);
+    line-height: 1.04;
+    letter-spacing: -0.03em;
+    font-weight: 800;
+    text-wrap: balance;
+  }
+  .pic {
+    position: relative;
+    height: 580px;
+    padding-inline: 20px;
+    /* Cuts the phone at the bottom only; its shadow may fall to the sides. */
+    clip-path: inset(-80px -80px 0);
+  }
+  .pic :global(.phone) {
+    width: 290px;
+    margin-inline: auto;
+  }
+  .pic.free {
+    height: auto;
+    padding: 0;
+  }
+  .flip .say {
+    order: 2;
+  }
+  .flip .pic {
+    order: 1;
+  }
+  .printer {
+    max-width: 460px;
+    margin-inline: auto;
+    padding-top: clamp(24px, 3vw, 44px);
+  }
+  .done {
+    margin-bottom: 24px;
+    font-size: 27px;
+    font-weight: 700;
+    letter-spacing: -0.015em;
+    text-align: center;
+  }
+  .missing {
+    color: #a93408;
+  }
+  .home {
+    position: relative;
+    display: flex;
+    justify-content: center;
+    padding-inline: 20px;
+  }
+  .home span {
+    padding: 16px 28px;
+    border-radius: 20px;
+    background: var(--seal);
+    color: #fff;
+    font-size: 20px;
+    font-weight: 700;
+    line-height: 1.35;
+    text-align: center;
+  }
+
+  /* One column: the thread runs down the left edge instead of swinging from side to side. */
+  @media (max-width: 900px) {
+    .road {
+      padding-bottom: 72px;
+    }
+    .leg {
+      grid-template-columns: minmax(0, 1fr);
+      min-height: 0;
+      gap: 28px;
+      padding-block: 76px 60px;
+      padding-left: 28px;
+      margin-left: 2px;
+      border-left: 5px solid var(--cobalt);
+    }
+    .curve {
+      display: none;
+    }
+    .pin {
+      left: -13px;
+      padding-inline: 0;
+      transform: none;
+    }
+    .flip .say {
+      order: 1;
+    }
+    .flip .pic {
+      order: 2;
+    }
+    .pic {
+      height: 440px;
+      padding: 0;
+    }
+    .pic :global(.phone) {
+      width: min(270px, 100%);
+    }
+    .home {
+      justify-content: flex-start;
+    }
+  }
+  /* The thread grows with the page. The curves run downwards, so uncovering them from the top
+     looks like drawing. */
+  @supports (animation-timeline: view()) {
+    @media (prefers-reduced-motion: no-preference) {
+      .curve {
+        animation: uncover linear both;
+        animation-timeline: var(--page-view);
+        animation-range: cover 10% cover 58%;
+      }
+    }
+  }
+  @keyframes uncover {
+    from {
+      clip-path: inset(0 0 100% 0);
+    }
+    to {
+      clip-path: inset(0 0 -2% 0);
+    }
+  }
+
+  .need {
+    overflow: hidden;
+  }
+  .need > .w {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(min(420px, 100%), 1fr));
+    gap: clamp(40px, 6vw, 88px);
+    align-items: center;
+  }
+  .need .stack {
+    gap: 28px;
+  }
+  .need .list {
+    gap: 22px;
+    max-width: 500px;
+    font-size: 18px;
+    color: var(--on-ink);
+  }
+  .need h3 {
+    margin-bottom: 4px;
+    font-size: 21px;
+    color: #fff;
+  }
+  .desk {
+    display: flex;
+    justify-content: center;
+  }
+  .a4 {
+    display: grid;
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    width: min(430px, 94%);
+    margin-bottom: -60px;
+    background: #fff;
+    color: var(--ink);
+    transform: rotate(3deg);
+    box-shadow: 0 40px 80px -30px #000;
+  }
+  .a4 > div {
+    display: flex;
+    align-items: center;
+    gap: clamp(5px, 1.4vw, 8px);
+    min-width: 0;
+    padding: 9px clamp(5px, 1.4vw, 8px);
+    border: 1px dashed var(--line);
+    font-size: clamp(11px, 3vw, 14px);
+    font-weight: 700;
+    white-space: nowrap;
+  }
+  .qr {
+    flex: none;
+    width: clamp(25px, 7.5vw, 44px);
+    aspect-ratio: 1;
+    fill: var(--ink);
+  }
+
+  .end {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: space-between;
+    gap: 28px;
+    padding-block: clamp(56px, 7vw, 96px);
+  }
+  .end h2 {
+    max-width: 720px;
+  }
+  .end .btn {
+    min-height: 60px;
+  }
+</style>

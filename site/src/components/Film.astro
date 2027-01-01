@@ -1,0 +1,153 @@
+---
+import { Picture } from 'astro:assets';
+import poster from '../assets/film-poster.jpg';
+---
+
+{/* A link to the file until it is clicked, so nobody downloads a film they did not ask for and it
+     can be watched without any script. film.ts plays it in place. */}
+<div class="film on-ink">
+  <a href="/film/handover-720.mp4" data-film data-large="/film/handover-1080.mp4">
+    <Picture
+      src={poster}
+      alt=""
+      formats={['avif', 'webp']}
+      fallbackFormat="jpg"
+      widths={[480, 800, 1160, 1600, 1920]}
+      sizes="(min-width: 1240px) 1160px, calc(100vw - 40px)"
+      quality={60}
+      loading="lazy"
+    />
+    <span class="play">
+      <svg width="26" height="26" viewBox="0 0 26 26" aria-hidden="true">
+        <path
+          d="M7 4.500v17a1.500 1.500 0 0 0 2.300 1.300l13-8.500a1.500 1.500 0 0 0 0-2.600l-13-8.500A1.500 1.500 0 0 0 7 4.500z"
+          fill="currentColor"
+        ></path>
+      </svg>
+      <span>
+        Play the film<small>40 seconds, with music</small>
+      </span>
+    </span>
+  </a>
+</div>
+<details class="told">
+  <summary>What the film shows, in words</summary>
+  <p>
+    The film has music and no speech; everything it says is written in the picture. It asks who has
+    the laptop, and shows the label on its lid: LAP-0042. Omar opens Handover on his phone. Sara is
+    handing him the MacBook Pro 14. He scans the QR label, and the app knows the item. He sets its
+    condition to good and ticks off the charger, the sleeve and two cables. He signs with his finger
+    and slides to accept. The screen turns green, “It’s yours, on record”, and a receipt comes out
+    with both names, the condition, the time and his signature. At the end three phones show the
+    list of items, a finished receipt, and the home screen in dark colours.
+  </p>
+</details>
+
+<style>
+  .film {
+    position: relative;
+    overflow: hidden;
+    border-radius: clamp(24px, 3vw, 40px);
+    aspect-ratio: 16 / 9;
+  }
+  a {
+    display: block;
+    height: 100%;
+    color: #fff;
+  }
+  a:focus-visible {
+    outline-offset: -7px;
+    border-radius: inherit;
+  }
+  .film :global(img),
+  .film :global(video) {
+    width: 100%;
+    height: 100%;
+    object-fit: cover;
+  }
+  .play {
+    position: absolute;
+    left: 6.5%;
+    bottom: 6%;
+    display: flex;
+    align-items: center;
+    gap: 16px;
+    padding: 14px 28px 14px 14px;
+    border-radius: 28px;
+    background: #fff;
+    color: var(--ink);
+    font-size: 19px;
+    font-weight: 700;
+    line-height: 1.25;
+    white-space: nowrap;
+    box-shadow: 0 20px 50px rgb(6 12 40 / 0.5);
+    transition: scale 0.2s cubic-bezier(0.2, 0.8, 0.2, 1);
+  }
+  a:hover .play {
+    scale: 1.04;
+  }
+  a:active .play {
+    scale: 0.98;
+  }
+  .play svg {
+    box-sizing: content-box;
+    padding: 15px;
+    border-radius: 18px;
+    background: var(--coral);
+    color: var(--coral-ink);
+  }
+  small {
+    display: block;
+    color: var(--quiet);
+    font-size: 15px;
+    font-weight: 500;
+  }
+  @media (max-width: 1039px) {
+    /* On a small screen the button would cover the picture, so it becomes the bar below it. */
+    .film:has(a) {
+      aspect-ratio: auto;
+    }
+    a :global(img) {
+      height: auto;
+    }
+    .play {
+      position: static;
+      margin: 8px;
+      padding: 10px;
+      border-radius: 18px;
+      font-size: 17px;
+      box-shadow: none;
+    }
+    a:hover .play {
+      scale: none;
+    }
+    .play svg {
+      padding: 12px;
+      border-radius: 12px;
+    }
+  }
+  .told {
+    margin-top: 16px;
+  }
+  .told summary {
+    display: inline-flex;
+    align-items: center;
+    min-height: 44px;
+    font-weight: 600;
+    text-decoration: underline;
+    text-decoration-color: var(--line-strong);
+    text-underline-offset: 5px;
+  }
+  .told summary:hover {
+    text-decoration-color: currentColor;
+  }
+  .told p {
+    max-width: 760px;
+    padding-block: 8px 4px;
+    color: var(--text);
+  }
+</style>
+
+<script>
+  import '../scripts/film';
+</script>

@@ -1,0 +1,77 @@
+---
+import { contactHref } from '../config/site';
+
+const links = [
+  { href: '/it-teams', text: 'For IT teams' },
+  { href: '/pricing', text: 'Pricing' },
+  { href: '/trust', text: 'Trust' },
+  { href: '/privacy', text: 'Privacy' },
+  { href: '/terms', text: 'Terms' },
+  { href: contactHref, text: 'Contact' },
+];
+---
+
+<footer class="on-ink">
+  <div class="w">
+    <div class="about">
+      <strong>Handover</strong>
+      <p>Who has this item right now, and how did it get there?</p>
+      <p class="note">People, companies and items in the pictures are examples.</p>
+    </div>
+    <nav aria-label="Footer">
+      {links.map((l) => (
+        <a href={l.href}>{l.text}</a>
+      ))}
+    </nav>
+  </div>
+</footer>
+
+<style>
+  footer {
+    color: var(--on-ink);
+    font-size: 16px;
+  }
+  .w {
+    display: flex;
+    flex-wrap: wrap;
+    justify-content: space-between;
+    gap: 32px 64px;
+    padding-block: 56px;
+  }
+  .about {
+    display: flex;
+    flex-direction: column;
+    gap: 8px;
+    max-width: 320px;
+  }
+  strong {
+    color: #fff;
+    font-size: 20px;
+  }
+  .note {
+    font-size: 15px;
+  }
+  nav {
+    display: flex;
+    flex-wrap: wrap;
+    align-content: flex-start;
+    gap: 4px 32px;
+  }
+  a {
+    padding-block: 10px;
+    color: #fff;
+    text-decoration: none;
+  }
+  a:hover {
+    color: #fff;
+    text-decoration: underline;
+    text-underline-offset: 4px;
+  }
+  @media (max-width: 560px) {
+    nav {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      width: 100%;
+    }
+  }
+</style>
