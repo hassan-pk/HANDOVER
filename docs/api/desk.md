@@ -112,6 +112,8 @@ records the condition and returns an item in `maintenance` to stock, unless it i
   signatures answers `SIGNATURE_REQUIRED`. Name 120 and note 1,000 characters.
 - `website` is the honeypot. The early access answer is the same for a new and a known address; asking again corrects
   the answers while the request is `new`.
+- Requests are deleted 12 months after they were made, unless their status is `joined`
+  (`private.delete_old_early_access_requests()`, daily with pg_cron).
 
 ## Owner console
 

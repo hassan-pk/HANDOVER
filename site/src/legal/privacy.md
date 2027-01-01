@@ -183,7 +183,7 @@ authorities as the law requires. To report a vulnerability, contact hassan@shsof
 | Account data | While your account exists. On deletion it is anonymised (section 8). |
 | Handover records, acknowledgements, photos, signatures, receipts, history | Kept as the organization's business records for as long as the organization keeps its Handover account, and then for 90 days. The organization decides when to delete them. |
 | Borrowers without an account | For as long as the organization keeps the record. The organization can erase your name, contact details and signature when nothing is on loan to you; the loan and its dates stay without them. |
-| Early access requests | Until you ask us to delete them, or 12 months have passed. |
+| Early access requests | 12 months, or until you ask us to delete them. If you become a customer, we keep your request with your customer record. |
 | Audit trail | Same as the organization's records. |
 | Server logs (including IP addresses) | Up to 90 days, unless needed to investigate a security incident. |
 | Invitations | Until accepted, revoked or expired, then kept with the organization's records. |

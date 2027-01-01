@@ -3,6 +3,7 @@
 --   loan_link_view(p_token) → GuestView                 anon
 --   sign_loan_link(p_token, p) → {signed_at}            anon
 --   request_early_access(p) → {ok: true}                anon
+--   private.delete_old_early_access_requests() → number deleted (pg_cron, daily)
 --   is_platform_admin() → boolean / hq_data() → HqData / set_early_access_status(p_id, p_status)
 --
 -- Error codes: LINK_INVALID, LINK_EXPIRED, LINK_USED, LOAN_STATE, SIGNATURE_REQUIRED, RATE_LIMITED,
@@ -298,6 +299,42 @@ begin
 end;
 $$;
 
+-- The privacy policy promises it: a request is deleted after 12 months, unless that person became a
+-- customer. It counts from the first request; asking again does not keep the old answers longer.
+create function private.delete_old_early_access_requests()
+returns integer
+language plpgsql
+security definer
+set search_path = ''
+as $$
+declare
+  deleted integer;
+begin
+  delete from public.early_access_requests r
+  where r.created_at < now() - interval '12 months' and r.status <> 'joined';
+  get diagnostics deleted = row_count;
+  return deleted;
+end;
+$$;
+
+-- Once a day where pg_cron is available, like expire-pending-handovers (20261214000001_handovers.sql).
+-- If the job cannot be set up, the migration still succeeds: schedule it from the dashboard.
+do $$
+begin
+  if exists (select 1 from pg_catalog.pg_available_extensions where name = 'pg_cron') then
+    begin
+      if not exists (select 1 from pg_catalog.pg_extension where extname = 'pg_cron') then
+        create extension pg_cron with schema pg_catalog;
+      end if;
+      execute $cron$select cron.schedule('delete-old-early-access-requests', '17 3 * * *',
+                                         'select private.delete_old_early_access_requests()')$cron$;
+    exception when others then
+      raise warning 'pg_cron job delete-old-early-access-requests was not scheduled: %', sqlerrm;
+    end;
+  end if;
+end;
+$$;
+
 -- ══ Owner console ═════════════════════════════════════════════════════════════
 create function public.is_platform_admin()
 returns boolean
@@ -397,7 +434,8 @@ $$;
 
 -- ══ Privileges ════════════════════════════════════════════════════════════════
 revoke all on function private.within_rate_limit(text, text, int, interval), private.client_address(),
-  private.returned_error(text, text), private.find_loan_link(text, text, int), private.require_platform_admin()
+  private.returned_error(text, text), private.find_loan_link(text, text, int), private.require_platform_admin(),
+  private.delete_old_early_access_requests()
   from public, anon, authenticated;
 revoke all on function public.loan_link_view(text), public.sign_loan_link(text, jsonb), public.request_early_access(jsonb),
   public.is_platform_admin(), public.hq_data(), public.set_early_access_status(uuid, text)

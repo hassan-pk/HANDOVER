@@ -286,5 +286,24 @@ select lives_ok($$select public.set_early_access_status((select (x ->> 'id')::uu
 select throws_ok($$select public.set_early_access_status(gen_random_uuid(), 'sold')$$, 'P0001', 'VALIDATION_FAILED', 'to a known status');
 select throws_ok($$select public.desk_data(pg_temp.org('a'))$$, 'P0001', 'NOT_AUTHORIZED', 'a platform admin does not open a customer''s Desk');
 
+-- ── Early access requests are kept for 12 months ──
+reset role;
+delete from public.early_access_requests;
+insert into public.early_access_requests (name, email, company, hands_over, team_size, status, created_at)
+select 'Old', st || '-' || extract(days from now() - (now() - age))::int || '@keep.test', 'Shop', '{Tools}', '1-3', st, now() - age
+from unnest(array['new', 'invited', 'declined', 'joined']) st,
+     unnest(array['11 months', '12 months 1 day', '3 years']::interval[]) age;
+select is(private.delete_old_early_access_requests(), 6, 'everyone past 12 months goes, except who became a customer');
+select results_eq($$select status, count(*)::int from public.early_access_requests group by 1 order by 1$$,
+  $$values ('declined', 1), ('invited', 1), ('joined', 3), ('new', 1)$$, 'who is left');
+select is(private.delete_old_early_access_requests(), 0, 'running again changes nothing');
+set local role authenticated;
+select throws_ok($$select private.delete_old_early_access_requests()$$, '42501', null, 'nobody can call it through the API');
+reset role;
+-- Only where pg_cron exists; a plain test database has no cron schema, so the query is text.
+select is((xpath('//n/text()', query_to_xml($$select count(*) as n from cron.job where jobname = 'delete-old-early-access-requests'
+    and schedule = '17 3 * * *' and active$$, false, true, '')))[1]::text, '1', 'it runs every day')
+  from pg_extension where extname = 'pg_cron';
+
 select * from finish();
 rollback;
