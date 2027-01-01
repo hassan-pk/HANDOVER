@@ -13,7 +13,7 @@
 >   form ([DATA_SAFETY.md](DATA_SAFETY.md)) consistent with each other.
 > - Verify before publishing that signing out really clears the local database and files
 >   (section 2.5 says it does); if not, fix the app or the wording.
-> - Whether the organization or `[COMPANY LEGAL NAME]` is the "controller" of the handover records
+> - Whether the organization or `S&H Software Solution` is the "controller" of the handover records
 >   (section 3) depends on the contracts with customer organizations and the applicable law. The
 >   wording below is a starting point for the reviewer.
 
@@ -21,7 +21,7 @@
 
 This policy explains what personal data the Handover app and service ("Handover", "we", "us")
 collect, why, who we share it with, how long we keep it, and the choices you have. Handover is
-provided by [COMPANY LEGAL NAME], [COMPANY ADDRESS] ("we").
+provided by S&H Software Solution, [COMPANY ADDRESS] ("we").
 
 Handover is a workplace tool. It records transfers of physical items between people: who gave
 what to whom, when, and in what condition. Organizations (for example, your employer) use it to
@@ -92,6 +92,15 @@ The core of the service:
 - **History and audit records**: a log of changes (who did what, and when) kept to make the record
   trustworthy.
 
+**If you borrow an item without an account.** An organization can lend an item to someone outside it,
+such as a contractor or client, and send them a signing link. The organization enters the
+borrower's name and, if it has them, job title, email address and phone number, and may keep notes about the loan.
+When you open the link and sign, we store the name you give, your signature, the condition you
+record, your note and the time. Managers of that organization can see this.
+
+**If you ask for early access on our website.** We store your name, work email address, company, what you hand over
+and your team size, to contact you about Handover.
+
 ### 2.4 Photos and location
 
 Photos are compressed on your device, and **location data (EXIF GPS tags) is removed on your device
@@ -154,7 +163,7 @@ produce legal or similarly significant effects on you.
 - **Service providers (processors)** who host or operate parts of the service for us, bound by
   contracts and only acting on our instructions:
   - **Supabase** (database, authentication, file storage, server functions), with data stored in
-    **[DATA REGION]**. Supabase uses cloud infrastructure providers to host it.
+    **Singapore**. Supabase uses cloud infrastructure providers to host it.
   - **Google** for Google sign-in, and *(planned)* Firebase Cloud Messaging for push notifications.
   - **[EMAIL PROVIDER]** for sending service emails.
 - **Authorities**, when the law requires it, or to protect rights, safety and the security of the
@@ -166,7 +175,7 @@ We do not sell or rent personal data, and we do not share it with advertisers or
 
 ### International transfers
 
-Your data is stored in [DATA REGION]. If a service provider processes it in another country, we
+Your data is stored in Singapore. If a service provider processes it in another country, we
 rely on appropriate safeguards such as the European Commission's standard contractual clauses or
 an adequacy decision. [REVIEW: list transfers once providers and the region are final.]
 
@@ -182,7 +191,7 @@ an adequacy decision. [REVIEW: list transfers once providers and the region are 
   added as new records.
 
 No system is perfectly secure. If a breach affects your personal data, we will notify you and the
-authorities as the law requires. To report a vulnerability, contact [SECURITY CONTACT EMAIL].
+authorities as the law requires. To report a vulnerability, contact hassan@shsoftwaresolution.com.
 
 ## 7. How long we keep data
 
@@ -190,6 +199,8 @@ authorities as the law requires. To report a vulnerability, contact [SECURITY CO
 |---|---|
 | Account data | While your account exists. On deletion it is anonymised (section 8). |
 | Handover records, acknowledgements, photos, signatures, receipts, history | Kept as the organization's business records for as long as the organization keeps its Handover account, and then for [RETENTION PERIOD AFTER ORGANIZATION CLOSURE]. The organization decides when to delete them. |
+| Borrowers without an account | For as long as the organization keeps the record. The organization can erase your name, contact details and signature when nothing is on loan to you; the loan and its dates stay without them. |
+| Early access requests | Until you ask us to delete them, or [RETENTION PERIOD FOR EARLY ACCESS REQUESTS]. |
 | Audit trail | Same as the organization's records. |
 | Server logs (including IP addresses) | [LOG RETENTION PERIOD, e.g. up to 90 days], unless needed to investigate a security incident. |
 | Invitations | Until accepted, revoked or expired, then kept with the organization's records. |
@@ -204,7 +215,7 @@ authorities as the law requires. To report a vulnerability, contact [SECURITY CO
 You can delete your account:
 
 - **In the app:** Profile > **Delete account**, then type `DELETE` to confirm.
-- **Without the app:** email [CONTACT EMAIL] from the address registered on your account, or follow
+- **Without the app:** email hassan@shsoftwaresolution.com from the address registered on your account, or follow
   the instructions at [ACCOUNT DELETION URL]. We may ask you to confirm the request from that
   address. We respond within [RESPONSE TIME, e.g. 30 days].
 
@@ -250,7 +261,7 @@ privacy laws), you may have the right to:
 - withdraw consent where processing is based on consent;
 - complain to a data protection authority.
 
-To use these rights, contact [CONTACT EMAIL]. For handover records held by an organization, we may
+To use these rights, contact hassan@shsoftwaresolution.com. For handover records held by an organization, we may
 pass your request to that organization, which decides on its own records. We will not discriminate
 against you for using your rights.
 
@@ -258,7 +269,7 @@ against you for using your rights.
 
 Handover is a workplace tool and is not directed to children. It is not intended for anyone under
 16, and we do not knowingly collect data from children under 13 (or the minimum age in your
-country). If you believe a child has created an account, contact [CONTACT EMAIL] and we will delete
+country). If you believe a child has created an account, contact hassan@shsoftwaresolution.com and we will delete
 it.
 
 ## 11. Changes to this policy
@@ -269,7 +280,7 @@ takes effect.
 
 ## 12. Contact
 
-[COMPANY LEGAL NAME]
+S&H Software Solution
 [COMPANY ADDRESS]
-Email: [CONTACT EMAIL]
+Email: hassan@shsoftwaresolution.com
 [DATA PROTECTION OFFICER OR EU/UK REPRESENTATIVE, IF REQUIRED]

@@ -35,7 +35,7 @@ step with the [privacy policy](PRIVACY_POLICY.md) and with what the build actual
 ### Deletion mechanism (applies to every data type below)
 
 In-app: Profile > **Delete account** (confirm by typing `DELETE`). Web: [ACCOUNT DELETION URL],
-request by email to [CONTACT EMAIL]. Effect: auth user soft-deleted (email and phone anonymised,
+request by email to hassan@shsoftwaresolution.com. Effect: auth user soft-deleted (email and phone anonymised,
 sign-in disabled); profile anonymised to "Deleted user" (email, phone, avatar removed); memberships
 removed; pending handovers cancelled or rejected; device tokens deleted. **Completed handover
 records, acknowledgements, photos, signatures and receipts are retained** as the organization's

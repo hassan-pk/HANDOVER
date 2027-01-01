@@ -2,7 +2,7 @@
 
 **Effective date:** [EFFECTIVE DATE]
 
-These terms are an agreement between you and [COMPANY LEGAL NAME], [COMPANY ADDRESS] ("we", "us")
+These terms are an agreement between you and S&H Software Solution, [COMPANY ADDRESS] ("we", "us")
 for the use of the Handover app and service ("Handover"). By creating an account or using Handover
 you agree to them. If you use Handover on behalf of an organization, you confirm you are allowed
 to accept these terms for it.
@@ -18,7 +18,7 @@ record, or decide disputes between users or organizations.
 
 - You must be at least 16 years old (or the age of digital consent in your country, if higher).
 - Give accurate information and keep your sign-in details secure. You are responsible for activity
-  under your account. Tell us at [CONTACT EMAIL] if you think your account has been misused.
+  under your account. Tell us at hassan@shsoftwaresolution.com if you think your account has been misused.
 - One person per account. Do not create accounts for other people or share an account.
 
 ## 3. Organizations and roles
@@ -76,7 +76,7 @@ features. If we discontinue the service, we will give organizations at least [NO
 ## 9. Ending your use
 
 You can stop using Handover at any time and delete your account in the app (Profile > Delete
-account) or by emailing [CONTACT EMAIL]. Deletion anonymises your profile; completed handover
+account) or by emailing hassan@shsoftwaresolution.com. Deletion anonymises your profile; completed handover
 records you took part in stay with the organization, showing "Deleted user", as explained in the
 [privacy policy](PRIVACY_POLICY.md#8-deleting-your-account). You must return items assigned to you,
 and a sole owner must transfer ownership of an organization with other members, before deleting the
@@ -110,4 +110,4 @@ courts.
 
 ## 13. Contact
 
-[COMPANY LEGAL NAME], [COMPANY ADDRESS], [CONTACT EMAIL]
+S&H Software Solution, [COMPANY ADDRESS], hassan@shsoftwaresolution.com

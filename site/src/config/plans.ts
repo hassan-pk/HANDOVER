@@ -25,13 +25,13 @@ export const plans: readonly Plan[] = [
     people: 3,
     price: { words: 'No cost', note: 'To try it with a few things' },
   },
-  { id: 'pro', name: 'Pro', items: 250, people: 10, price: { monthly: null, yearly: null } },
+  { id: 'pro', name: 'Pro', items: 250, people: 10, price: { monthly: '$28', yearly: null } },
   {
     id: 'business',
     name: 'Business',
     items: 5000,
     people: 250,
-    price: { monthly: null, yearly: null },
+    price: { monthly: '$35', yearly: null },
   },
   {
     id: 'enterprise',
