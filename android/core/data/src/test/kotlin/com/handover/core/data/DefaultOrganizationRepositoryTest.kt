@@ -191,6 +191,12 @@ class DefaultOrganizationRepositoryTest {
             Outcome.Success(PublicInvitation.Pending("Acme", MemberRole.Admin, "Sam", "a•••@b.co", Instant.parse("2026-12-18T00:00:00Z"))),
             repository.publicInvitationPreview("t"),
         )
+        // A server from before the two kinds of link does not say; a newer one does.
+        remote.publicPreview = Outcome.Success(
+            PublicInvitationDto("pending", "Acme", "admin", "Sam", "a•••@b.co", "2026-12-18T00:00:00+00:00", emailConfirmationRequired = true),
+        )
+        val shared = (repository.publicInvitationPreview("t") as Outcome.Success).value as PublicInvitation.Pending
+        assertTrue(shared.needsEmailConfirmation)
         for ((wire, expected) in listOf(
             "expired" to PublicInvitation.Expired,
             "accepted" to PublicInvitation.Accepted,

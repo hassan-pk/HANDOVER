@@ -55,12 +55,14 @@ import java.time.Instant
  * The invitation of a signed-out user (opened from an email link, a shared link or the Play
  * install referrer): name and password, and they are in. [onSignInInstead] goes to sign-in, with
  * the invited address when the server says it already has an account; [onDismiss] drops the
- * invitation (it cannot be used) and goes to sign-in.
+ * invitation (it cannot be used) and goes to sign-in. With a link that was shared by hand, the
+ * address is asked for too and [onConfirmationSent] goes on to "Check your email".
  */
 @Composable
 fun InviteSignupRoute(
     token: String,
     onSignInInstead: (email: String?) -> Unit,
+    onConfirmationSent: (email: String) -> Unit,
     onDismiss: () -> Unit,
     viewModel: InviteSignupViewModel = hiltViewModel(),
 ) {
@@ -72,8 +74,15 @@ fun InviteSignupRoute(
             onSignInInstead(it)
         }
     }
+    LaunchedEffect(uiState.confirmationSentTo) {
+        uiState.confirmationSentTo?.let {
+            viewModel.onConfirmationShown()
+            onConfirmationSent(it)
+        }
+    }
     InviteSignupScreen(
         uiState = uiState,
+        email = viewModel.email,
         fullName = viewModel.fullName,
         password = viewModel.password,
         onTogglePassword = viewModel::togglePasswordVisibility,
@@ -87,6 +96,7 @@ fun InviteSignupRoute(
 @Composable
 internal fun InviteSignupScreen(
     uiState: InviteSignupUiState,
+    email: TextFieldState,
     fullName: TextFieldState,
     password: TextFieldState,
     onTogglePassword: () -> Unit,
@@ -105,7 +115,7 @@ internal fun InviteSignupScreen(
             HoButton(stringResource(R.string.action_try_again), onRetry)
             HoButton(stringResource(R.string.signup_sign_in), onSignIn, style = HoButtonStyle.Text)
         }
-        invitation is PublicInvitation.Pending -> SignupForm(uiState, invitation, fullName, password, onTogglePassword, onJoin, onSignIn)
+        invitation is PublicInvitation.Pending -> SignupForm(uiState, invitation, email, fullName, password, onTogglePassword, onJoin, onSignIn)
         else -> {
             val (title, body) = when (invitation) {
                 PublicInvitation.Expired -> R.string.signup_expired_title to R.string.signup_expired_body
@@ -124,6 +134,7 @@ internal fun InviteSignupScreen(
 private fun SignupForm(
     uiState: InviteSignupUiState,
     invitation: PublicInvitation.Pending,
+    email: TextFieldState,
     fullName: TextFieldState,
     password: TextFieldState,
     onTogglePassword: () -> Unit,
@@ -131,18 +142,32 @@ private fun SignupForm(
     onSignIn: () -> Unit,
 ) {
     val role = stringResource(invitation.role.asRoleRes())
+    val confirmFirst = invitation.needsEmailConfirmation
     FormScreen(
         heading = stringResource(R.string.signup_title, invitation.organizationName),
-        subtitle = invitation.invitedByName?.let { stringResource(R.string.signup_subtitle_invited_by, it, role) }
-            ?: stringResource(R.string.signup_subtitle, role),
+        subtitle = invitation.invitedByName?.let {
+            stringResource(if (confirmFirst) R.string.signup_confirm_subtitle_invited_by else R.string.signup_subtitle_invited_by, it, role)
+        } ?: stringResource(if (confirmFirst) R.string.signup_confirm_subtitle else R.string.signup_subtitle, role),
         hero = { HeroThread(invitation.invitedByName ?: EXAMPLE_SENDER, fullName.text.toString(), ItemArt.Key) },
     ) {
         Column(verticalArrangement = Arrangement.spacedBy(Spacing.md)) {
-            HoValueField(
-                value = invitation.maskedEmail.orEmpty(),
-                label = stringResource(R.string.signup_email),
-                supportingText = stringResource(R.string.signup_email_hint),
-            )
+            if (confirmFirst) {
+                HoTextField(
+                    state = email,
+                    label = stringResource(R.string.signup_email),
+                    supportingText = invitation.maskedEmail?.let { stringResource(R.string.signup_confirm_email_hint, it) },
+                    error = uiState.emailError?.message(invitation.maskedEmail),
+                    enabled = !uiState.isSubmitting,
+                    keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Email, imeAction = ImeAction.Next, autoCorrectEnabled = false),
+                    modifier = Modifier.semantics { contentType = ContentType.EmailAddress + ContentType.Username },
+                )
+            } else {
+                HoValueField(
+                    value = invitation.maskedEmail.orEmpty(),
+                    label = stringResource(R.string.signup_email),
+                    supportingText = stringResource(R.string.signup_email_hint),
+                )
+            }
             HoTextField(
                 state = fullName,
                 label = stringResource(R.string.signup_name),
@@ -177,7 +202,7 @@ private fun SignupForm(
         }
         uiState.error?.let { MessageBanner(it.message()) }
         HoButton(
-            text = stringResource(R.string.signup_join, invitation.organizationName),
+            text = if (confirmFirst) stringResource(R.string.signup_create_account) else stringResource(R.string.signup_join, invitation.organizationName),
             onClick = onJoin,
             loading = uiState.isSubmitting,
         )
@@ -196,7 +221,9 @@ private fun SignupForm(
 }
 
 @Composable
-private fun SignupFieldError.message(): String = when (this) {
+private fun SignupFieldError.message(maskedEmail: String? = null): String = when (this) {
+    SignupFieldError.EmailInvalid -> stringResource(R.string.signup_error_email_invalid)
+    SignupFieldError.EmailNotInvited -> stringResource(R.string.signup_error_email_not_invited, maskedEmail.orEmpty())
     SignupFieldError.NameRequired -> stringResource(R.string.signup_error_name_required)
     SignupFieldError.NameTooLong -> stringResource(R.string.signup_error_name_too_long)
     SignupFieldError.PasswordTooShort -> stringResource(R.string.signup_error_password_too_short)
@@ -212,6 +239,25 @@ private fun InviteSignupPreview() = HandoverTheme {
             isLoading = false,
             invitation = PublicInvitation.Pending("Acme Ltd", MemberRole.Manager, "Sam Lee", "a•••@example.com", Instant.parse("2026-12-18T00:00:00Z")),
         ),
+        email = TextFieldState(),
+        fullName = TextFieldState(),
+        password = TextFieldState(),
+        onTogglePassword = {}, onJoin = {}, onRetry = {}, onSignIn = {}, onDismiss = {},
+    )
+}
+
+@Preview
+@Composable
+private fun InviteSignupSharedLinkPreview() = HandoverTheme {
+    InviteSignupScreen(
+        uiState = InviteSignupUiState(
+            token = "t",
+            isLoading = false,
+            invitation = PublicInvitation.Pending(
+                "Acme Ltd", MemberRole.Manager, "Sam Lee", "a•••@example.com", Instant.parse("2026-12-18T00:00:00Z"), needsEmailConfirmation = true,
+            ),
+        ),
+        email = TextFieldState(),
         fullName = TextFieldState(),
         password = TextFieldState(),
         onTogglePassword = {}, onJoin = {}, onRetry = {}, onSignIn = {}, onDismiss = {},

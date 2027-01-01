@@ -8,6 +8,10 @@
 # The only service-role write is the plan upgrade of the seeded organization (a manual grant, as
 # sales would do), so member/asset limits of the free plan do not interfere with the flows.
 #
+# It also installs the "mailbox" (public.e2e_mailbox): CI sends no invitation email, so the token that
+# only the email carries is recorded where the database hands it to send-invitation-email. Nothing else
+# has it, the inviter's API answer included, so reading it here stands for opening the invited inbox.
+#
 # Every run uses fresh e-mail addresses (RUN_ID suffix), so it can run again on the same stack.
 #
 # Usage: scripts/e2e/seed.sh            (needs `supabase start` running, curl and jq)
@@ -31,9 +35,39 @@ NEW_USER_EMAIL="$(email_for new)"
 # EXISTING has one (verify-backend.sh expects ACCOUNT_EXISTS for it).
 INVITE_SIGNUP_EMAIL="$(email_for signup)"
 EXISTING_INVITEE_EMAIL="$(email_for existing)"
+# Opens a link the inviter shared instead of the email (flow 17, second half).
+SHARED_INVITEE_EMAIL="$(email_for shared)"
 ORG_NAME="E2E Org $RUN_ID"
 NEW_ORG_NAME="Founder Org $RUN_ID"
 QR_ASSET_NAME="QR Laptop $RUN_ID"
+
+# As supabase_admin, who owns pg_net's queue. Readable with the local service-role key only.
+log "Installing the mailbox"
+docker exec -i "supabase_db_$(sed -n 's/^project_id *= *"\(.*\)"/\1/p' "$E2E_ROOT/supabase/config.toml")" \
+  psql -q -v ON_ERROR_STOP=1 -U supabase_admin -d postgres >/dev/null <<'SQL'
+set client_min_messages = warning;
+create table if not exists public.e2e_mailbox (
+  id             bigint generated always as identity primary key,
+  invitation_id  uuid not null,
+  token          text not null
+);
+alter table public.e2e_mailbox enable row level security;
+revoke all on public.e2e_mailbox from public, anon, authenticated;
+grant select on public.e2e_mailbox to service_role;
+create or replace function public.e2e_deliver() returns trigger
+language plpgsql security definer set search_path = '' as $$
+declare
+  mail jsonb := convert_from(new.body, 'UTF8')::jsonb;
+begin
+  insert into public.e2e_mailbox (invitation_id, token) values ((mail ->> 'invitation_id')::uuid, mail ->> 'token');
+  return new;
+end $$;
+revoke all on function public.e2e_deliver() from public, anon, authenticated;
+drop trigger if exists e2e_deliver on net.http_request_queue;
+create trigger e2e_deliver after insert on net.http_request_queue for each row
+  when (new.url like '%/send-invitation-email') execute function public.e2e_deliver();
+notify pgrst, 'reload schema';
+SQL
 
 log "Run $RUN_ID: creating users"
 create_user "$OWNER_EMAIL" "$PASSWORD" "Olivia Owner" >/dev/null
@@ -87,6 +121,7 @@ UI_INVITEE_EMAIL=$UI_INVITEE_EMAIL
 NEW_USER_EMAIL=$NEW_USER_EMAIL
 INVITE_SIGNUP_EMAIL=$INVITE_SIGNUP_EMAIL
 EXISTING_INVITEE_EMAIL=$EXISTING_INVITEE_EMAIL
+SHARED_INVITEE_EMAIL=$SHARED_INVITEE_EMAIL
 ORG_NAME=$ORG_NAME
 ORG_ID=$ORG_ID
 NEW_ORG_NAME=$NEW_ORG_NAME

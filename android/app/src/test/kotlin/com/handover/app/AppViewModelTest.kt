@@ -250,6 +250,20 @@ class AppViewModelTest {
     }
 
     @Test
+    fun `after signing up with a shared link the confirmation opens once and the invitation waits`() {
+        val vm = viewModel()
+        auth.session.value = SessionState.SignedOut
+        vm.onDeepLink(DeepLink.Invite("token-123"))
+        vm.onInviteConfirmationSent("ivy@example.com")
+        assertEquals("ivy@example.com", vm.inviteConfirmationEmail.value)
+        assertEquals(true, vm.isInviteSignInChosen.value)
+        assertEquals("ivy@example.com", vm.inviteSignInEmail.value)
+        vm.onInviteConfirmationOpened()
+        assertNull(vm.inviteConfirmationEmail.value)
+        assertEquals("token-123", vm.pendingInviteToken.value)
+    }
+
+    @Test
     fun `choosing sign-in keeps the invitation and remembers the invited address`() {
         val vm = viewModel()
         auth.session.value = SessionState.SignedOut

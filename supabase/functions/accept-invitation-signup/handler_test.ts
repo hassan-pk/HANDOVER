@@ -10,6 +10,7 @@ import {
   type ExistingUser,
   handle,
   normalizeName,
+  type SignUpResult,
   validatePassword,
 } from "./handler.ts";
 
@@ -36,19 +37,22 @@ function rule(fn: string, code: string): BackendError {
 function setup(opts: {
   check?: "ok" | "INVITATION_INVALID" | "INVITATION_EXPIRED" | "RATE_LIMITED" | "outage";
   existing?: ExistingUser | null | "missing";
+  /** What the database says about the token; undefined leaves the field out. */
+  provesInbox?: boolean | null;
+  signUp?: SignUpResult;
   create?: CreateUserResult;
   accept?: "ok" | "ALREADY_MEMBER" | "PLAN_LIMIT_REACHED" | "outage";
 } = {}) {
   const calls: string[] = [];
   const db = new FakeDb({}, {
-    invitation_signup_check: (args) => {
+    invitation_signup_context: (args) => {
       calls.push("check");
       assertEquals(args, { p_token: TOKEN });
       const mode = opts.check ?? "ok";
       if (mode === "outage") {
-        throw new BackendError("rpc invitation_signup_check: timeout", "57014");
+        throw new BackendError("rpc invitation_signup_context: timeout", "57014");
       }
-      if (mode !== "ok") throw rule("invitation_signup_check", mode);
+      if (mode !== "ok") throw rule("invitation_signup_context", mode);
       return {
         invitation_id: INVITATION,
         organization_id: ORG,
@@ -56,6 +60,7 @@ function setup(opts: {
         existing_user_id: opts.existing
           ? (opts.existing === "missing" ? OLD_USER : opts.existing.id)
           : null,
+        ...(opts.provesInbox === null ? {} : { proves_inbox: opts.provesInbox ?? true }),
       };
     },
     accept_invitation_for_user: (args) => {
@@ -83,6 +88,11 @@ function setup(opts: {
       calls.push(`confirm:${id}:${fullName}`);
       assertEquals(password, PASSWORD);
       return Promise.resolve({ ok: true, id });
+    },
+    signUp: (email, password, fullName) => {
+      calls.push(`signup:${email}:${fullName}`);
+      assertEquals(password, PASSWORD);
+      return Promise.resolve(opts.signUp ?? { ok: true, confirmed: false });
     },
   };
   const log = capturingLogger();
@@ -143,6 +153,70 @@ Deno.test("never-confirmed account: the token confirms it, the password is set, 
     `confirm:${OLD_USER}:Ivy Invitee`,
     `accept:${OLD_USER}`,
   ]);
+});
+
+Deno.test("copied link: only an ordinary sign-up, never a confirmed account or a membership", async () => {
+  // null: an answer without the field (a database without the migration) is not proof either.
+  for (const provesInbox of [false, null]) {
+    const { deps, calls, log } = setup({ provesInbox });
+    const res = await handle(post(VALID), deps);
+    assertEquals(res.status, 409);
+    assertEquals(await res.json(), {
+      error: {
+        code: "EMAIL_CONFIRMATION_REQUIRED",
+        message: "Confirm your email address first. Open the link we sent you, then sign in.",
+      },
+      // Older apps go on to sign in, and Supabase Auth tells them the same.
+      account_created: true,
+      email: "ivy@example.com",
+    });
+    assertEquals(calls, ["check", "signup:ivy@example.com:Ivy Invitee"]);
+    assertFalse(log.text().includes(TOKEN), "the token is never logged");
+    assertFalse(log.text().includes(PASSWORD), "the password is never logged");
+  }
+});
+
+Deno.test("copied link: a never-confirmed account is not taken over", async () => {
+  const { deps, calls } = setup({
+    provesInbox: false,
+    existing: { id: OLD_USER, confirmed: false, hasSignedIn: false },
+  });
+  const res = await handle(post(VALID), deps);
+  assertEquals((await res.json()).error.code, "EMAIL_CONFIRMATION_REQUIRED");
+  assertEquals(calls, ["check", `get:${OLD_USER}`, "signup:ivy@example.com:Ivy Invitee"]);
+});
+
+Deno.test("copied link: an existing account signs in to accept", async () => {
+  const { deps, calls } = setup({
+    provesInbox: false,
+    existing: { id: OLD_USER, confirmed: true, hasSignedIn: true },
+  });
+  const res = await handle(post(VALID), deps);
+  assertEquals(res.status, 409);
+  assertEquals((await res.json()).error.code, "ACCOUNT_EXISTS");
+  assertEquals(calls, ["check", `get:${OLD_USER}`]);
+});
+
+Deno.test("copied link: what Supabase Auth refuses", async () => {
+  for (
+    const [signUp, status, code] of [
+      [{ ok: false, reason: "exists" }, 409, "ACCOUNT_EXISTS"],
+      [{ ok: false, reason: "weak_password" }, 400, "WEAK_PASSWORD"],
+      [{ ok: false, reason: "rate_limited" }, 429, "RATE_LIMITED"],
+      [{ ok: false, reason: "other", message: "smtp" }, 500, "INTERNAL"],
+    ] as [SignUpResult, number, string][]
+  ) {
+    const { deps } = setup({ provesInbox: false, signUp });
+    const res = await handle(post(VALID), deps);
+    assertEquals(res.status, status);
+    assertEquals((await res.json()).error.code, code);
+  }
+});
+
+Deno.test("copied link: a project without email confirmation is reported in the log", async () => {
+  const { deps, log } = setup({ provesInbox: false, signUp: { ok: true, confirmed: true } });
+  await handle(post(VALID), deps);
+  assertEquals(log.text().includes("does not confirm email addresses"), true);
 });
 
 Deno.test("account row gone between the check and the lookup: a new account is created", async () => {

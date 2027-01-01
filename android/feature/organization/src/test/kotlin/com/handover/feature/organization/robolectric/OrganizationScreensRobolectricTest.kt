@@ -29,6 +29,7 @@ import com.handover.feature.organization.setup.OrganizationChoiceScreen
 import com.handover.feature.organization.setup.OrganizationCreatedScreen
 import com.handover.feature.organization.signup.InviteSignupScreen
 import com.handover.feature.organization.signup.InviteSignupUiState
+import com.handover.feature.organization.signup.SignupFieldError
 import java.time.Instant
 import org.junit.Test
 import org.junit.runner.RunWith
@@ -79,7 +80,7 @@ class OrganizationScreensRobolectricTest : ScreenTest() {
     fun signup() = draw("invite-signup") {
         InviteSignupScreen(
             InviteSignupUiState(token = "t", isLoading = false, invitation = PublicInvitation.Pending("Nordbau GmbH", MemberRole.Member, "Sara Haddad", "o•••@nordbau.example", later)),
-            TextFieldState("Omar Said"), TextFieldState("kiosk-tree"), {}, {}, {}, {}, {},
+            TextFieldState(), TextFieldState("Omar Said"), TextFieldState("kiosk-tree"), {}, {}, {}, {}, {},
         )
     }
 
@@ -103,7 +104,18 @@ class OrganizationScreensRobolectricTest : ScreenTest() {
     fun signupEmpty() = draw("invite-signup-empty") {
         InviteSignupScreen(
             InviteSignupUiState(token = "t", isLoading = false, invitation = PublicInvitation.Pending("Nordbau GmbH", MemberRole.Member, "Sara Haddad", "o•••@nordbau.example", later)),
-            TextFieldState(), TextFieldState(), {}, {}, {}, {}, {},
+            TextFieldState(), TextFieldState(), TextFieldState(), {}, {}, {}, {}, {},
+        )
+    }
+
+    @Test
+    fun signupSharedLink() = draw("invite-signup-shared-link") {
+        InviteSignupScreen(
+            InviteSignupUiState(
+                token = "t", isLoading = false, emailError = SignupFieldError.EmailNotInvited,
+                invitation = PublicInvitation.Pending("Nordbau GmbH", MemberRole.Member, "Sara Haddad", "o•••@nordbau.example", later, needsEmailConfirmation = true),
+            ),
+            TextFieldState("omar@example.com"), TextFieldState("Omar Said"), TextFieldState("kiosk-tree"), {}, {}, {}, {}, {},
         )
     }
 

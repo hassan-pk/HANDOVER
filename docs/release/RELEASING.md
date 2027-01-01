@@ -128,7 +128,9 @@ Set these in **Settings > Secrets and variables > Actions** of the repository.
 | `VERSION_CODE_OFFSET` | Variable (optional) | Integer added to the run number, default `0`. See [Versioning](#4-versioning). |
 
 If any of the four signing secrets is missing, the [release workflow](../../.github/workflows/release.yml)
-builds unsigned artifacts and every artifact name ends in `-unsigned`. Restrict who can push
+**fails on a tag** before it builds anything: what a tag publishes, `handover.apk` included, is what
+people install. Started by hand on a branch it publishes nothing, so there it goes on, builds unsigned
+artifacts, and every artifact name ends in `-unsigned`. Restrict who can push
 `v*` tags (Settings > Rules > Rulesets, tag rule) so only maintainers can produce signed builds.
 
 ## 4. Versioning

@@ -51,6 +51,7 @@ class InviteSignupScreenRobolectricTest {
             HandoverTheme {
                 InviteSignupScreen(
                     uiState = uiState,
+                    email = viewModel.email,
                     fullName = viewModel.fullName,
                     password = viewModel.password,
                     onTogglePassword = viewModel::togglePasswordVisibility,
@@ -87,6 +88,24 @@ class InviteSignupScreenRobolectricTest {
         assertEquals(Triple(token, "Ivy Invitee", "correct horse"), repository.signupCalls.single())
         assertEquals(listOf("alex@example.com" to "correct horse"), auth.signInCalls)
         assertNull(store.token.value)
+    }
+
+    @Test
+    fun aSharedLinkAsksForTheAddressAndSaysThatItIsConfirmed() {
+        repository.publicPreviewResult = Outcome.Success(
+            PublicInvitation.Pending(
+                "Acme", MemberRole.Manager, "Sam Lee", "a•••@example.com", Instant.parse("2027-01-01T00:00:00Z"), needsEmailConfirmation = true,
+            ),
+        )
+        show()
+        compose.onNodeWithText("Sam Lee invited you as a Manager. Create your account, then confirm your email address.").assertIsDisplayed()
+        compose.onNodeWithText("This invitation is for a•••@example.com. We’ll email you a link to confirm the address.").performScrollTo().assertIsDisplayed()
+        compose.onNode(hasSetTextAction() and hasText("Email")).performTextInput("sam@other.com")
+        compose.onNode(hasSetTextAction() and hasText("Your name")).performTextInput("Alex")
+        compose.onNode(hasSetTextAction() and hasText("Choose a password")).performTextInput("correct horse")
+        compose.onNodeWithText("Create account").performScrollTo().performClick()
+        compose.onNodeWithText("This invitation is for a•••@example.com. Use that address.").performScrollTo().assertIsDisplayed()
+        assertTrue(auth.signUpCalls.isEmpty())
     }
 
     @Test

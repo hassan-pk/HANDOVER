@@ -10,6 +10,22 @@ and this project aims to follow [Semantic Versioning](https://semver.org/spec/v2
 Work in progress towards 0.1.0. Milestones M0 to M5 and the Phase 2 and Phase 3 features are
 merged; the app is in device testing with optimized preview builds.
 
+### Security
+
+- **An inviter could create an account in someone else's name.** The link shown to the inviter was the
+  emailed one, and it was taken as proof of the invited inbox. Now they are two links. The emailed one still
+  joins in one step; with a shared one the person confirms their address first. Invitations that are
+  already out keep working, with that confirmation.
+- Only the owner can invite someone as an admin, or resend such an invitation. An admin could do it before.
+- Pending invitations end when their inviter is suspended, removed, demoted or leaves. Those that are already in
+  that state are revoked by the migration.
+- Joining an organization needs a confirmed email address.
+- Someone who was removed at the very moment they accepted a handover could end up holding the asset.
+- The time zone of an organization is checked by the database; a wrong one stopped every handover from
+  completing. Unusable ones become UTC.
+- Joining and inviting the same person again at the same time could fail with a deadlock.
+- A tag without signing keys no longer publishes an unsigned `handover.apk`; the release fails.
+
 ### Changed
 
 - **New design for the whole Android app:** cobalt, ink and coral colours, the Onest typeface, drawn
@@ -66,8 +82,8 @@ merged; the app is in device testing with optimized preview builds.
 - **Account deletion:** soft delete that anonymizes the person and keeps the ledger; blocked while
   the person holds assets or is the sole owner of an organization with other members.
 - **Email invitations:** server-side invitation email (`send-invitation-email`, Resend), public
-  `/invite/<token>` landing page, one-step join for new users (`accept-invitation-signup`, no
-  confirmation email), resend with a fresh token, App Links and Play Install Referrer support.
+  `/invite/<token>` landing page, one-step join for new users from the emailed link
+  (`accept-invitation-signup`, no confirmation email), resend with a fresh token, App Links and Play Install Referrer support.
 - **Motion system:** spring tokens derived from damping ratio and stiffness, shared transitions,
   press feedback; reduced-motion support.
 - **Testing:** Robolectric suite; Android E2E workflow running instrumented tests and 18 Maestro

@@ -90,6 +90,8 @@ data class PublicInvitationDto(
     @SerialName("invited_by_name") val invitedByName: String? = null,
     @SerialName("email_masked") val emailMasked: String? = null,
     @SerialName("expires_at") val expiresAt: String? = null,
+    /** True for a link that was shared by hand instead of emailed. Absent on older servers. */
+    @SerialName("email_confirmation_required") val emailConfirmationRequired: Boolean? = null,
 )
 
 /** What the `accept-invitation-signup` Edge Function answered (docs/api/team.md). */

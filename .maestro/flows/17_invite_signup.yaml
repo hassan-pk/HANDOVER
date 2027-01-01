@@ -1,7 +1,12 @@
-# One-step onboarding of an invited person WITHOUT an account: the app is opened with the
-# invitation link while signed out (fresh install state), shows the invitation with the invited
-# address, takes a name and a password, and lands in the organization. No confirmation email:
-# accept-invitation-signup creates the account already confirmed and joins it in one request.
+# Onboarding of invited people WITHOUT an account, signed out (fresh install state).
+#
+# 1. The link from the invitation EMAIL: the app shows the invitation with the invited address, takes a
+#    name and a password, and lands in the organization. No confirmation email: that link proves the
+#    inbox, so accept-invitation-signup creates the account already confirmed and joins it in one request.
+# 2. A link the inviter SHARED: it proves nothing about the inbox, so the app also asks for the address
+#    and refuses another one, creates an ordinary account and sends the person to their email. Before the
+#    confirmation they cannot sign in; after it they can, and the waiting invitation is accepted.
+#
 # (The email's https://<web>/invite/<token> App Link opens the same screen as handover://invite;
 # the emulator cannot verify the App Link, so the flow opens the app's own scheme.)
 appId: com.handover.app.debug
@@ -24,7 +29,7 @@ tags: [organization, invite]
       - extendedWaitUntil:
           visible: "Skip"
           timeout: 45000
-- openLink: "handover://invite/${output.inviteToken}"
+- openLink: "handover://invite/${output.emailedToken}"
 - extendedWaitUntil:
     visible: "You.re invited to join ${ORG_NAME}"
     timeout: 60000
@@ -51,4 +56,96 @@ tags: [organization, invite]
     file: ../scripts/assert_member.js
     env:
       EMAIL: ${INVITE_SIGNUP_EMAIL}
+      ROLE: member
+
+# ── 2. A shared link ──
+- runScript:
+    file: ../scripts/create_invite_token.js
+    env:
+      EMAIL: ${SHARED_INVITEE_EMAIL}
+- retry:
+    maxRetries: 2
+    commands:
+      - launchApp:
+          clearState: true
+      - runFlow:
+          when:
+            visible: ".*isn.t responding"
+          commands:
+            - tapOn: "Wait"
+      - extendedWaitUntil:
+          visible: "Skip"
+          timeout: 45000
+- openLink: "handover://invite/${output.inviteToken}"
+- extendedWaitUntil:
+    visible: "You.re invited to join ${ORG_NAME}"
+    timeout: 60000
+- assertVisible: "Olivia Owner invited you as a Member. Create your account, then confirm your email address."
+- assertVisible: "This invitation is for e•••@example.com. We.ll email you a link to confirm the address."
+- assertNotVisible: "Join ${ORG_NAME}"
+- tapOn: "Email"
+- inputText: "x@example.org"
+- hideKeyboard
+- tapOn: "Your name"
+- inputText: "Shay Shared"
+- hideKeyboard
+- tapOn: "Choose a password"
+- inputText: ${PASSWORD}
+- hideKeyboard
+- scrollUntilVisible:
+    element: "Create account"
+    direction: DOWN
+    timeout: 10000
+- tapOn: "Create account"
+# Another address is refused before anything is sent.
+- scrollUntilVisible:
+    element: "This invitation is for e•••@example.com. Use that address."
+    direction: UP
+    timeout: 10000
+- takeScreenshot: 17_shared_link_other_address
+- tapOn: "x@example.org"
+- eraseText: 40
+- inputText: ${SHARED_INVITEE_EMAIL}
+- hideKeyboard
+- scrollUntilVisible:
+    element: "Create account"
+    direction: DOWN
+    timeout: 10000
+- tapOn: "Create account"
+- extendedWaitUntil:
+    visible: "Check your email"
+    timeout: 30000
+- takeScreenshot: 17_shared_link_check_email
+- scrollUntilVisible:
+    element: "Back to sign in"
+- tapOn: "Back to sign in"
+# The address is filled in; without the confirmation it does not open.
+- extendedWaitUntil:
+    visible: ${SHARED_INVITEE_EMAIL}
+    timeout: 15000
+- tapOn: "Password"
+- inputText: ${PASSWORD}
+- hideKeyboard
+- scrollUntilVisible:
+    element: "Sign in"
+- tapOn: "Sign in"
+- extendedWaitUntil:
+    visible: "Confirm your email address first.*"
+    timeout: 30000
+# Fails if the account had been created already confirmed.
+- runScript:
+    file: ../scripts/confirm_user.js
+    env:
+      EMAIL: ${SHARED_INVITEE_EMAIL}
+- scrollUntilVisible:
+    element: "Sign in"
+- tapOn: "Sign in"
+- extendedWaitUntil:
+    visible: "Profile"
+    timeout: 90000
+- takeScreenshot: 17_shared_link_main_shell
+- runScript:
+    file: ../scripts/assert_member.js
+    env:
+      EMAIL: ${SHARED_INVITEE_EMAIL}
       ROLE: member

@@ -2,7 +2,10 @@
 // classification kept in a pure function so it can be unit-tested.
 
 import type { SupabaseClient } from "@supabase/supabase-js";
-import type { AuthAdmin, CreateUserResult } from "./handler.ts";
+import type { AuthAdmin, CreateUserResult, SignUpResult } from "./handler.ts";
+
+/** Where the confirmation email's link leads: the app (also in supabase/config.toml). */
+export const AUTH_REDIRECT = "handover://auth-callback";
 
 interface AuthErrorLike {
   code?: unknown;
@@ -25,7 +28,10 @@ export function classifyAuthError(error: AuthErrorLike): CreateUserResult {
   return { ok: false, reason: "other", message: code || message || "unknown" };
 }
 
-export function supabaseAuthAdmin(client: SupabaseClient): AuthAdmin {
+export function supabaseAuthAdmin(
+  client: SupabaseClient,
+  publicClient: () => SupabaseClient,
+): AuthAdmin {
   return {
     async createUser(email, password, fullName) {
       const { data, error } = await client.auth.admin.createUser({
@@ -54,6 +60,19 @@ export function supabaseAuthAdmin(client: SupabaseClient): AuthAdmin {
       });
       if (error || !data?.user) return classifyAuthError(error ?? { message: "no user returned" });
       return { ok: true, id: data.user.id };
+    },
+    async signUp(email, password, fullName): Promise<SignUpResult> {
+      const { data, error } = await publicClient().auth.signUp({
+        email,
+        password,
+        options: { data: { full_name: fullName }, emailRedirectTo: AUTH_REDIRECT },
+      });
+      if (error) {
+        if (error.status === 429) return { ok: false, reason: "rate_limited" };
+        const problem = classifyAuthError(error);
+        return problem.ok ? { ok: true, confirmed: false } : problem;
+      }
+      return { ok: true, confirmed: Boolean(data.session) };
     },
   };
 }

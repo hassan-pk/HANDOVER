@@ -113,6 +113,7 @@ internal fun PublicInvitationDto.toModel(): PublicInvitation = when (status) {
                 invitedByName = invitedByName?.takeIf { it.isNotBlank() },
                 maskedEmail = emailMasked,
                 expiresAt = parseTimestamp(expires),
+                needsEmailConfirmation = emailConfirmationRequired ?: false,
             )
         }
     }

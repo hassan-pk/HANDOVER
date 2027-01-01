@@ -3,8 +3,9 @@ name: Release
 # Builds the release AAB and APK. Runs on version tags (v1.2.3) and on demand.
 # Versioning: versionName = tag without the leading "v" (or the manual input),
 # versionCode = github.run_number + vars.VERSION_CODE_OFFSET (default 0).
-# Signing uses the HANDOVER_KEYSTORE_* secrets; without them the build is unsigned
-# and every artifact name ends in "-unsigned". See docs/release/RELEASING.md.
+# Signing uses the HANDOVER_KEYSTORE_* secrets. Without them a tag fails before anything is
+# built: people install what it publishes. A run on demand publishes nothing, so it goes on
+# unsigned, and every artifact name ends in "-unsigned". See docs/release/RELEASING.md.
 
 on:
   push:
@@ -84,6 +85,10 @@ jobs:
           KEY_PASSWORD: ${{ secrets.HANDOVER_KEY_PASSWORD }}
         run: |
           if [[ -z "${KEYSTORE_BASE64}" || -z "${KEYSTORE_PASSWORD}" || -z "${KEY_ALIAS}" || -z "${KEY_PASSWORD}" ]]; then
+            if [[ "${GITHUB_REF_TYPE}" == "tag" ]]; then
+              echo "::error::Signing secrets are missing; a tag release must be signed. Nothing was built or published."
+              exit 1
+            fi
             echo "::warning::Signing secrets are missing; building UNSIGNED artifacts."
             echo "ARTIFACT_SUFFIX=-unsigned" >> "$GITHUB_ENV"
             exit 0
@@ -114,6 +119,7 @@ jobs:
           cp "$(ls app/build/outputs/apk/release/*.apk | head -n 1)" "${out}/${name}.apk"
           cp app/build/outputs/mapping/release/mapping.txt "${out}/${name}-mapping.txt"
           if [[ -z "${ARTIFACT_SUFFIX}" ]]; then
+            # Fails the job when the APK is not signed, whatever the reason.
             "${ANDROID_HOME}/build-tools/$(ls "${ANDROID_HOME}/build-tools" | sort -V | tail -n 1)/apksigner" verify --print-certs "${out}/${name}.apk" | grep -i "SHA-256 digest"
           fi
           ls -l "${out}"
@@ -135,6 +141,11 @@ jobs:
           DIST: ${{ steps.collect.outputs.dir }}
           NAME: ${{ steps.collect.outputs.name }}
         run: |
+          # The steps above already refuse this; an unsigned APK must never become handover.apk.
+          if [[ "${NAME}" == *-unsigned ]]; then
+            echo "::error::Not publishing: the APK is not signed."
+            exit 1
+          fi
           prerelease=""
           if [[ "${GITHUB_REF_NAME}" == *-* ]]; then prerelease="--prerelease"; fi
           # Also attached as handover.apk: the stable name behind

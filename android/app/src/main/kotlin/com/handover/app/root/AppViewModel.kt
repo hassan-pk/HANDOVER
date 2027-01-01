@@ -104,6 +104,9 @@ class AppViewModel @Inject constructor(
     val isInviteSignInChosen: StateFlow<Boolean> = savedStateHandle.getStateFlow(KEY_INVITE_SIGN_IN, false)
     val inviteSignInEmail: StateFlow<String?> = savedStateHandle.getStateFlow(KEY_INVITE_SIGN_IN_EMAIL, null)
 
+    /** An invitee signed up with a shared link and now has to confirm this address: "Check your email" opens once. */
+    val inviteConfirmationEmail: StateFlow<String?> = savedStateHandle.getStateFlow(KEY_INVITE_CONFIRMATION_EMAIL, null)
+
     /** An asset QR token from an opened link, waiting for the main screen (after sign-in if needed). */
     val pendingAssetToken: StateFlow<String?> = savedStateHandle.getStateFlow(KEY_ASSET_TOKEN, null)
 
@@ -288,6 +291,16 @@ class AppViewModel @Inject constructor(
         savedStateHandle[KEY_INVITE_SIGN_IN] = true
     }
 
+    /** The invitation stays pending while the person confirms the address; it is accepted after sign-in. */
+    fun onInviteConfirmationSent(email: String) {
+        savedStateHandle[KEY_INVITE_CONFIRMATION_EMAIL] = email
+        onInviteSignIn(email)
+    }
+
+    fun onInviteConfirmationOpened() {
+        savedStateHandle[KEY_INVITE_CONFIRMATION_EMAIL] = null
+    }
+
     /** Back from sign-in to the invitation's sign-up. */
     fun onBackToInviteSignup() {
         savedStateHandle[KEY_INVITE_SIGN_IN] = false
@@ -312,6 +325,7 @@ class AppViewModel @Inject constructor(
     private companion object {
         const val KEY_INVITE_SIGN_IN = "invite_sign_in"
         const val KEY_INVITE_SIGN_IN_EMAIL = "invite_sign_in_email"
+        const val KEY_INVITE_CONFIRMATION_EMAIL = "invite_confirmation_email"
         const val KEY_ASSET_TOKEN = "pending_asset_token"
         const val KEY_HANDOVER_ID = "pending_handover_id"
         const val KEY_PASSWORD_RECOVERY = "password_recovery"

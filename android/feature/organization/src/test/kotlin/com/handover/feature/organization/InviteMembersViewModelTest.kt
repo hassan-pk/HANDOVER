@@ -12,6 +12,7 @@ import com.handover.core.model.Department
 import com.handover.core.model.InvitationEmailStatus
 import com.handover.core.model.InviteLinkConfig
 import com.handover.core.model.MemberRole
+import com.handover.core.model.Membership
 import com.handover.core.model.PendingInvitation
 import com.handover.core.testing.FakeClock
 import com.handover.core.testing.MainDispatcherRule
@@ -67,6 +68,29 @@ class InviteMembersViewModelTest {
             assertEquals(MemberRole.Admin, awaitItem().role)
             vm.selectRole(MemberRole.Owner)
             expectNoEvents()
+        }
+    }
+
+    @Test
+    fun `an admin is not offered to invite or resend an admin`() = runTest {
+        repository.memberships.value = listOf(
+            Membership("m1", "org-1", "Acme", "UTC", MemberRole.Admin, null, Instant.EPOCH),
+        )
+        repository.invitations.value = listOf(
+            invitation("a", "2026-12-18T00:00:00Z"),
+            invitation("b", "2026-12-18T00:00:00Z").copy(role = MemberRole.Admin),
+        )
+        val vm = viewModel()
+        vm.uiState.test {
+            vm.selectRole(MemberRole.Admin)
+            vm.email.setTextAndPlaceCursorAtEnd("alex@example.com")
+            val state = expectMostRecentItem()
+            assertEquals(listOf(MemberRole.Member, MemberRole.Manager), state.roles)
+            assertEquals(MemberRole.Member, state.role)
+            assertEquals(listOf(true, false), state.pending.map { it.canResend })
+            vm.invite()
+            assertEquals(MemberRole.Member, repository.createInvitationCalls.single()[2])
+            cancelAndIgnoreRemainingEvents()
         }
     }
 

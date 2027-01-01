@@ -78,7 +78,8 @@ interface OrganizationRepository {
 
     /**
      * Creates an already-confirmed account for the invited address and joins the organization
-     * (`accept-invitation-signup`). Does not sign in: the caller signs in with the returned email.
+     * (`accept-invitation-signup`). For the link of the invitation email only: with a shared link
+     * ([PublicInvitation.Pending.needsEmailConfirmation]) the person signs up as everybody does. Does not sign in: the caller signs in with the returned email.
      * [InvitationSignup.AccountExists] means the address already has an account.
      */
     suspend fun signUpWithInvitation(token: String, fullName: String, password: String): Outcome<InvitationSignup>

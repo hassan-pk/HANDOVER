@@ -57,6 +57,8 @@ data class SentInvitation(
 data class InviteMembersUiState(
     val organizationName: String = "",
     val role: MemberRole = MemberRole.Member,
+    /** Only the owner grants admin; the server refuses it from an admin. */
+    val canInviteAdmins: Boolean = true,
     val departmentId: String? = null,
     val departments: List<Department> = emptyList(),
     val emailError: InviteEmailError? = null,
@@ -69,7 +71,7 @@ data class InviteMembersUiState(
     val toShare: InvitationToShare? = null,
     val sent: SentInvitation? = null,
 ) {
-    val roles: List<MemberRole> get() = InvitableRoles
+    val roles: List<MemberRole> get() = if (canInviteAdmins) InvitableRoles else InvitableRoles - MemberRole.Admin
 }
 
 /** Invitations cannot grant ownership (the server rejects it too). */
@@ -103,10 +105,15 @@ class InviteMembersViewModel @Inject constructor(
         busy,
         organizationRepository.observeDepartments(organizationId),
         organizationRepository.observePendingInvitations(organizationId),
-    ) { form, (revoking, resending), departments, invitations ->
+        organizationRepository.observeMemberships(),
+    ) { form, (revoking, resending), departments, invitations, memberships ->
+        // Right after creating an organization its membership is not stored yet: that person is the owner.
+        val canInviteAdmins = memberships.firstOrNull { it.organizationId == organizationId }?.role != MemberRole.Admin
         val now = clock.now()
         val departmentNames = departments.associate { it.id to it.name }
         form.copy(
+            canInviteAdmins = canInviteAdmins,
+            role = form.role.takeIf { it != MemberRole.Admin || canInviteAdmins } ?: MemberRole.Member,
             departments = departments,
             // A department archived since it was picked is dropped from the selection.
             departmentId = form.departmentId?.takeIf { it in departmentNames },
@@ -122,7 +129,8 @@ class InviteMembersViewModel @Inject constructor(
                     isExpired = it.expiresAt <= now,
                     isRevoking = it.id in revoking,
                     isResending = it.id in resending,
-                    canResend = it.emailQueuedAt?.let { queued -> !now.isBefore(queued.plusSeconds(RESEND_INTERVAL_SECONDS)) } ?: true,
+                    canResend = (it.role != MemberRole.Admin || canInviteAdmins) &&
+                        it.emailQueuedAt?.let { queued -> !now.isBefore(queued.plusSeconds(RESEND_INTERVAL_SECONDS)) } ?: true,
                 )
             },
         )
@@ -161,9 +169,11 @@ class InviteMembersViewModel @Inject constructor(
         if (emailError != null) return
 
         val state = form.value
+        // As shown: an admin who had picked Admin sees Member once the app knows their own role.
+        val role = if (uiState.value.canInviteAdmins) state.role else uiState.value.role
         form.update { it.copy(isInviting = true) }
         viewModelScope.launch {
-            val result = organizationRepository.createInvitation(organizationId, email, state.role, state.departmentId)
+            val result = organizationRepository.createInvitation(organizationId, email, role, state.departmentId)
             when (result) {
                 is Outcome.Success -> {
                     this@InviteMembersViewModel.email.clearText()

@@ -14,6 +14,8 @@ insert into auth.users (id, email, raw_user_meta_data) values
   ('00000000-0000-0000-0000-0000000001d4', 'dave@example.com',  '{"full_name":"Dave"}'),
   ('00000000-0000-0000-0000-0000000001e5', 'erin@example.com',  '{"full_name":"Erin"}'),
   ('00000000-0000-0000-0000-0000000001f6', 'zed@example.com',   '{"full_name":"Zed Other"}');
+-- Everybody here has confirmed their address (16_invitation_security tests those who have not).
+update auth.users set email_confirmed_at = now();
 
 -- Another organization (owned by Zed) for cross-tenant checks.
 insert into public.organizations (id, name, created_by)

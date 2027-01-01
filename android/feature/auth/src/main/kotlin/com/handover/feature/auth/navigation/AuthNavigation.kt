@@ -1,9 +1,11 @@
 package com.handover.feature.auth.navigation
 
+import androidx.activity.compose.BackHandler
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.navigation.compose.NavHost
 import androidx.navigation.compose.composable
+import androidx.navigation.toRoute
 import com.handover.core.designsystem.motion.sharedAxisEnter
 import com.handover.core.designsystem.motion.sharedAxisExit
 import com.handover.core.designsystem.theme.HandoverTheme
@@ -29,7 +31,8 @@ import kotlinx.serialization.Serializable
  * [prefillEmail] fills the sign-in email (an invitee whose address already has an account).
  * [onBackToInvite] is set while an invitation is waiting: it returns to the invitation's sign-up.
  * [openRegister] opens "Create your account" once, on top of sign-in (a first-time user coming from
- * the introduction); [onRegisterOpened] tells that it happened.
+ * the introduction); [onRegisterOpened] tells that it happened. [confirmEmail] opens "Check your email"
+ * in the same way, for an address that an invitee has just signed up with.
  */
 @Composable
 fun AuthFlow(
@@ -38,6 +41,8 @@ fun AuthFlow(
     onBackToInvite: (() -> Unit)? = null,
     openRegister: Boolean = false,
     onRegisterOpened: () -> Unit = {},
+    confirmEmail: String? = null,
+    onConfirmEmailOpened: () -> Unit = {},
 ) {
     val navigator = rememberNavigator()
     val motion = HandoverTheme.motion
@@ -45,6 +50,12 @@ fun AuthFlow(
         if (openRegister) {
             navigator.controller.navigate(RegisterDestination)
             onRegisterOpened()
+        }
+    }
+    LaunchedEffect(confirmEmail) {
+        if (confirmEmail != null) {
+            navigator.controller.navigate(ConfirmEmailDestination(confirmEmail))
+            onConfirmEmailOpened()
         }
     }
     NavHost(
@@ -78,9 +89,13 @@ fun AuthFlow(
         composable<ForgotPasswordDestination> {
             ForgotPasswordRoute(onBack = navigator::back)
         }
-        composable<ConfirmEmailDestination> {
+        composable<ConfirmEmailDestination> { entry ->
+            val isAfterSignUp = !entry.toRoute<ConfirmEmailDestination>().fromSignIn
+            // The sign-up form with the mistyped address is the invitation's own, or the screen underneath.
+            val onBack = if (isAfterSignUp && onBackToInvite != null) onBackToInvite else navigator::back
+            BackHandler(enabled = isAfterSignUp && onBackToInvite != null, onBack = onBack)
             ConfirmEmailRoute(
-                onBack = navigator::back,
+                onBack = onBack,
                 onBackToSignIn = { navigator.controller.popBackStack(LoginDestination, inclusive = false) },
             )
         }

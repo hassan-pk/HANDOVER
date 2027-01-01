@@ -55,6 +55,7 @@ fun HandoverRoot(viewModel: AppViewModel) {
     val authLinkError by viewModel.authLinkError.collectAsStateWithLifecycle()
     val inviteSignIn by viewModel.isInviteSignInChosen.collectAsStateWithLifecycle()
     val inviteSignInEmail by viewModel.inviteSignInEmail.collectAsStateWithLifecycle()
+    val inviteConfirmationEmail by viewModel.inviteConfirmationEmail.collectAsStateWithLifecycle()
 
     // "Get started" leads a first-time user to creating an account rather than to "Welcome back".
     var openRegister by rememberSaveable { mutableStateOf(false) }
@@ -82,6 +83,7 @@ fun HandoverRoot(viewModel: AppViewModel) {
                     InviteSignupRoute(
                         token = token,
                         onSignInInstead = viewModel::onInviteSignIn,
+                        onConfirmationSent = viewModel::onInviteConfirmationSent,
                         onDismiss = viewModel::onInviteTokenConsumed,
                         viewModel = hiltViewModel(key = "invite-signup-$token"),
                     )
@@ -92,6 +94,8 @@ fun HandoverRoot(viewModel: AppViewModel) {
                     onBackToInvite = if (screen.inviteToken != null) viewModel::onBackToInviteSignup else null,
                     openRegister = openRegister && screen.inviteToken == null,
                     onRegisterOpened = { openRegister = false },
+                    confirmEmail = inviteConfirmationEmail,
+                    onConfirmEmailOpened = viewModel::onInviteConfirmationOpened,
                 )
                 RootPart.OtherAccount -> (screen.state as? RootState.OtherAccount)?.let {
                     OtherAccountScreen(it.unsentRecords, it.unfinished, isSettlingAccount, viewModel::useOtherAccount, viewModel::deleteOtherAccountData)

@@ -64,11 +64,12 @@ class SupabaseOrganizationRemoteDataSourceTest {
         val remote = remote {
             jsonResponse(
                 HttpStatusCode.OK,
-                """{"status":"pending","organization_name":"Acme","role":"manager","invited_by_name":"Sam","email_masked":"a•••@x.io","expires_at":"2026-12-19T10:00:00+00:00"}""",
+                """{"status":"pending","organization_name":"Acme","role":"manager","invited_by_name":"Sam","email_masked":"a•••@x.io","expires_at":"2026-12-19T10:00:00+00:00","email_confirmation_required":true}""",
             )
         }
         val result = remote.publicInvitationPreview(token)
         assertEquals("Acme", (result as Outcome.Success).value.organizationName)
+        assertEquals(true, result.value.emailConfirmationRequired)
         val request = requests.single()
         assertTrue(request.url.encodedPath.endsWith("/rest/v1/rpc/invitation_public_preview"))
         assertEquals(token, request.bodyJson()["p_token"]?.jsonPrimitive?.content)

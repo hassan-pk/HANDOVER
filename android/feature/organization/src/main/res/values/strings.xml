@@ -66,6 +66,13 @@
     <string name="signup_subtitle">You’re invited as %1$s. Choose a password and you’re in.</string>
     <string name="signup_email">Email</string>
     <string name="signup_email_hint">The address your invitation was sent to.</string>
+    <!-- With a link that was shared by hand: the address is confirmed by email first. -->
+    <string name="signup_confirm_subtitle_invited_by">%1$s invited you as %2$s. Create your account, then confirm your email address.</string>
+    <string name="signup_confirm_subtitle">You’re invited as %1$s. Create your account, then confirm your email address.</string>
+    <string name="signup_confirm_email_hint">This invitation is for %1$s. We’ll email you a link to confirm the address.</string>
+    <string name="signup_create_account">Create account</string>
+    <string name="signup_error_email_invalid">Enter a valid email address.</string>
+    <string name="signup_error_email_not_invited">This invitation is for %1$s. Use that address.</string>
     <string name="signup_name">Your name</string>
     <string name="signup_password">Choose a password</string>
     <string name="signup_password_hint">At least 8 characters.</string>
@@ -100,7 +107,7 @@
     <string name="invite_sent_title">Invitation sent to %1$s</string>
     <string name="invite_resent_title">Invitation sent again to %1$s</string>
     <string name="invite_sent_not_emailed_title">Couldn’t email %1$s</string>
-    <string name="invite_sent_body">We’re emailing them a link to join. You can also share it yourself.</string>
+    <string name="invite_sent_body">We’re emailing them a link to join. You can also share it yourself; they’ll confirm their email address first.</string>
     <string name="invite_sent_emailed_body">We emailed them a link to join. You can also share it yourself.</string>
     <string name="invite_sent_not_configured_body">Invitation emails aren’t set up yet. Share the link yourself.</string>
     <string name="invite_sent_failed_body">Sending the email failed. Share the link yourself, or resend it later.</string>

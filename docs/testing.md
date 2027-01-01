@@ -88,14 +88,25 @@ database). Sending through Resend itself is covered by the Deno tests with a fak
 (`supabase/functions/send-invitation-email/*_test.ts`); a real delivery is a manual check after
 deployment (docs/ops/email.md §5).
 
+**The mailbox.** An invitation has two tokens: one for the inviter to share and one that only the email
+carries ([api/team.md](api/team.md)). No API returns the second one, and CI sends no email, so `seed.sh`
+installs `public.e2e_mailbox`: a trigger on pg_net's queue records the token on its way to
+`send-invitation-email`. Only the local service-role key can read it. Reading it stands for opening the
+invited inbox. It exists in the local stack only and is not a migration; it stays empty unless
+`serve-functions.sh` has run.
+
 Backend checks added for invitations (`build/e2e/backend-junit.xml`):
 
 | Check | Proves |
 |---|---|
-| `invitation_email_not_configured` | `create_invitation` returns `email_status: queued`; the function records `not_configured` / `RESEND_NOT_CONFIGURED`; no row of `net._http_response` or `audit_logs` contains the token |
-| `invitation_public_preview_anon` | the anon key previews the invitation: organization, masked address, no `email` key |
+| `invitation_email_not_configured` | `create_invitation` returns `email_status: queued`; the function records `not_configured` / `RESEND_NOT_CONFIGURED`; the emailed token differs from the inviter's, and no row of `net._http_response` or `audit_logs` contains either |
+| `invitation_public_preview_anon` | the anon key previews the invitation: organization, masked address, no `email` key; only the emailed link answers `email_confirmation_required: false` |
 | `invitation_resend_rate_limited` | resending right after creating is refused with `RATE_LIMITED` |
-| `accept_invitation_signup` | `accept-invitation-signup` creates a confirmed account for a new address (sign-in works at once, no confirmation email) and joins it; for an address with an account it answers `409 ACCOUNT_EXISTS` | `verify-backend.sh` proves the wiring: it completes and rejects handovers
+| `accept_invitation_signup` | with the **emailed** token, `accept-invitation-signup` creates a confirmed account for a new address (sign-in works at once, no confirmation email) and joins it; for an address with an account both links answer `409 ACCOUNT_EXISTS` |
+| `invitation_inviter_token_proves_nothing` | with the token the **inviter** received: `409 EMAIL_CONFIRMATION_REQUIRED`, the account is unconfirmed, sign-in is refused, nobody joined and the invitation is still pending |
+| `invitation_shared_link_join` | the same link joins after the real confirmation email (read from Mailpit) was opened; a second attempt with another password did not change the waiting account's password |
+
+For receipts, `verify-backend.sh` proves the wiring: it completes and rejects handovers
 through the RPCs and waits for `receipt_path` / `receipt_sha256` to appear, with no manual call to
 the function, then checks the stored PDF's SHA-256. If it fails, `pg_net-responses.txt` (last
 `net._http_response` rows) and `functions-serve.log` in `e2e-logs` show why.
@@ -114,7 +125,8 @@ passes every business rule:
 | joiner | Auth admin API | no organization (flow 03 joins by link) |
 | tz | Auth admin API | no organization (flow 16) |
 | new | **the app** (flow 01) | signs up in the app, confirmed by the flow |
-| signup | **the app** (flow 17) | invited by the owner; signs up from the invitation in the app (no account before) |
+| signup | **the app** (flow 17) | invited by the owner; signs up from the emailed link in the app (no account before) |
+| shared | **the app** (flow 17) | the same with a shared link; confirmed by the flow |
 | existing | Auth admin API | no organization; invited by `verify-backend.sh`, which expects `ACCOUNT_EXISTS` |
 
 The seeded organization gets a manual `business` plan grant (service role, as sales would do), so the
@@ -166,7 +178,7 @@ free plan's 3-member limit does not interfere. The owner also creates `QR Laptop
 | `13_member_permissions` | a member sees assets but no "Add asset", no Edit / More actions, no "Invite people" | member `create_asset`, direct insert and `create_invitation` are refused |
 | `15_accessibility_labels` | the main actions expose their label to accessibility services ("Add asset") | — |
 | `16_timezone_default` | an organization can be created with the time zone the form pre-fills | — |
-| `17_invite_signup` | fresh install state, signed out: `handover://invite/<token>` shows "You’re invited to join <org>" with the masked invited address; name + password → "Join <org>" → main shell, with no confirmation email | invitee is an active member with the invited role |
+| `17_invite_signup` | fresh install state, signed out. Emailed link: "You’re invited to join <org>" with the masked invited address; name + password → "Join <org>" → main shell, with no confirmation email. Shared link: also asks for the address and refuses another one → "Create account" → "Check your email"; sign-in is refused until the address is confirmed (admin API), then the waiting invitation is accepted → main shell | both are active members with the invited role; the second account was unconfirmed |
 
 **QR scanning with the camera** cannot be automated on an emulator (its camera cannot see a printed
 label). It is reported as NOT RUN; flow 05 covers everything after the decode (the QR content is the
@@ -195,9 +207,9 @@ Prerequisites: Docker, the Supabase CLI, JDK 21, the Android SDK with an emulato
 
 ```bash
 supabase start                                  # from the repository root
-scripts/e2e/serve-functions.sh                  # optional: only receipts/delete-account need it
+scripts/e2e/serve-functions.sh                  # needed by receipts, delete-account, invitations (flow 17)
 scripts/e2e/seed.sh                             # writes build/e2e/seed.env
-scripts/e2e/verify-backend.sh                   # optional: receipts + delete-account checks
+scripts/e2e/verify-backend.sh                   # optional: receipts, delete-account, invitation checks
 
 # Build against the local stack (an emulator reaches the host as 10.0.2.2)
 cd android

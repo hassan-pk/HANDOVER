@@ -1,12 +1,19 @@
-// accept-invitation-signup: one-step onboarding for an invited person without an account.
+// accept-invitation-signup: onboarding for an invited person without an account.
 // POST {token, password, full_name} (no sign-in; deployed with --no-verify-jwt). See
 // docs/api/team.md#sign-up-with-an-invitation.
 //
-// The invitation token was delivered to the invited inbox, so holding it proves ownership of that
-// address: the account is created already confirmed (no confirmation email) and the invitation is
-// accepted for it in the same request. The app then signs in with the email and password.
+// An invitation has two tokens. The one in the invitation email exists nowhere else, so holding it
+// proves ownership of the address: the account is created already confirmed (no confirmation email)
+// and the invitation is accepted for it in the same request. The app then signs in with the email and
+// password. The other one is the link the inviter can copy. It proves nothing about the inbox, so
+// with it this function does no more than anybody can do with Supabase Auth: an ordinary sign-up,
+// whose account is unusable until the person opens the confirmation email.
 //
-// Flow: validate input → invitation_signup_check (valid token, rate limit, existing account?) →
+// Flow: validate input → invitation_signup_context (valid token, rate limit, existing account? from
+// the inbox?) → a copied link: ordinary sign-up → 409 EMAIL_CONFIRMATION_REQUIRED (`account_created:
+//   true`, `email`): versions of the app that do not know the code try to sign in and show Supabase
+//   Auth's own "confirm your email address first";
+// an emailed link:
 //   no account: create it (Auth admin API, email_confirm) — the auth trigger creates the profile;
 //   an account that was never confirmed and never signed in: set the password and confirm it (the
 //     token proves the inbox, exactly like the confirmation link that never arrived);
@@ -15,7 +22,7 @@
 //
 // Errors are `{error: {code, message}}`: INVITATION_INVALID (400; unknown, revoked or used tokens
 // are not told apart), INVITATION_EXPIRED (410), RATE_LIMITED (429), VALIDATION_FAILED /
-// WEAK_PASSWORD (400), ACCOUNT_EXISTS (409, with `email`), a business rule of accept_invitation
+// WEAK_PASSWORD (400), ACCOUNT_EXISTS and EMAIL_CONFIRMATION_REQUIRED (409, with `email`), a business rule of accept_invitation
 // such as PLAN_LIMIT_REACHED (409, with `account_created: true` and `email`), INTERNAL (500).
 // Tokens and passwords are never logged.
 
@@ -35,6 +42,15 @@ export type CreateUserResult =
   | { ok: true; id: string }
   | { ok: false; reason: "exists" | "weak_password" | "other"; message?: string };
 
+export type SignUpResult =
+  /** `confirmed`: Supabase Auth did not ask for a confirmation, which means that it is switched off. */
+  | { ok: true; confirmed: boolean }
+  | {
+    ok: false;
+    reason: "exists" | "weak_password" | "rate_limited" | "other";
+    message?: string;
+  };
+
 export interface ExistingUser {
   id: string;
   confirmed: boolean;
@@ -47,6 +63,11 @@ export interface AuthAdmin {
   getUser(id: string): Promise<ExistingUser | null>;
   /** Sets the password and confirms the address of a never-confirmed account. */
   confirmWithPassword(id: string, password: string, fullName: string): Promise<CreateUserResult>;
+  /**
+   * The ordinary, public sign-up: sends the confirmation email. For an address that waits for its
+   * confirmation it sends the email again and leaves the account, and its password, as they are.
+   */
+  signUp(email: string, password: string, fullName: string): Promise<SignUpResult>;
 }
 
 export interface Deps {
@@ -60,6 +81,8 @@ interface SignupCheck {
   organization_id: string;
   email: string;
   existing_user_id: string | null;
+  /** Only the token of the invitation email does. */
+  proves_inbox: boolean;
 }
 
 export function validatePassword(password: unknown): string | null {
@@ -112,7 +135,7 @@ export async function handle(req: Request, deps: Deps): Promise<Response> {
   // ── The invitation (and the rate limit) ──
   let check: SignupCheck;
   try {
-    check = await deps.db.rpc("invitation_signup_check", { p_token: token }) as SignupCheck;
+    check = await deps.db.rpc("invitation_signup_context", { p_token: token }) as SignupCheck;
   } catch (e) {
     const code = ruleCode(e);
     if (code === "INVITATION_INVALID") return INVALID();
@@ -135,6 +158,51 @@ export async function handle(req: Request, deps: Deps): Promise<Response> {
       },
       email: check.email,
     }, 409);
+
+  async function signUpUnconfirmed(): Promise<Response> {
+    let result: SignUpResult;
+    try {
+      if (check.existing_user_id) {
+        const existing = await deps.auth.getUser(check.existing_user_id);
+        if (existing && (existing.confirmed || existing.hasSignedIn)) {
+          log("info", "account exists");
+          return accountExists();
+        }
+      }
+      // Never the admin API here: whoever holds a copied link may not touch an existing account.
+      result = await deps.auth.signUp(check.email, password, fullName as string);
+    } catch (e) {
+      log("error", "sign-up failed", { error: errorMessage(e) });
+      return errorResponse(500, "INTERNAL", "Could not create your account. Try again.");
+    }
+    if (!result.ok) {
+      if (result.reason === "exists") return accountExists();
+      if (result.reason === "weak_password") {
+        return errorResponse(400, "WEAK_PASSWORD", result.message || "Choose a stronger password.");
+      }
+      if (result.reason === "rate_limited") {
+        return errorResponse(429, "RATE_LIMITED", "Too many attempts. Try again in a minute.");
+      }
+      log("error", "sign-up failed", { error: result.message ?? "unknown" });
+      return errorResponse(500, "INTERNAL", "Could not create your account. Try again.");
+    }
+    if (result.confirmed) {
+      log("error", "Supabase Auth does not confirm email addresses; turn it on");
+    }
+    log("info", "signed up with a copied link, waiting for the email confirmation");
+    return json({
+      error: {
+        code: "EMAIL_CONFIRMATION_REQUIRED",
+        message: "Confirm your email address first. Open the link we sent you, then sign in.",
+      },
+      account_created: true,
+      email: check.email,
+    }, 409);
+  }
+
+  // ── A link that was not delivered to the inbox ──
+  // Compared with true: an answer without the field must not count as proof.
+  if (check.proves_inbox !== true) return await signUpUnconfirmed();
 
   // ── The account ──
   let created: CreateUserResult;

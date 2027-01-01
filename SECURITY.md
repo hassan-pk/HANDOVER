@@ -52,12 +52,24 @@ Areas of particular interest:
   token prediction, enumeration or information leaks on resolution are in scope.
 - **Storage.** Buckets are private and paths are scoped by organization. Unauthorized access to
   photos, signatures or receipts, or overwriting insert-only objects, is in scope.
+- **Invitations and accounts.** Only the link in the invitation email proves that someone reads the
+  invited inbox. Any way for an inviter, or anyone else who was given a copied link, to get a confirmed
+  account for an address that is not theirs, to join with an unconfirmed one, or to grant a role they may
+  not grant ([docs/api/team.md](docs/api/team.md)).
 - **Secrets.** The app must ship only the Supabase anon key. Any exposure of service-role keys or
   other server secrets is in scope.
 
-Note that many of these components are planned rather than built (see the
-[roadmap](README.md#roadmap)); reports about the current tenancy schema, RLS policies and audit
-trail in [supabase/migrations](supabase/migrations) are the most relevant today.
+- **Handover Desk.** Signing links for people without an account (single use, 14 days, only their hash is
+  stored), and any way to end or fake custody without the record saying so
+  ([docs/desk.md](docs/desk.md)).
+
+All of these are built, except that the Android app does not receive push yet (see the
+[roadmap](README.md#roadmap)). The rules live in [supabase/migrations](supabase/migrations) and their
+tests in [supabase/tests](supabase/tests).
+
+Known limit: as with every email sign-up, anybody can register an address that is not theirs. The account
+stays unusable until the confirmation email is opened, so a person who confirms an account they did not
+create should set a new password with "Forgot password".
 
 Out of scope: vulnerabilities in third-party services themselves (Supabase, Google, GitHub) that
 should be reported to those vendors, denial-of-service through volume, and findings that require a

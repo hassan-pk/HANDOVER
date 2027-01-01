@@ -72,7 +72,23 @@ sealed interface PublicInvitation {
         val invitedByName: String?,
         val maskedEmail: String?,
         val expiresAt: Instant,
-    ) : PublicInvitation
+        /**
+         * The link was shared by hand, so it does not show that the person reads the invited inbox: a new
+         * account is an ordinary one, and its address is confirmed by email before it can join.
+         */
+        val needsEmailConfirmation: Boolean = false,
+    ) : PublicInvitation {
+        /**
+         * False when [email] is certainly not the invited address: another first character or another
+         * domain than [maskedEmail]. Only the server knows the rest.
+         */
+        fun mayBeFor(email: String): Boolean {
+            val masked = maskedEmail ?: return true
+            val address = email.trim()
+            return address.take(1).equals(masked.take(1), ignoreCase = true) &&
+                address.substringAfterLast('@').equals(masked.substringAfterLast('@'), ignoreCase = true)
+        }
+    }
 
     data object Expired : PublicInvitation
     data object Accepted : PublicInvitation

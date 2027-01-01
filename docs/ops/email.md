@@ -7,9 +7,17 @@ Handover sends two kinds of email:
 | **Invitations** ("Sam invited you to join Acme") | the `send-invitation-email` Edge Function, through the **Resend HTTP API** | a Resend API key and a verified sending domain, four function secrets, two Vault secrets |
 | **Sign-up confirmation, password reset** | **Supabase Auth** | custom SMTP (Resend SMTP) — the built-in mailer does not deliver to real users |
 
-Invited people never need a confirmation email: the invitation link proves they own the address,
-so `accept-invitation-signup` creates their account already confirmed. People who sign up on their
-own (without an invitation) and anyone resetting a password do need Auth's emails.
+People who open the link **in the invitation email** need no confirmation email: that link exists
+nowhere else, so it proves they own the address, and `accept-invitation-signup` creates their account
+already confirmed. Everybody else needs Auth's emails: people who open a link that was **copied and
+shared** (the inviter has it too, so it proves nothing about the inbox), people who sign up on their
+own, and anyone resetting a password. **While invitation emails are not set up, every invitation is a
+shared link**, so sign-up confirmation (section 6) has to work for new people to join.
+
+> **Keep "Confirm email" switched on** (Supabase › Authentication › Sign In / Providers › Email), and
+> leave "Allow unverified email sign-ins" off. With confirmation off, Supabase Auth accepts any address
+> anybody types, with or without an invitation, and a shared link would be enough to join in someone
+> else's name.
 
 Nothing here is configured by the code: until these steps are done, invitations are still created
 (and can be shared as a link from the app or the dashboard), and each pending invitation shows
@@ -71,6 +79,12 @@ Without these two secrets invitations are recorded as `not_configured` /
 
 ## 4. Deploy the functions
 
+When updating a project from before migration `20270101000001_invitation_security.sql`, apply the
+migration first and deploy `accept-invitation-signup` right after. In between nothing is open: the old
+function works for emailed links and answers "This invitation is not valid" for shared ones. The new
+function needs the migration. `accept-invitation-signup` also uses `SUPABASE_ANON_KEY`, which Supabase
+provides to every function.
+
 ```bash
 supabase functions deploy send-invitation-email --no-verify-jwt --project-ref <project-ref>
 supabase functions deploy accept-invitation-signup --no-verify-jwt --project-ref <project-ref>
@@ -79,7 +93,8 @@ supabase functions deploy accept-invitation-signup --no-verify-jwt --project-ref
 Both authenticate callers themselves (`verify_jwt = false` in `supabase/config.toml`):
 `send-invitation-email` accepts only the webhook secret or the service-role key;
 `accept-invitation-signup` is called by people who have no session yet and is guarded by the
-invitation token (checked by the database, at most 10 attempts an hour per invitation).
+invitation token (checked by the database, at most 10 attempts an hour per invitation). Only the token
+from the invitation email makes it create a confirmed account.
 
 ## 5. Check it
 

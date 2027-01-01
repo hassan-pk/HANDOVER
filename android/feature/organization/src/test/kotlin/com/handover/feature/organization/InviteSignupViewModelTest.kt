@@ -8,6 +8,7 @@ import com.handover.core.common.result.Outcome
 import com.handover.core.common.result.RuleCode
 import com.handover.core.data.auth.AccountDeletedNotice
 import com.handover.core.model.InvitationSignup
+import com.handover.core.model.MemberRole
 import com.handover.core.model.PublicInvitation
 import com.handover.core.testing.MainDispatcherRule
 import com.handover.core.testing.data.FakeAuthRepository
@@ -15,6 +16,7 @@ import com.handover.core.testing.data.FakeOrganizationRepository
 import com.handover.core.testing.data.FakePendingInviteStore
 import com.handover.feature.organization.signup.InviteSignupViewModel
 import com.handover.feature.organization.signup.SignupFieldError
+import java.time.Instant
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNull
@@ -159,6 +161,89 @@ class InviteSignupViewModelTest {
         assertFalse(vm.uiState.value.isPasswordVisible)
         vm.togglePasswordVisibility()
         assertTrue(vm.uiState.value.isPasswordVisible)
+    }
+
+    private fun sharedLink() {
+        repository.publicPreviewResult = Outcome.Success(
+            PublicInvitation.Pending(
+                "Acme", MemberRole.Member, "Sam Lee", "a•••@example.com", Instant.parse("2027-01-01T00:00:00Z"), needsEmailConfirmation = true,
+            ),
+        )
+    }
+
+    @Test
+    fun `with a shared link the person signs up normally and confirms the address`() {
+        sharedLink()
+        val vm = viewModel()
+        vm.fill()
+        vm.email.setTextAndPlaceCursorAtEnd(" Alex@example.com ")
+        vm.join()
+        assertEquals(listOf(Triple("Ivy Invitee", "Alex@example.com", "correct horse")), auth.signUpCalls)
+        // The server is not asked to create a confirmed account, and nobody is signed in.
+        assertTrue(repository.signupCalls.isEmpty())
+        assertTrue(auth.signInCalls.isEmpty())
+        assertEquals("Alex@example.com", vm.uiState.value.confirmationSentTo)
+        assertFalse(vm.uiState.value.isSubmitting)
+        // Accepted once they are signed in.
+        assertEquals(token, store.token.value)
+        vm.onConfirmationShown()
+        assertNull(vm.uiState.value.confirmationSentTo)
+
+        // Back, because the address was wrong: the invitation is looked up again, the password is gone.
+        vm.load(token)
+        assertEquals(2, repository.publicPreviewCalls.size)
+        assertEquals("Ivy Invitee", vm.fullName.text.toString())
+        assertEquals(" Alex@example.com ", vm.email.text.toString())
+        assertEquals("", vm.password.text.toString())
+    }
+
+    @Test
+    fun `with a shared link the address is checked before anything is sent`() {
+        sharedLink()
+        val vm = viewModel()
+        vm.fill()
+        vm.join()
+        assertEquals(SignupFieldError.EmailInvalid, vm.uiState.value.emailError)
+        listOf("alex@example.org", "sam@example.com").forEach { other ->
+            vm.email.setTextAndPlaceCursorAtEnd(other)
+            vm.join()
+            assertEquals(other, SignupFieldError.EmailNotInvited, vm.uiState.value.emailError)
+        }
+        assertTrue(auth.signUpCalls.isEmpty())
+    }
+
+    @Test
+    fun `with a shared link an address that has an account goes to sign in`() {
+        sharedLink()
+        auth.signUpResult = Outcome.Failure(AppError.Auth(AuthFailure.UserAlreadyExists))
+        val vm = viewModel()
+        vm.fill()
+        vm.email.setTextAndPlaceCursorAtEnd("alex@example.com")
+        vm.join()
+        assertEquals("alex@example.com", vm.uiState.value.existingAccountEmail)
+        assertNull(vm.uiState.value.error)
+    }
+
+    @Test
+    fun `with a shared link a failed sign-up is explained and the form stays`() {
+        sharedLink()
+        auth.signUpResult = Outcome.Failure(AppError.Auth(AuthFailure.RateLimited))
+        val vm = viewModel()
+        vm.fill()
+        vm.email.setTextAndPlaceCursorAtEnd("alex@example.com")
+        vm.join()
+        assertEquals(AppError.Auth(AuthFailure.RateLimited), vm.uiState.value.error)
+        assertEquals("correct horse", vm.password.text.toString())
+        assertNull(vm.uiState.value.confirmationSentTo)
+    }
+
+    @Test
+    fun `the emailed link never asks for the address`() {
+        val vm = viewModel()
+        vm.fill()
+        vm.join()
+        assertNull(vm.uiState.value.emailError)
+        assertTrue(auth.signUpCalls.isEmpty())
     }
 
     /** Types into a field the way the keyboard does: the edit is applied, then observers hear of it. */
