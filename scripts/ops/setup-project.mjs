@@ -7,7 +7,8 @@
 // Without --apply it only says what it would do. It refuses a project in another region and one that
 // already has Handover data, so it can never be pointed at the live project by mistake. Running it
 // again continues where it stopped. With --db <postgres url> only the database steps run, through psql
-// (for trying it on a local database).
+// (for trying it on a local database). The Supabase CLI asks for a person's consent before it deploys
+// functions; where it cannot ask, pass --yes once the owner has agreed.
 import { execFileSync } from 'node:child_process';
 import { randomBytes } from 'node:crypto';
 import { readdirSync, readFileSync } from 'node:fs';
@@ -21,6 +22,7 @@ const { values: opt } = parseArgs({
     web: { type: 'string' },
     db: { type: 'string' },
     apply: { type: 'boolean', default: false },
+    yes: { type: 'boolean', default: false },
   },
 });
 const root = fileURLToPath(new URL('../../', import.meta.url));
@@ -121,8 +123,8 @@ ${Object.entries(values).map(([name, value]) => `select vault.create_secret(${li
 
   for (const name of FUNCTIONS) {
     await step(`function ${name}`, () => {
-      const args = ['functions', 'deploy', name, '--project-ref', opt.ref, '--use-api', '--import-map', 'supabase/functions/deno.json'];
-      execFileSync('supabase', OWN_AUTH.has(name) ? [...args, '--no-verify-jwt'] : args, { cwd: root, stdio: ['ignore', 'ignore', 'inherit'] });
+      const args = ['functions', 'deploy', name, '--project-ref', opt.ref, '--use-api', '--import-map', 'supabase/functions/deno.json', ...(opt.yes ? ['--yes'] : [])];
+      execFileSync('supabase', OWN_AUTH.has(name) ? [...args, '--no-verify-jwt'] : args, { cwd: root, stdio: ['ignore', 'inherit', 'inherit'] });
     });
   }
 }
