@@ -1,4 +1,4 @@
-import { act, screen, within } from '@testing-library/react';
+import { act, screen, within, waitFor } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { renderDesk } from '../../../test/renderDesk';
 import LoansPage from './LoansPage';
@@ -105,8 +105,11 @@ describe('LoansPage', () => {
     await user.click(within(dialog).getByRole('button', { name: 'Book it' }));
     await screen.findByText(/^GoPro .* is booked for/);
     expect((await load()).loans).toHaveLength(before + 1);
-    expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
-    expect(screen.getByRole('region', { name: 'Chosen loan' })).toHaveTextContent(/GoPro/);
+    // The message comes first; the dialog closes and the page moves on right after it.
+    await waitFor(() => expect(screen.queryByRole('dialog')).not.toBeInTheDocument());
+    await waitFor(() =>
+      expect(screen.getByRole('region', { name: 'Chosen loan' })).toHaveTextContent(/GoPro/),
+    );
   });
 
   it('says that a damaged item does not go back into stock', async () => {
