@@ -40,19 +40,31 @@ export function utcOffset(date: Date, zone: string): string {
   return `${sign}${pad(Math.floor(abs / 60))}:${pad(abs % 60)}`;
 }
 
-/**
- * Formats a timestamp in the organisation's zone, with the zone named so the reader never has to
- * guess: `11 Dec 2026, 14:05:09 Asia/Karachi (UTC+05:00)`.
- */
-export function formatTimestamp(iso: string, zone: string | null | undefined): string {
+/** A moment in the organisation's zone, with the zone named so the reader never has to guess. */
+export interface TimestampParts {
+  /** `11 Dec 2026, 14:05:09` */
+  when: string;
+  /** `Asia/Karachi (UTC+05:00)`; empty if the time is unreadable. */
+  zone: string;
+}
+
+export function timestampParts(iso: string, zone: string | null | undefined): TimestampParts {
   const date = new Date(iso);
-  if (Number.isNaN(date.getTime())) return "Unknown time";
+  if (Number.isNaN(date.getTime())) return { when: "Unknown time", zone: "" };
   const tz = resolveTimeZone(zone);
   const p = zonedParts(date, tz);
-  const base = `${p.day} ${MONTHS[p.month - 1]} ${p.year}, ${pad(p.hour)}:${pad(p.minute)}:${
-    pad(p.second)
-  }`;
-  return `${base} ${tz} (UTC${utcOffset(date, tz)})`;
+  return {
+    when: `${p.day} ${MONTHS[p.month - 1]} ${p.year}, ${pad(p.hour)}:${pad(p.minute)}:${
+      pad(p.second)
+    }`,
+    zone: `${tz} (UTC${utcOffset(date, tz)})`,
+  };
+}
+
+/** The same on one line: `11 Dec 2026, 14:05:09 Asia/Karachi (UTC+05:00)`. */
+export function formatTimestamp(iso: string, zone: string | null | undefined): string {
+  const t = timestampParts(iso, zone);
+  return t.zone ? `${t.when} ${t.zone}` : t.when;
 }
 
 interface ZonedParts {
@@ -121,7 +133,7 @@ export function statusLabel(s: string): string {
 export function decisionLabel(d: AckDecision): string {
   return ({
     confirmed: "Confirmed",
-    accepted_with_discrepancies: "Accepted with discrepancies",
+    accepted_with_discrepancies: "Accepted with problems",
     rejected: "Rejected",
   } as const)[d] ?? titleCase(d);
 }
@@ -153,14 +165,17 @@ export function partyRoleLine(p: ReceiptParty): string {
   return p.jobTitle ?? role ?? "Member";
 }
 
-/** "Dell / Latitude 5440", "Dell", or "Not recorded". */
-export function brandModel(brand: string | null, model: string | null): string {
-  const parts = [brand, model].filter((v): v is string => !!v && v.trim() !== "");
-  return parts.length ? parts.join(" / ") : "Not recorded";
+/** "Dell Latitude 5440", "Dell", or null when neither is recorded. */
+export function brandModel(brand: string | null, model: string | null): string | null {
+  const parts = [brand, model].map((v) => v?.trim()).filter((v) => !!v);
+  return parts.length ? parts.join(" ") : null;
 }
 
-export function orDash(v: string | null | undefined): string {
-  return v && v.trim() !== "" ? v : "Not recorded";
+/** Up to two letters for the circle that stands for a person; empty if the name has none. */
+export function initials(name: string): string {
+  const words = name.split(/[\s-]+/).filter((w) => /^\p{L}/u.test(w));
+  const picked = words.length > 1 ? [words[0], words[words.length - 1]] : words;
+  return picked.map((w) => [...w][0].toUpperCase()).join("");
 }
 
 function titleCase(s: string): string {

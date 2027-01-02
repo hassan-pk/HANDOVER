@@ -1,10 +1,50 @@
 import { assert, assertEquals, assertNotEquals } from "@std/assert";
-import { PDFDocument } from "pdf-lib";
+import { decodePDFRawStream, PDFDocument, PDFRawStream } from "pdf-lib";
 import type { ReceiptData } from "./model.ts";
-import { CREATOR, PRODUCER, rejectionMessage, render } from "./render.ts";
+import {
+  CREATOR,
+  normalise,
+  PRODUCER,
+  readableOnWhite,
+  rejectionMessage,
+  render,
+} from "./render.ts";
 import { sampleImages, sampleReceipt, solidPng } from "./sample.ts";
 
 const decoder = new TextDecoder("latin1");
+
+/** The text of each page in the order it is written, read back through the fonts' own tables. */
+async function pageTexts(bytes: Uint8Array): Promise<string[]> {
+  const doc = await PDFDocument.load(bytes, { updateMetadata: false });
+  const streams = doc.context.enumerateIndirectObjects().map(([, o]) => o)
+    .filter((o): o is PDFRawStream => o instanceof PDFRawStream)
+    .filter((o) => !o.dict.toString().includes("/Image"))
+    .map((o) => decoder.decode(decodePDFRawStream(o).decode()));
+  // Regular is written before bold.
+  const maps = streams.filter((s) => s.includes("beginbfchar")).map((s) =>
+    new Map(
+      [...s.matchAll(/^<(\w{4})> <(\w{4})>$/gm)].map((
+        m,
+      ) => [m[1], String.fromCharCode(parseInt(m[2], 16))]),
+    )
+  );
+  return streams.filter((s) => s.includes("BT\n")).map((s) =>
+    [...s.matchAll(/\/F([12]) [\d.]+ Tf\n[^\n]+\n<(\w*)> Tj/g)].map((m) =>
+      (m[2].match(/.{4}/g) ?? []).map((c) => maps[Number(m[1]) - 1].get(c)).join("")
+    ).join("\n")
+  );
+}
+
+/** A handover with nothing unusual: the case that must stay on one page. */
+function ordinarySample(): ReceiptData {
+  const base = sampleReceipt();
+  return sampleReceipt({
+    acknowledgements: base.acknowledgements.map((a) => ({ ...a, decision: "confirmed" as const })),
+    accessories: base.accessories.map((a) => ({ ...a, presentAtReceipt: true })),
+    discrepancies: [],
+    photos: [],
+  });
+}
 
 function rejectedSample(): ReceiptData {
   const base = sampleReceipt();
@@ -142,18 +182,117 @@ Deno.test("rejected variant renders without a receipt number", async () => {
   assert(doc.getPageCount() >= 1);
 });
 
-Deno.test("non-Latin text is sanitised instead of throwing", async () => {
+Deno.test("Latin, Polish, Turkish and Cyrillic names are printed as written", async () => {
+  const base = sampleReceipt();
+  const names = ["Łódź Żółć", "Ğüneş İşçi", "Jürgen Groß", "Ирина Щербакова", "Ґанна Їжак"];
+  for (const name of names) {
+    const [text] = await pageTexts(
+      await render(sampleReceipt({ receiver: { ...base.receiver, name } })),
+    );
+    assert(text.includes(`\n${name}\n`), `${name} missing in:\n${text}`);
+    assert(!text.includes("An empty box"));
+  }
+});
+
+Deno.test("text in other scripts is boxed and explained, and kept behind the boxes", async () => {
   const base = sampleReceipt();
   const data = sampleReceipt({
     organization: { ...base.organization, name: "北京物流 Łódź Ősz" },
-    asset: { ...base.asset, name: "Ноутбук 💻 ‘quoted’ – dash", serialNumber: "\u0007SN​1" },
+    asset: { ...base.asset, name: "Ноутбук 💻 ‘quoted’ – dash", serialNumber: "\u0007SN\u200B1" },
     sender: { ...base.sender, name: "محمد علی" },
-    handover: { ...base.handover, notes: "Tab\there\r\nnew line — ok … ✓" },
+    receiver: { ...base.receiver, name: "\uD800 broken" },
+    handover: { ...base.handover, notes: "Tab\there\r\nnew line — ok … ✓ e\u0301" },
   });
   const bytes = await render(data, sampleImages());
   const doc = await PDFDocument.load(bytes, { updateMetadata: false });
-  // CJK becomes "?", Ł has no decomposition so becomes "?", ź → z, Ő → O.
-  assertEquals(doc.getAuthor(), "???? ?ódz Osz");
+  assertEquals(doc.getAuthor(), "北京物流 Łódź Ősz");
+  const text = (await pageTexts(bytes)).join("\n");
+  assert(text.includes("\uFFFD\uFFFD\uFFFD\uFFFD Łódź Ősz"));
+  assert(text.includes("Serial number: SN1"));
+  assert(text.includes("new line — ok … ✓ é"));
+  assert(text.includes("An empty box stands for a character"));
+});
+
+Deno.test("normalise joins accents and removes control characters but not line breaks", () => {
+  assertEquals(normalise("e\u0301\u0007\r\nb\tc"), "é\nb c");
+});
+
+Deno.test("an ordinary handover with both signatures fits on one page, in reading order", async () => {
+  const pages = await pageTexts(await render(ordinarySample(), sampleImages()));
+  assertEquals(pages.length, 1);
+  const order = [
+    "Handover receipt",
+    "Receipt number HO-2026-000123",
+    "On record",
+    "Given by",
+    "Ayesha Khan",
+    "Laptop - Dell Latitude 5440",
+    "Received by",
+    "Bilal Ahmed",
+    "Completed",
+    "Asia/Karachi (UTC+05:00)",
+    "Condition",
+    "Accessories",
+    "Confirmations",
+    "Decision: Confirmed",
+    "Verify: the SHA-256 of this file",
+  ];
+  let at = 0;
+  for (const part of order) {
+    const found = pages[0].indexOf(part, at);
+    assert(found >= 0, `"${part}" missing or out of order`);
+    at = found;
+  }
+});
+
+Deno.test("no heading is left alone at the end of a page, whatever comes before it", async () => {
+  const headings = new Set([
+    "Condition",
+    "Handover notes",
+    "Problems (1)",
+    "Accessories",
+    "Photos",
+    "Confirmations",
+  ]);
+  const base = sampleReceipt();
+  for (let n = 1; n <= 30; n++) {
+    const accessories = Array.from({ length: n }, (_, i) => ({
+      ...base.accessories[0],
+      name: `Part ${i}`,
+    }));
+    const pages = await pageTexts(await render(sampleReceipt({ accessories }), sampleImages()));
+    for (const page of pages) {
+      const body = page.split("\nGenerated by Handover")[0].split("\n");
+      assert(!headings.has(body[body.length - 1]), `${n}: ends with ${body[body.length - 1]}`);
+    }
+  }
+});
+
+Deno.test("rows with nothing recorded are left out", async () => {
+  const base = ordinarySample();
+  const [text] = await pageTexts(
+    await render({
+      ...base,
+      location: null,
+      asset: { ...base.asset, brand: null, model: null, serialNumber: null },
+      sender: { ...base.sender, department: null },
+    }),
+  );
+  for (const gone of ["Not recorded", "No department", "Serial number", "Location"]) {
+    assert(!text.includes(gone), gone);
+  }
+});
+
+Deno.test("photos that are not printed are mentioned", async () => {
+  const text = (await pageTexts(await render(sampleReceipt(), {}))).join("\n");
+  assert(text.includes("None of the 3 photos could be printed here."));
+});
+
+Deno.test("brand colours are darkened until they are readable on white", () => {
+  assertEquals(readableOnWhite("#0F766E"), "#0F766E");
+  for (const pale of ["#FFFFFF", "#FFE94A", "#7FDBFF"]) {
+    assertNotEquals(readableOnWhite(pale), pale);
+  }
 });
 
 Deno.test("a rejection without a receiver acknowledgement is explained as automatic", async () => {
@@ -165,7 +304,7 @@ Deno.test("a rejection without a receiver acknowledgement is explained as automa
   assert((await PDFDocument.load(bytes)).getPageCount() >= 1);
 });
 
-Deno.test("the brand colour tints headings; invalid colours fall back to the default", async () => {
+Deno.test("the brand colour tints the thread; invalid colours fall back to the default", async () => {
   const base = sampleReceipt();
   const withColor = (brandColor: string | null) =>
     render(sampleReceipt({ organization: { ...base.organization, brandColor } }));

@@ -5,6 +5,7 @@ import {
   decisionLabel,
   discrepancyLabel,
   formatTimestamp,
+  initials,
   partyRoleLine,
   resolveTimeZone,
   typeLabel,
@@ -54,10 +55,11 @@ Deno.test("utcOffset handles negative half-hour zones", () => {
 Deno.test("labels", () => {
   assertEquals(conditionLabel("unusable"), "Unusable");
   assertEquals(typeLabel("return"), "Return");
-  assertEquals(decisionLabel("accepted_with_discrepancies"), "Accepted with discrepancies");
+  assertEquals(decisionLabel("accepted_with_discrepancies"), "Accepted with problems");
   assertEquals(discrepancyLabel("serial_mismatch"), "Serial mismatch");
   assertEquals(brandModel("Dell", null), "Dell");
-  assertEquals(brandModel(null, " "), "Not recorded");
+  assertEquals(brandModel("Dell", "Latitude 5440"), "Dell Latitude 5440");
+  assertEquals(brandModel(null, " "), null);
   const base = {
     name: "A",
     email: null,
@@ -71,4 +73,12 @@ Deno.test("labels", () => {
     partyRoleLine({ ...base, role: null, jobTitle: null, external: true }),
     "External recipient",
   );
+});
+
+Deno.test("initials take the first and the last name in any script", () => {
+  assertEquals(initials("Sara Haddad"), "SH");
+  assertEquals(initials("  anna-maria von der Lühe "), "AL");
+  assertEquals(initials("Ирина Щербакова"), "ИЩ");
+  assertEquals(initials("Omar"), "O");
+  assertEquals(initials("42 !"), "");
 });
